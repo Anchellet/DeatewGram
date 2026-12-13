@@ -27,6 +27,9 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      - name: Apply DeatewGram patch
+        run: git apply --verbose deatewgram_v12_beta.patch
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
