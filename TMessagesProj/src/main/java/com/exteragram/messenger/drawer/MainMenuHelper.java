@@ -221,7 +221,7 @@ public class MainMenuHelper {
                 org.telegram.ui.Components.BulletinFactory.of(fragment)
                         .createSimpleBulletin(R.raw.info, getString(enabled ? R.string.GhostModeEnabled : R.string.GhostModeDisabled))
                         .show();
-            }, () -> fragment.presentFragment(new com.exteragram.messenger.preferences.DeatewAyuActivity())),
+            }, () -> fragment.presentFragment(new com.exteragram.messenger.preferences.DeatewAyuActivity()));
             case BROWSER -> new MenuItemInfo(R.drawable.msg2_language, getString(R.string.BrowserSettingsTitle), () -> {
                 var currentEngine = SearchEngine.getCurrent();
                 var homepage = currentEngine.getHomepage();
