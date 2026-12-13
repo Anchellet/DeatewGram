@@ -134,6 +134,8 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.ghost.GhostStore;
+import com.exteragram.messenger.utils.GhostMode;
 import com.exteragram.messenger.export.ui.ExportActivity;
 import com.exteragram.messenger.player.PlayerLauncher;
 import com.exteragram.messenger.player.mini.MiniPlayerUiHelper;
@@ -1472,6 +1474,8 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SPEED_PROMO = 103;
     public final static int OPTION_OPEN_PROFILE = 104;
     public final static int OPTION_FACT_CHECK = 106;
+    public final static int OPTION_GHOST_READ = 150;
+    public final static int OPTION_GHOST_EDITS = 151;
     public final static int OPTION_EDIT_PRICE = 107;
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
@@ -3252,6 +3256,7 @@ public class ChatActivity extends BaseFragment implements
             .add(NotificationCenter.didLoadSendAsPeers)
             .add(NotificationCenter.closeChatActivity)
             .add(NotificationCenter.messagesDeleted)
+            .add(NotificationCenter.ghostMessagesChanged)
             .add(NotificationCenter.historyCleared)
             .add(NotificationCenter.messageReceivedByServer)
             .add(NotificationCenter.messageReceivedByAck)
@@ -24764,6 +24769,10 @@ public class ChatActivity extends BaseFragment implements
             if (updated && chatAdapter != null) {
                 chatAdapter.notifyDataSetChanged(false);
             }
+        } else if (id == NotificationCenter.ghostMessagesChanged) {
+            if (chatAdapter != null) {
+                chatAdapter.notifyDataSetChanged(false);
+            }
         } else if (id == NotificationCenter.messagesDeleted) {
             boolean scheduled = (Boolean) args[2];
             if (scheduled != (chatMode == MODE_SCHEDULED)) {
@@ -36744,6 +36753,32 @@ public class ChatActivity extends BaseFragment implements
                 }
                 MediaController.saveFile(path, getParentActivity(), 0, null, null);
                 BulletinFactory.createSaveToGalleryBulletin(this, selectedObject.isVideo() && !selectedObject.isLivePhoto(), selectedObject.isLivePhoto(), themeDelegate).show();
+                break;
+            }
+            case OPTION_GHOST_EDITS: {
+                if (selectedObject != null && getParentActivity() != null) {
+                    java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+                    StringBuilder sb = new StringBuilder();
+                    for (GhostStore.EditVersion v : GhostStore.getEdits(selectedObject)) {
+                        sb.append(df.format(new java.util.Date(v.date * 1000L))).append('\n')
+                                .append(v.text.isEmpty() ? "-" : v.text).append("\n\n");
+                    }
+                    String current = selectedObject.messageOwner != null ? selectedObject.messageOwner.message : null;
+                    sb.append(LocaleController.getString(R.string.GhostEditCurrent)).append('\n')
+                            .append(current == null || current.isEmpty() ? "-" : current);
+                    AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+                    builder.setTitle(LocaleController.getString(R.string.GhostEditHistory));
+                    builder.setMessage(sb.toString());
+                    builder.setPositiveButton(LocaleController.getString(R.string.Close), null);
+                    showDialog(builder.create());
+                }
+                break;
+            }
+            case OPTION_GHOST_READ: {
+                if (selectedObject != null) {
+                    getMessagesController().ghostMarkAsRead(dialog_id, selectedObject.getId());
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.GhostMarkedRead)).show();
+                }
                 break;
             }
             case OPTION_REPLY: {
@@ -49604,6 +49639,20 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_REPLY);
                     icons.add(R.drawable.menu_reply);
                 }
+            }
+
+            if (selectedObject != null && GhostMode.isEnabled() && (GhostMode.noReadReceipts() || GhostMode.peek())
+                    && chatMode == MODE_DEFAULT && !isThreadChat() && currentEncryptedChat == null
+                    && selectedObject.getId() > 0 && !selectedObject.isOut()) {
+                items.add(LocaleController.getString(R.string.GhostReadMessage));
+                options.add(OPTION_GHOST_READ);
+                icons.add(R.drawable.msg_markread);
+            }
+
+            if (selectedObject != null && chatMode == MODE_DEFAULT && GhostStore.hasEdits(selectedObject)) {
+                items.add(LocaleController.getString(R.string.GhostEditHistory));
+                options.add(OPTION_GHOST_EDITS);
+                icons.add(R.drawable.msg_edit);
             }
 
             if (selectedObject != null && selectedObject.messageOwner != null) {

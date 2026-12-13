@@ -69,6 +69,7 @@ import androidx.core.math.MathUtils;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.utils.GhostMode;
 import com.exteragram.messenger.utils.system.VibratorUtils;
 
 import org.telegram.messenger.AccountInstance;
@@ -1834,6 +1835,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             });
                         }
 
+                        createAnonymousViewItem(popupLayout);
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !currentStory.isLive && !isChannel) {
                             createStealthModeItem(popupLayout);
                         }
@@ -2108,6 +2110,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                             }
                         }
 
+                        createAnonymousViewItem(popupLayout);
                         if (!MessagesController.getInstance(currentAccount).premiumFeaturesBlocked() && !isChannel) {
                             createStealthModeItem(popupLayout);
                         }
@@ -2429,6 +2432,22 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             }
         });
         storyCaptionView.textSelectionHelper.setParentView(this);
+    }
+
+    /** Menu switch: watch this and the following stories with or without leaving a view. */
+    private void createAnonymousViewItem(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout) {
+        if (isBotsPreview() || currentStory == null || currentStory.isLive) return;
+        final boolean anonymous = GhostMode.noStoryViews();
+        ActionBarMenuItem.addItem(popupLayout, R.drawable.ic_ghost,
+                getString(anonymous ? R.string.StoryViewVisible : R.string.StoryViewAnonymous), false, resourcesProvider).setOnClickListener(v -> {
+            ExteraConfig.setStoryViewMode(anonymous ? 2 : 1);
+            if (popupMenu != null) {
+                popupMenu.dismiss();
+            }
+            BulletinFactory.of(storyContainer, resourcesProvider)
+                    .createSimpleBulletin(R.raw.info, getString(anonymous ? R.string.StoryViewVisibleOn : R.string.StoryViewAnonymousOn))
+                    .show();
+        });
     }
 
     private void createStealthModeItem(ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout) {

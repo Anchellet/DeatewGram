@@ -12,7 +12,7 @@
 -->
 
 <resources>
-    <string name="exteraAppName" translatable="false">exteraGram</string>
+    <string name="exteraAppName" translatable="false">DeatewGram</string>
     <string name="Preferences">Настройки exteraGram</string>
 
     <!-- Главное меню -->
@@ -417,6 +417,68 @@
 
     <!-- Профиль -->
     <string name="HidePhoneNumber">Скрыть номер телефона</string>
+    <string name="DeatewHideSection">Что скрывать</string>
+    <string name="DeatewMoreSection">Дополнительно</string>
+    <string name="DeatewLook">Оформление</string>
+    <string name="DeatewNeonBubbles">Неоновый контур пузырей</string>
+    <string name="DeatewNeonColor">Цвет неона</string>
+    <string name="DeatewSplash">Заставка при запуске</string>
+    <string name="DeatewLookInfo">Контур работает с темой Deatew Neon. Чтобы применить изменения, откройте чат заново.</string>
+    <string name="DeatewColorViolet">Фиолетовый и голубой</string>
+    <string name="DeatewColorPink">Розовый и фиолетовый</string>
+    <string name="DeatewColorGreen">Зелёный и голубой</string>
+    <string name="DeatewBasedOn">Основано на exteraGram</string>
+    <string name="DeatewNetwork">Сеть и загрузка</string>
+    <string name="DeatewIpv6">Предпочитать IPv6</string>
+    <string name="DeatewIpv6Info">Использовать IPv6 вместе с IPv4, если сеть его даёт</string>
+    <string name="DeatewDns">DNS-резолвер</string>
+    <string name="DeatewDnsSystem">Системный</string>
+    <string name="DeatewNeonDesign">Neon Design</string>
+    <string name="DeatewNeonSwitches">Неоновые переключатели</string>
+    <string name="DeatewNeonSections">Неоновые рамки секций</string>
+    <string name="DeatewNeonPlayer">Свечение кнопки паузы</string>
+    <string name="DeatewPlayerView">Вид плеера</string>
+    <string name="DeatewPreset">Готовый стиль</string>
+    <string name="DeatewPresetClassic">Классика</string>
+    <string name="DeatewPresetVinyl">Пластинка</string>
+    <string name="DeatewPresetMax">Полный неон</string>
+    <string name="DeatewCover">Обложка</string>
+    <string name="DeatewCoverSquare">Квадрат</string>
+    <string name="DeatewCoverCircle">Круг</string>
+    <string name="DeatewCoverVinyl">Пластинка</string>
+    <string name="DeatewRing">Кольцо прогресса вокруг обложки</string>
+    <string name="DeatewCenterTitle">Название по центру</string>
+    <string name="DeatewShowAuthor">Показывать исполнителя</string>
+    <string name="DeatewShowRepeat">Кнопка повтора</string>
+    <string name="DeatewMiniNeon">Неоновый прогресс мини-плеера</string>
+    <string name="DeatewPlayerInfo">Чтобы применить изменения, откройте плеер заново.</string>
+    <string name="GhostMode">Режим призрака</string>
+    <string name="GhostModeInfo">Уменьшает следы, которые вы оставляете: статус «в сети», отметки о прочтении, «печатает…» и просмотры историй не отправляются на сервер. На других устройствах сообщения могут оставаться непрочитанными.</string>
+    <string name="GhostHideOnline">Скрывать статус «в сети»</string>
+    <string name="GhostNoReadReceipts">Не отправлять отметки о прочтении</string>
+    <string name="GhostNoTyping">Не отправлять статус «печатает»</string>
+    <string name="GhostNoStoryViews">Не отмечать истории просмотренными</string>
+    <string name="GhostNoContentRead">Слушать голосовые незаметно</string>
+    <string name="GhostShowIndicator">Отображать режим призрака</string>
+    <string name="GhostModeEnabled">Режим призрака включён</string>
+    <string name="GhostModeDisabled">Режим призрака выключен</string>
+    <string name="GhostSendQuiet">Отправка без следов (задержка около 12 с)</string>
+    <string name="GhostAlwaysOffline">Всегда офлайн</string>
+    <string name="GhostPeek">Подглядывание: открывать чаты без прочтения</string>
+    <string name="GhostReadMessage">Прочитать</string>
+    <string name="GhostMarkedRead">Отмечено прочитанным</string>
+    <string name="GhostSaveSection">Сохранение сообщений</string>
+    <string name="GhostSaveDeleted">Сохранять удалённые сообщения</string>
+    <string name="GhostSaveEdits">Сохранять историю правок</string>
+    <string name="GhostSaveOneTime">Сохранять одноразовые фото и видео</string>
+    <string name="GhostSaveInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Прежние версии изменённых сообщений доступны в меню сообщения. Одноразовые фото и видео копируются в галерею, когда вы их открываете. Секретные чаты не затрагиваются.</string>
+    <string name="GhostDeletedMark">удалено</string>
+    <string name="GhostEditHistory">История правок</string>
+    <string name="GhostEditCurrent">Текущая версия:</string>
+    <string name="StoryViewAnonymous">Смотреть анонимно</string>
+    <string name="StoryViewVisible">Смотреть с просмотром</string>
+    <string name="StoryViewAnonymousOn">Истории не будут отмечены просмотренными</string>
+    <string name="StoryViewVisibleOn">Ваши просмотры будут видны</string>
     <string name="DefaultProfileTab">Вкладка по умолчанию</string>
     <string name="ShowIdAndDc">Показывать ID и DC</string>
     <string name="ShowIdAndDcInfo">Telegram API показывает ID как есть, а Bot API добавляет минус для групп и -100 для супергрупп и каналов.</string>
@@ -1414,4 +1476,14 @@
     <string name="MaximumReactionsGroupValue_many">%d реакций на сообщение</string>
     <string name="MaximumReactionsGroupValue_other">%d реакций на сообщение</string>
     <string name="MaximumReactionsGroupInfo">Ограничьте количество разных реакций, которые можно поставить на сообщение, включая уже отправленные.</string>
+    <string name="DeatewAyu">Ayu-Функции</string>
+    <string name="DeatewPlugins">Плагины</string>
+    <string name="DeatewPluginsEngine">Движок плагинов</string>
+    <string name="DeatewCompactView">Компактный вид</string>
+    <string name="DeatewCompatInfo">Не даёт хукам плагинов слетать: отключает ART Profile Saver.</string>
+    <string name="DeatewSafeInfo">В безопасном режиме плагины не загружаются. Используйте его, если плагин ломает приложение.</string>
+    <string name="DeatewUnsafeMode">Небезопасный режим</string>
+    <string name="DeatewUnsafeModeSub">Плагины работают с меньшим числом проверок</string>
+    <string name="DeatewUnsafeInfo">Отключает статический анализ плагинов и разрешает плагины из неизвестных источников. Плагин сможет всё, что может приложение: читать сообщения, файлы, использовать сеть. Включайте только для плагинов, которые написали сами или которым полностью доверяете.</string>
+    <string name="DeatewSdkInfo">SDK встроен в приложение. Обновления проверяются по цифровой подписи.</string>
 </resources>

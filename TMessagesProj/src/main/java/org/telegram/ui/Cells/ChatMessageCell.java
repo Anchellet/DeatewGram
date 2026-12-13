@@ -103,6 +103,7 @@ import androidx.core.math.MathUtils;
 
 import com.exteragram.messenger.DividerStyle;
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.ghost.GhostStore;
 import com.exteragram.messenger.api.dto.BadgeDTO;
 import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.components.BlendedReplyFileText;
@@ -16558,6 +16559,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
      * before a cell lays it out (RichWidgetBlock#estimateSafeArea).
      */
     public static CharSequence timeString(MessageObject current, MessageObject message, boolean edited, int editDate) {
+        CharSequence base = timeStringBase(current, message, edited, editDate);
+        if (base != null && base.length() > 0 && GhostStore.isDeleted(current)) {
+            return new SpannableStringBuilder(getString(R.string.GhostDeletedMark)).append(" ").append(base);
+        }
+        return base;
+    }
+
+    private static CharSequence timeStringBase(MessageObject current, MessageObject message, boolean edited, int editDate) {
         if (current.notime || current.isSponsored() || current.isQuickReply() || current.isWelcomeMessage()) {
             return "";
         } else if (current.scheduled && current.messageOwner.date == 0x7FFFFFFE) {

@@ -2,7 +2,10 @@ package org.telegram.ui.Components.blur3.drawable.color;
 
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import android.graphics.Color;
+
 import androidx.annotation.ColorInt;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Stories.DarkThemeResourceProvider;
@@ -105,17 +108,31 @@ public class BlurredBackgroundProviderBuilder implements BlurredBackgroundProvid
 
     @Override
     public int getStrokeColorTop() {
-        return get(strokeColorTop, 0);
+        return neonRim(get(strokeColorTop, 0), NEON_RIM_TOP);
     }
 
     @Override
     public int getStrokeColorBottom() {
-        return get(strokeColorBottom, 0);
+        return neonRim(get(strokeColorBottom, 0), NEON_RIM_BOTTOM);
     }
 
     @Override
     public int getStrokeColorFull() {
-        return strokeColorFull != null ? get(strokeColorFull, 0) : Theme.getDividerColor(resourcesProvider);
+        return neonRim(strokeColorFull != null ? get(strokeColorFull, 0) : Theme.getDividerColor(resourcesProvider), NEON_RIM_BOTTOM);
+    }
+
+    // "Deatew Neon": the glass rim glows cyan on top and violet at the bottom.
+    // Called only when colors are refreshed (theme change), never while drawing.
+    private static final int NEON_RIM_TOP = 0xFF22E5FF;
+    private static final int NEON_RIM_BOTTOM = 0xFFB36BFF;
+
+    private static int neonRim(int color, int neon) {
+        final int alpha = Color.alpha(color);
+        if (alpha == 0 || !Theme.isCurrentThemeNeon()) {
+            return color;
+        }
+        final int rgb = ColorUtils.blendARGB(color | 0xFF000000, neon, 0.6f) & 0x00FFFFFF;
+        return (Math.min(255, Math.round(alpha * 1.25f)) << 24) | rgb;
     }
 
     @Override

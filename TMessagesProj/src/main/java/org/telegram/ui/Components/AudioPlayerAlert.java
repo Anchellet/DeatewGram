@@ -583,6 +583,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 final TextView textView = new MarqueeTextView(context);
                 ThemeBind.textColor(textView, Theme.key_player_actionBarTitle, AudioPlayerAlert.this.resourcesProvider);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+                if (com.exteragram.messenger.ExteraConfig.getPlayerCenterTitle()) textView.setGravity(Gravity.CENTER_HORIZONTAL);
                 textView.setTypeface(AndroidUtilities.bold());
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
@@ -597,6 +598,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 final TextView textView = new MarqueeTextView(context);
                 ThemeBind.textColor(textView, Theme.key_player_time, AudioPlayerAlert.this.resourcesProvider);
                 textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                if (com.exteragram.messenger.ExteraConfig.getPlayerCenterTitle()) textView.setGravity(Gravity.CENTER_HORIZONTAL);
                 textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setSingleLine(true);
                 textView.setPadding(dp(6), 0, dp(6), dp(1));
@@ -963,7 +965,19 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
         prevButton.setContentDescription(LocaleController.getString(R.string.AccDescrPrevious));
 
-        buttons[2] = playButton = new ImageView(context);
+        buttons[2] = playButton = new ImageView(context) {
+            private final android.graphics.Path neonRing = new android.graphics.Path();
+
+            @Override
+            protected void onDraw(android.graphics.Canvas canvas) {
+                super.onDraw(canvas);
+                if (com.exteragram.messenger.ExteraConfig.getNeonPlayer()) {
+                    neonRing.rewind();
+                    neonRing.addCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f - dp(2), android.graphics.Path.Direction.CW);
+                    com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, neonRing, com.exteragram.messenger.utils.ui.NeonDesign.color(false), 230);
+                }
+            }
+        };
         playButton.setScaleType(ImageView.ScaleType.CENTER);
         playButton.setImageDrawable(playPauseDrawable = new PlayPauseDrawable(28));
         playPauseDrawable.setPause(!MediaController.getInstance().isMessagePaused(), false);
@@ -2212,6 +2226,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     seekBarView.setProgress(rewindingProgress, animated);
                 } else {
                     seekBarView.setProgress(messageObject.audioProgress, animated);
+                    coverContainer.invalidate();
                 }
 
                 float bufferedProgress;
@@ -2321,6 +2336,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             updateCover(messageObject, !sameMessageObject);
             updateCoverVisibility(messageObject.isVoice());
 
+            coverContainer.invalidate(); // restarts the record after a pause
             if (MediaController.getInstance().isMessagePaused()) {
                 playPauseDrawable.setPause(false);
                 playButton.setContentDescription(LocaleController.getString(R.string.AccActionPlay));
@@ -2332,6 +2348,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             String author = messageObject.getMusicAuthor();
             titleTextView.setText(title);
             authorTextView.setText(author);
+            authorTextView.setVisibility(com.exteragram.messenger.ExteraConfig.getPlayerShowAuthor() ? View.VISIBLE : View.GONE);
+            repeatButton.setVisibility(com.exteragram.messenger.ExteraConfig.getPlayerShowRepeat() ? View.VISIBLE : View.INVISIBLE);
 
             final MessagesController.SavedMusicIds musicIds = MessagesController.getInstance(currentAccount).getSavedMusicIds();
             saveToProfileButton.setLoading(musicIds.loading);
@@ -3298,6 +3316,75 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         private int activeIndex;
         private AnimatorSet animatorSet;
+
+        // Neon player: the cover turns like a vinyl record inside a neon ring
+        private final android.graphics.Path discPath = new android.graphics.Path();
+        private final android.graphics.Path ringPath = new android.graphics.Path();
+        private final android.graphics.Paint discPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float discAngle;
+        private long discTime;
+
+        private final android.graphics.RectF arcRect = new android.graphics.RectF();
+
+        @Override
+        protected void dispatchDraw(android.graphics.Canvas canvas) {
+            final int style = com.exteragram.messenger.ExteraConfig.getPlayerCover();
+            final boolean ring = com.exteragram.messenger.ExteraConfig.getPlayerRing();
+            if (style == 0 && !ring) {
+                super.dispatchDraw(canvas);
+                return;
+            }
+            final float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            final float radius = Math.min(cx, cy) - dp(4);
+            final boolean vinyl = style == 2;
+            final boolean playing = !MediaController.getInstance().isMessagePaused();
+            final long now = SystemClock.elapsedRealtime();
+            if (vinyl && playing && discTime != 0) {
+                discAngle = (discAngle + Math.min(now - discTime, 50) * 0.03f) % 360f; // one turn in 12 s
+            }
+            discTime = now;
+
+            discPath.rewind();
+            if (style == 0) {
+                arcRect.set(cx - radius, cy - radius, cx + radius, cy + radius);
+                discPath.addRoundRect(arcRect, dp(10), dp(10), android.graphics.Path.Direction.CW);
+            } else {
+                discPath.addCircle(cx, cy, radius, android.graphics.Path.Direction.CW);
+            }
+            canvas.save();
+            canvas.clipPath(discPath);
+            canvas.drawColor(0xFF0B0910);
+            if (vinyl) {
+                canvas.rotate(discAngle, cx, cy);
+            }
+            super.dispatchDraw(canvas);
+            canvas.restore();
+
+            if (vinyl) { // grooves and the spindle hole
+                discPaint.setStyle(android.graphics.Paint.Style.STROKE);
+                discPaint.setStrokeWidth(dp(0.66f));
+                discPaint.setColor(0x33FFFFFF);
+                canvas.drawCircle(cx, cy, radius * 0.78f, discPaint);
+                canvas.drawCircle(cx, cy, radius * 0.56f, discPaint);
+                discPaint.setStyle(android.graphics.Paint.Style.FILL);
+                discPaint.setColor(0xFF0B0910);
+                canvas.drawCircle(cx, cy, radius * 0.16f, discPaint);
+                discPaint.setColor(com.exteragram.messenger.utils.ui.NeonDesign.color(false));
+                canvas.drawCircle(cx, cy, radius * 0.05f, discPaint);
+            }
+
+            if (ring) { // track progress around the cover
+                final MessageObject track = MediaController.getInstance().getPlayingMessageObject();
+                arcRect.set(cx - radius - dp(2), cy - radius - dp(2), cx + radius + dp(2), cy + radius + dp(2));
+                ringPath.rewind();
+                ringPath.addArc(arcRect, -90, 360f * (track == null ? 0 : track.audioProgress));
+                com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, ringPath, com.exteragram.messenger.utils.ui.NeonDesign.color(true), 255);
+            }
+
+            if (vinyl && playing) {
+                postInvalidateOnAnimation(); // no redraws while paused
+            }
+        }
 
         public CoverContainer(@NonNull Context context) {
             super(context);

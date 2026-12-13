@@ -8,6 +8,7 @@
 
 package org.telegram.messenger;
 
+import com.exteragram.messenger.utils.GhostMode;
 import android.annotation.SuppressLint;
 import android.content.ClipDescription;
 import android.content.Context;
@@ -4459,6 +4460,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             sendMessageParams = modifiedParams;
         } else {
             return;
+        }
+
+        if (GhostMode.sendQuietly()
+                && sendMessageParams.scheduleDate == 0
+                && sendMessageParams.retryMessageObject == null
+                && !DialogObject.isEncryptedDialog(sendMessageParams.peer)
+                && sendMessageParams.peer != getUserConfig().getClientUserId()
+                && sendMessageParams.quick_reply_shortcut == null
+                && sendMessageParams.quick_reply_shortcut_id == 0
+                && sendMessageParams.stars == 0
+                && sendMessageParams.payStars == 0
+                && sendMessageParams.monoForumPeer == 0) {
+            // Ghost Mode: a normal send marks the chat as read on the server; a scheduled one does not
+            sendMessageParams.scheduleDate = getConnectionsManager().getCurrentTime() + 12;
         }
 
         LocaleUtils.replaceCustomEmojis(currentAccount, sendMessageParams.peer, sendMessageParams.entities);

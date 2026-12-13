@@ -6584,7 +6584,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 "<?xpacket end=\"w\"?>";
     }
 
-    private static Uri saveFileInternal(int type, File sourceFile, String filename) {
+    public static Uri saveFileInternal(int type, File sourceFile, String filename) {
         try {
             String folderName = ExteraConfig.getCustomSavePath();
             int selectedType = type;

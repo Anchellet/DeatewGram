@@ -324,6 +324,26 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
         final Context context = getContext();
         frameLayout = new FrameLayout(context) {
+            private final android.graphics.Path neonFrame = new android.graphics.Path();
+            private final android.graphics.Path neonDone = new android.graphics.Path();
+            private final android.graphics.RectF neonBounds = new android.graphics.RectF();
+            private final android.graphics.PathMeasure neonMeasure = new android.graphics.PathMeasure();
+
+            private void drawNeonProgress(Canvas canvas) {
+                final MessageObject track = MediaController.getInstance().getPlayingMessageObject();
+                if (currentStyle != STYLE_AUDIO_PLAYER || track == null || !com.exteragram.messenger.ExteraConfig.getMiniPlayerNeon()) {
+                    return;
+                }
+                neonBounds.set(dp(2), dp(2), getWidth() - dp(2), getHeight() - dp(2));
+                neonFrame.rewind();
+                neonFrame.addRoundRect(neonBounds, neonBounds.height() / 2f, neonBounds.height() / 2f, android.graphics.Path.Direction.CW);
+                com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, neonFrame, com.exteragram.messenger.utils.ui.NeonDesign.color(true), 60);
+                neonMeasure.setPath(neonFrame, false);
+                neonDone.rewind();
+                neonMeasure.getSegment(0, neonMeasure.getLength() * track.audioProgress, neonDone, true);
+                com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, neonDone, com.exteragram.messenger.utils.ui.NeonDesign.color(false), 255);
+            }
+
 
             @Override
             public void invalidate() {
@@ -338,6 +358,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 super.dispatchDraw(canvas);
+                drawNeonProgress(canvas);
                 if (currentStyle == STYLE_INACTIVE_GROUP_CALL && notifyButtonEnabled) {
                     int width = (int) Math.ceil(notifyText.getCurrentWidth()) + dp(24);
                     if (width != gradientWidth) {
@@ -1682,6 +1703,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
             avatars.invalidate();
         } else if (id == NotificationCenter.messagePlayingProgressDidChanged || id == NotificationCenter.messagePlayingDidSeek) {
+            if (frameLayout != null) frameLayout.invalidate();
             if (currentStyle == STYLE_AUDIO_PLAYER) {
                 invalidate();
             }

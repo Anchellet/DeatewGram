@@ -4141,6 +4141,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Paint sectionBackgroundStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
+    private final static RectF neonSectionRect = new RectF();
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
         sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
@@ -4154,6 +4155,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
             sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);
             canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);
+        }
+        if (com.exteragram.messenger.ExteraConfig.getNeonSections()) {
+            sectionBackgroundPath.rewind();
+            radii[0] = radii[1] = radii[2] = radii[3] = topRadius;
+            radii[4] = radii[5] = radii[6] = radii[7] = bottomRadius;
+            neonSectionRect.set(rect);
+            neonSectionRect.inset(dp(1.5f), dp(0.5f));
+            sectionBackgroundPath.addRoundRect(neonSectionRect, radii, Path.Direction.CW);
+            com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, sectionBackgroundPath,
+                    com.exteragram.messenger.utils.ui.NeonDesign.color(true), (int) (200 * alpha));
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {

@@ -23,6 +23,10 @@ import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsInfoActivity;
 import com.exteragram.messenger.pillstack.ui.PillStackPreferencesActivity;
 import com.exteragram.messenger.preferences.BasePreferencesActivity;
+import com.exteragram.messenger.preferences.DeatewPreferencesActivity;
+import com.exteragram.messenger.preferences.DeatewAyuActivity;
+import com.exteragram.messenger.preferences.DeatewLookActivity;
+import com.exteragram.messenger.preferences.DeatewGeneralActivity;
 import com.exteragram.messenger.preferences.GeneralPreferencesActivity;
 import com.exteragram.messenger.preferences.MainPreferencesActivity;
 import com.exteragram.messenger.preferences.OtherPreferencesActivity;
@@ -61,6 +65,10 @@ public class SettingsRegistry {
     private final ConcurrentHashMap<Integer, String> primaryAliases = new ConcurrentHashMap<>();
     private static final Map<Class<? extends BaseFragment>, Integer> categoriesIcons = Map.ofEntries(
             Map.entry(MainPreferencesActivity.class, R.drawable.extera_outline),
+            Map.entry(DeatewPreferencesActivity.class, R.drawable.ic_ghost),
+            Map.entry(DeatewAyuActivity.class, R.drawable.ic_ghost),
+            Map.entry(DeatewLookActivity.class, R.drawable.msg_theme),
+            Map.entry(DeatewGeneralActivity.class, R.drawable.msg_media),
             Map.entry(GeneralPreferencesActivity.class, R.drawable.msg_media),
             Map.entry(AppearancePreferencesActivity.class, R.drawable.msg_theme),
             Map.entry(ChatsPreferencesActivity.class, R.drawable.msg_discussion),

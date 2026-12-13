@@ -39,7 +39,8 @@ enum class MainMenuItem(val id: Int) {
     BROWSER(101),
     QR(17),
     FEED(106),
-    WALLET(107);
+    WALLET(107),
+    GHOST(108);
 
     companion object {
         @JvmStatic fun getById(id: Int): MainMenuItem? = entries.find { it.id == id }
@@ -95,6 +96,13 @@ internal fun loadMainMenuLayout() {
         saveMainMenuLayout()
     }
 
+    val ghostId = MainMenuItem.GHOST.id
+    if (!mainMenuLayout.contains(ghostId) && !mainMenuHiddenItems.contains(ghostId)) {
+        val savedIndex = mainMenuLayout.indexOf(MainMenuItem.SAVED.id)
+        mainMenuLayout.add(if (savedIndex >= 0) savedIndex + 1 else mainMenuLayout.size, ghostId)
+        saveMainMenuLayout()
+    }
+
     mainMenuLayout.removeAll(mainMenuHiddenItems.toSet())
     ensureSettingsVisibility()
     sanitizeMenu()
@@ -112,6 +120,7 @@ fun getDefaultMainMenuLayout(): ArrayList<Int> = ArrayList<Int>().apply {
     add(MainMenuItem.NEW_GROUP.id)
     addIf(hidden(), MainMenuItem.CONTACTS.id)
     add(MainMenuItem.SAVED.id)
+    add(MainMenuItem.GHOST.id)
     add(MainMenuItem.FEED.id)
     add(MainMenuItem.WALLET.id)
     add(MainMenuItem.BOTS.id)

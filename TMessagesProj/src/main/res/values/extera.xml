@@ -12,7 +12,7 @@
 -->
 
 <resources>
-    <string name="exteraAppName" translatable="false">exteraGram</string>
+    <string name="exteraAppName" translatable="false">DeatewGram</string>
     <string name="Preferences">exteraGram Preferences</string>
 
     <!-- Main Menu -->
@@ -278,6 +278,68 @@
 
     <!-- Profile -->
     <string name="HidePhoneNumber">Hide Phone Number</string>
+    <string name="DeatewHideSection">What to hide</string>
+    <string name="DeatewMoreSection">Extras</string>
+    <string name="DeatewLook">Appearance</string>
+    <string name="DeatewNeonBubbles">Neon bubble outline</string>
+    <string name="DeatewNeonColor">Neon color</string>
+    <string name="DeatewSplash">Splash screen on launch</string>
+    <string name="DeatewLookInfo">The outline works with the Deatew Neon theme. Reopen the chat to apply changes.</string>
+    <string name="DeatewColorViolet">Violet and cyan</string>
+    <string name="DeatewColorPink">Pink and violet</string>
+    <string name="DeatewColorGreen">Green and cyan</string>
+    <string name="DeatewBasedOn">Based on exteraGram</string>
+    <string name="DeatewNetwork">Network and downloads</string>
+    <string name="DeatewIpv6">Prefer IPv6</string>
+    <string name="DeatewIpv6Info">Use IPv6 together with IPv4 when the network offers it</string>
+    <string name="DeatewDns">DNS resolver</string>
+    <string name="DeatewDnsSystem">System</string>
+    <string name="DeatewNeonDesign">Neon Design</string>
+    <string name="DeatewNeonSwitches">Neon switches</string>
+    <string name="DeatewNeonSections">Neon section frames</string>
+    <string name="DeatewNeonPlayer">Glow around the pause button</string>
+    <string name="DeatewPlayerView">Player view</string>
+    <string name="DeatewPreset">Ready-made style</string>
+    <string name="DeatewPresetClassic">Classic</string>
+    <string name="DeatewPresetVinyl">Vinyl</string>
+    <string name="DeatewPresetMax">Full neon</string>
+    <string name="DeatewCover">Cover</string>
+    <string name="DeatewCoverSquare">Square</string>
+    <string name="DeatewCoverCircle">Circle</string>
+    <string name="DeatewCoverVinyl">Vinyl</string>
+    <string name="DeatewRing">Progress ring around the cover</string>
+    <string name="DeatewCenterTitle">Center the title</string>
+    <string name="DeatewShowAuthor">Show the artist</string>
+    <string name="DeatewShowRepeat">Repeat button</string>
+    <string name="DeatewMiniNeon">Neon progress on the mini player</string>
+    <string name="DeatewPlayerInfo">Reopen the player to apply changes.</string>
+    <string name="GhostMode">Ghost Mode</string>
+    <string name="GhostModeInfo">Reduces the traces you leave: your online status, read receipts, typing indicators and story views are not sent to the server. Messages may show as unread on other devices.</string>
+    <string name="GhostHideOnline">Hide online status</string>
+    <string name="GhostNoReadReceipts">Don\'t send read receipts</string>
+    <string name="GhostNoTyping">Don\'t send typing status</string>
+    <string name="GhostNoStoryViews">Don\'t mark stories as viewed</string>
+    <string name="GhostNoContentRead">Listen to voice messages unnoticed</string>
+    <string name="GhostShowIndicator">Show Ghost Mode icon</string>
+    <string name="GhostModeEnabled">Ghost Mode is on</string>
+    <string name="GhostModeDisabled">Ghost Mode is off</string>
+    <string name="GhostSendQuiet">Send without traces (about 12 s delay)</string>
+    <string name="GhostAlwaysOffline">Always offline</string>
+    <string name="GhostPeek">Peek: open chats without reading</string>
+    <string name="GhostReadMessage">Read</string>
+    <string name="GhostMarkedRead">Marked as read</string>
+    <string name="GhostSaveSection">Saving messages</string>
+    <string name="GhostSaveDeleted">Keep deleted messages</string>
+    <string name="GhostSaveEdits">Keep edit history</string>
+    <string name="GhostSaveOneTime">Save one-time photos and videos</string>
+    <string name="GhostSaveInfo">Deleted messages stay in the chat marked as deleted. Previous versions of edited messages are available in the message menu. One-time photos and videos are copied to your gallery when you open them. Secret chats are not affected.</string>
+    <string name="GhostDeletedMark">deleted</string>
+    <string name="GhostEditHistory">Edit history</string>
+    <string name="GhostEditCurrent">Current version:</string>
+    <string name="StoryViewAnonymous">Watch anonymously</string>
+    <string name="StoryViewVisible">Watch with view</string>
+    <string name="StoryViewAnonymousOn">Stories will not be marked as viewed</string>
+    <string name="StoryViewVisibleOn">Your views will be visible</string>
     <string name="DefaultProfileTab">Default Tab</string>
     <string name="ShowIdAndDc">Show ID and DC</string>
     <string name="ShowIdAndDcInfo">Telegram API shows IDs as they are, while the Bot API adds a minus sign for groups and -100 for supergroups and channels.</string>
@@ -1460,4 +1522,14 @@
     <string name="MessageExportStickerToSavedMessages">Sticker sent to **Saved Messages**.</string>
     <string name="MessageExportStickerToUser">Sticker sent to **%1$s**.</string>
     <string name="MessageExportStickerToChats">Sticker sent to **%1$s**.</string>
+    <string name="DeatewAyu">Ayu features</string>
+    <string name="DeatewPlugins">Plugins</string>
+    <string name="DeatewPluginsEngine">Plugin Engine</string>
+    <string name="DeatewCompactView">Compact view</string>
+    <string name="DeatewCompatInfo">Keeps plugin hooks from being dropped: disables the ART Profile Saver.</string>
+    <string name="DeatewSafeInfo">In safe mode plugins are not loaded. Use it if a plugin breaks the app.</string>
+    <string name="DeatewUnsafeMode">Unsafe mode</string>
+    <string name="DeatewUnsafeModeSub">Plugins run with fewer checks</string>
+    <string name="DeatewUnsafeInfo">Turns off the plugin static analysis and allows plugins from unknown sources. A plugin can then do anything the app can: read messages, files, network. Enable only for plugins you wrote yourself or fully trust.</string>
+    <string name="DeatewSdkInfo">The SDK is built into the app. Updates are checked against a digital signature.</string>
 </resources>

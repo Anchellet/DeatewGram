@@ -8105,6 +8105,11 @@ public class MessagesStorage extends BaseController {
         return ref.get();
     }
 
+    /** For Ghost edit history. Call on the storage queue only. */
+    public TLRPC.Message ghostGetMessage(long dialogId, long msgId) {
+        return getMessageInternal(dialogId, msgId);
+    }
+
     private TLRPC.Message getMessageInternal(long dialogId, long msgId) {
         SQLiteCursor cursor = null;
         TLRPC.Message result = null;

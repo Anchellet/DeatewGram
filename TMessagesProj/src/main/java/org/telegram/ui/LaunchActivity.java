@@ -218,6 +218,7 @@ import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.GroupCallPip;
 import org.telegram.ui.Components.JoinGroupAlert;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NeonSplashOverlay;
 import org.telegram.ui.Components.PasscodeView;
 import org.telegram.ui.Components.PasscodeViewDialog;
 import org.telegram.ui.Components.PhonebookShareAlert;
@@ -583,6 +584,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.addView(themeSwitchSunView, LayoutHelper.createFrame(48, 48));
         themeSwitchSunView.setVisibility(View.GONE);
         frameLayout.addView(bottomSheetTabsOverlay = new BottomSheetTabsOverlay(this));
+        // Neon cold-start splash. Logged-out users already get the neon logo on the intro screen.
+        if (savedInstanceState == null && com.exteragram.messenger.ExteraConfig.getNeonSplash() && UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
+            NeonSplashOverlay.show(this, frameLayout);
+        }
         frameLayout.addView(fireworksOverlay = new FireworksOverlay(this) {
             {
                 setVisibility(GONE);

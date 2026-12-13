@@ -23,7 +23,6 @@ import com.exteragram.messenger.*
 import com.exteragram.messenger.translator.TranslationProviders
 import com.exteragram.messenger.translator.TranslatorUtils
 import com.exteragram.messenger.utils.addIf
-import com.exteragram.messenger.utils.text.ZalgoFilter
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.LocaleController.getString
@@ -53,13 +52,7 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         TRANSLATION_PROVIDERS,
         TRANSLATION_TARGET_LANGUAGE,
         DO_NOT_TRANSLATE_LANGUAGES,
-        DISABLE_NUMBER_ROUNDING,
-        FORMAT_TIME_WITH_SECONDS,
         RELATIVE_LAST_SEEN,
-        IN_APP_VIBRATION,
-        FILTER_ZALGO,
-        DOWNLOAD_SPEED_BOOST,
-        UPLOAD_SPEED_BOOST,
         CUSTOM_SAVE_PATH,
         HIDE_PHONE_NUMBER,
         SHOW_ID_AND_DC,
@@ -107,25 +100,8 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         items.add(UItem.asShadow(getString(R.string.TranslateMessagesInfo1)))
 
         items.add(UItem.asHeader(getString(R.string.General)))
-        items.add(uCheck(GeneralItem.DISABLE_NUMBER_ROUNDING, getString(R.string.DisableNumberRounding), disableNumberRounding, "1.23K -> 1,234", linkAlias = "disableNumberRounding", multiline = false))
-        items.add(uCheck(GeneralItem.FORMAT_TIME_WITH_SECONDS, getString(R.string.FormatTimeWithSeconds), formatTimeWithSeconds, "12:34 -> 12:34:56", linkAlias = "formatTimeWithSeconds", multiline = false))
-        items.add(uCheck(GeneralItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
         items.add(uCheck(GeneralItem.DISABLE_NOTIFICATION_DELAY, getString(R.string.DisableNotificationDelay), disableNotificationDelay, linkAlias = "disableNotificationDelay"))
-        items.add(uCheck(GeneralItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
-        items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
-
-        items.add(UItem.asHeader(getString(R.string.DownloadSpeedBoost)))
-        items.add(UItem.asSlideView(
-            GeneralItem.DOWNLOAD_SPEED_BOOST.id,
-            arrayOf(
-                getString(R.string.BlurOff),
-                getString(R.string.SpeedFast),
-                getString(R.string.Ultra)
-            ),
-            downloadSpeedBoost
-        ) { downloadSpeedBoost = it }.setLinkAlias("downloadSpeedBoost", this))
-        items.add(uCheck(GeneralItem.UPLOAD_SPEED_BOOST, getString(R.string.UploadSpeedBoost), uploadSpeedBoost, linkAlias = "uploadSpeedBoost"))
-        items.add(UItem.asShadow(getString(R.string.SpeedBoostInfo)))
+        items.add(UItem.asShadow())
 
         items.add(UItem.asHeader(getString(R.string.StorageSettings)))
         items.add(uButton(GeneralItem.CUSTOM_SAVE_PATH, getString(R.string.CustomSavePath), value = customSavePathDisplayValue, linkAlias = "customSavePath"))
@@ -164,17 +140,8 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
                 presentFragment(RestrictedLanguagesSelectActivity(RestrictedLanguagesSelectActivity.TYPE_TARGET_LANGUAGE))
             GeneralItem.DO_NOT_TRANSLATE_LANGUAGES ->
                 presentFragment(RestrictedLanguagesSelectActivity())
-            GeneralItem.DISABLE_NUMBER_ROUNDING ->
-                toggleBooleanSettingAndRefresh(item) { disableNumberRounding = it }
-            GeneralItem.FORMAT_TIME_WITH_SECONDS -> {
-                toggleBooleanSettingAndRefresh(item) { formatTimeWithSeconds = it }
-                handleFormatTimeWithSecondsClick()
-            }
             GeneralItem.RELATIVE_LAST_SEEN -> toggleBooleanSettingAndRefresh(item) { relativeLastSeen = it }
-            GeneralItem.IN_APP_VIBRATION -> toggleBooleanSettingAndRefresh(item) { inAppVibration = it }
             GeneralItem.DISABLE_NOTIFICATION_DELAY -> toggleBooleanSettingAndRefresh(item) { disableNotificationDelay = it }
-            GeneralItem.FILTER_ZALGO -> toggleBooleanSettingAndRefresh(item) { filterZalgo = it }
-            GeneralItem.UPLOAD_SPEED_BOOST -> toggleBooleanSettingAndRefresh(item) { uploadSpeedBoost = it }
             GeneralItem.CUSTOM_SAVE_PATH -> showCustomSavePathDialog()
             GeneralItem.HIDE_PHONE_NUMBER -> {
                 toggleBooleanSettingAndRefresh(item) { hidePhoneNumber = it }
@@ -233,11 +200,6 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
         }
         toggleBooleanSettingAndRefresh(item) { enabled -> messagesController.translateController.isChatTranslateEnabled = enabled }
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateSearchSettings)
-        parentLayout.rebuildFragments(0)
-    }
-
-    private fun handleFormatTimeWithSecondsClick() {
-        LocaleController.getInstance().recreateFormatters()
         parentLayout.rebuildFragments(0)
     }
 

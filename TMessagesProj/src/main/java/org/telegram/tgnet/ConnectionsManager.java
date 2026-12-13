@@ -1231,6 +1231,10 @@ public class ConnectionsManager extends BaseController {
                 }
             }
             if (hasIpv6) {
+                // "Prefer IPv6": IPv4 stays as a fallback, so a broken IPv6 route cannot cut the connection
+                if (hasIpv4 && !forceTryIpV6 && com.exteragram.messenger.ExteraConfig.getPreferIpv6()) {
+                    return USE_IPV4_IPV6_RANDOM;
+                }
                 if (forceTryIpV6) {
                     return USE_IPV6_ONLY;
                 }
@@ -1269,11 +1273,19 @@ public class ConnectionsManager extends BaseController {
             ByteArrayOutputStream outbuf = null;
             InputStream httpConnectionStream = null;
             boolean done = false;
+            final int resolver = com.exteragram.messenger.ExteraConfig.getDnsResolver();
             try {
-                URL downloadUrl = new URL("https://www.google.com/resolve?name=" + currentHostName + "&type=A");
+                if (resolver == 2) {
+                    throw new UnsupportedOperationException("system DNS selected");
+                }
+                URL downloadUrl = new URL((resolver == 1 ? "https://cloudflare-dns.com/dns-query?name=" : "https://www.google.com/resolve?name=") + currentHostName + "&type=A");
                 URLConnection httpConnection = downloadUrl.openConnection();
                 httpConnection.addRequestProperty("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 10_0 like Mac OS X) AppleWebKit/602.1.38 (KHTML, like Gecko) Version/10.0 Mobile/14A5297c Safari/602.1");
-                httpConnection.addRequestProperty("Host", "dns.google.com");
+                if (resolver == 1) {
+                    httpConnection.addRequestProperty("Accept", "application/dns-json");
+                } else {
+                    httpConnection.addRequestProperty("Host", "dns.google.com");
+                }
                 httpConnection.setConnectTimeout(1000);
                 httpConnection.setReadTimeout(2000);
                 httpConnection.connect();
@@ -1300,9 +1312,11 @@ public class ConnectionsManager extends BaseController {
                     if (len > 0) {
                         ArrayList<String> addresses = new ArrayList<>(len);
                         for (int a = 0; a < len; a++) {
-                            addresses.add(array.getJSONObject(a).getString("data"));
+                            if (array.getJSONObject(a).optInt("type", 1) == 1) { // skip CNAME records
+                                addresses.add(array.getJSONObject(a).getString("data"));
+                            }
                         }
-                        return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
+                        if (!addresses.isEmpty()) return new ResolvedDomain(addresses, SystemClock.elapsedRealtime());
                     }
                 }
                 done = true;

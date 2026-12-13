@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import com.exteragram.messenger.ghost.GhostStore;
+import com.exteragram.messenger.utils.GhostMode;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.messenger.NotificationsController.TYPE_CHANNEL;
@@ -413,6 +415,7 @@ public class MessagesController extends BaseController implements NotificationCe
     private Runnable passwordCheckRunnable = () -> getUserConfig().checkSavedPassword();
 
     private long lastStatusUpdateTime;
+    private long lastGhostOfflineTime;
     private int statusRequest;
     private int statusSettingState;
     private boolean offlineSent;
@@ -1265,6 +1268,7 @@ public class MessagesController extends BaseController implements NotificationCe
         public int maxId;
         public int maxDate;
         public long sendRequestTime;
+        public boolean force; // Ghost Mode: explicit user action, send even if receipts are suppressed
     }
 
     public static class PrintingUser {
@@ -10654,7 +10658,7 @@ public class MessagesController extends BaseController implements NotificationCe
         checkReadTasks();
 
         if (getUserConfig().isClientActivated()) {
-            if (!ignoreSetOnline && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
+            if (!ignoreSetOnline && !GhostMode.hideOnline() && getConnectionsManager().getPauseTime() == 0 && ApplicationLoader.isScreenOn && !ApplicationLoader.mainInterfacePausedStageQueue) {
                 if (ApplicationLoader.mainInterfacePausedStageQueueTime != 0 && Math.abs(ApplicationLoader.mainInterfacePausedStageQueueTime - System.currentTimeMillis()) > 1000) {
                     if (statusSettingState != 1 && (lastStatusUpdateTime == 0 || Math.abs(System.currentTimeMillis() - lastStatusUpdateTime) >= 55000 || offlineSent)) {
                         statusSettingState = 1;
@@ -10695,6 +10699,14 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                     statusRequest = 0;
+                });
+            }
+
+            if (GhostMode.alwaysOffline() && statusRequest == 0 && Math.abs(System.currentTimeMillis() - lastGhostOfflineTime) >= 20000) {
+                lastGhostOfflineTime = System.currentTimeMillis();
+                TL_account.updateStatus ghostReq = new TL_account.updateStatus();
+                ghostReq.offline = true;
+                getConnectionsManager().sendRequest(ghostReq, (response, error) -> {
                 });
             }
 
@@ -11534,6 +11546,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+            return false;
+        }
+        if (GhostMode.noTyping()) {
             return false;
         }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
@@ -14630,6 +14645,11 @@ public class MessagesController extends BaseController implements NotificationCe
         if (messageObject.getId() < 0) {
             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
         } else {
+            if (GhostMode.noContentRead()
+                    && (messageObject.messageOwner.media == null || messageObject.messageOwner.media.ttl_seconds == 0)) {
+                // ghost mode: shown as played locally only, the server is not told
+                return;
+            }
             if (messageObject.messageOwner.peer_id.channel_id != 0) {
                 TLRPC.TL_channels_readMessageContents req = new TLRPC.TL_channels_readMessageContents();
                 req.channel = getInputChannel(messageObject.messageOwner.peer_id.channel_id);
@@ -14781,6 +14801,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void completeReadTask(ReadTask task) {
+        if (GhostMode.noReadReceipts() && !task.force && !DialogObject.isEncryptedDialog(task.dialogId)) {
+            return;
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -14896,7 +14919,24 @@ public class MessagesController extends BaseController implements NotificationCe
         getConnectionsManager().sendRequest(req, null);
     }
 
+    /** Ghost Mode: explicitly send a read receipt for everything up to maxId right now. */
+    public void ghostMarkAsRead(long dialogId, int maxId) {
+        if (maxId <= 0 || DialogObject.isEncryptedDialog(dialogId)) {
+            return;
+        }
+        GhostMode.setForceRead(true);
+        try {
+            markDialogAsRead(dialogId, maxId, maxId, getConnectionsManager().getCurrentTime(), false, 0, 1, true, 0);
+        } finally {
+            GhostMode.setForceRead(false);
+        }
+    }
+
     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+        final boolean forceRead = GhostMode.isForceRead();
+        if (GhostMode.peek() && !forceRead && !DialogObject.isEncryptedDialog(dialogId)) {
+            return; // peek: leave the chat unread, locally and on the server
+        }
         boolean createReadTask;
 
         if (threadId != 0) {
@@ -15044,6 +15084,9 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
                 currentReadTask.maxDate = maxDate;
                 currentReadTask.maxId = maxPositiveId;
+                if (forceRead) {
+                    currentReadTask.force = true;
+                }
                 if (readNow) {
                     completeReadTask(currentReadTask);
                 }
@@ -20156,6 +20199,11 @@ public class MessagesController extends BaseController implements NotificationCe
                 for (int a = 0, size2 = messageObjects.size(); a < size2; a++) {
                     messagesRes.messages.add(messageObjects.get(a).messageOwner);
                 }
+                if (GhostMode.keepEdits()) {
+                    final long ghostDialogId = editingMessages.keyAt(b);
+                    final ArrayList<TLRPC.Message> ghostNew = new ArrayList<>(messagesRes.messages);
+                    getMessagesStorage().getStorageQueue().postRunnable(() -> GhostStore.recordEdits(currentAccount, getMessagesStorage(), ghostDialogId, ghostNew));
+                }
                 getMessagesStorage().putMessages(messagesRes, editingMessages.keyAt(b), -2, 0, false, 0, 0);
             }
             LongSparseArray<ArrayList<MessageObject>> editingMessagesFinal = editingMessages;
@@ -21343,6 +21391,7 @@ public class MessagesController extends BaseController implements NotificationCe
         LongSparseIntArray markAsReadMessagesOutboxFinal = markAsReadMessagesOutbox;
         LongSparseArray<ArrayList<Integer>> markContentAsReadMessagesFinal = markContentAsReadMessages;
         SparseIntArray markAsReadEncryptedFinal = markAsReadEncrypted;
+        deletedMessages = GhostStore.keepDeleted(currentAccount, deletedMessages); // Ghost: keep server-deleted messages
         LongSparseArray<ArrayList<Integer>> deletedMessagesFinal = deletedMessages;
         LongSparseArray<ArrayList<Integer>> deletedQuickRepliesMessagesFinal = deletedQuickReplyMessages;
         LongSparseArray<ArrayList<Integer>> scheduledDeletedMessagesFinal = scheduledDeletedMessages;

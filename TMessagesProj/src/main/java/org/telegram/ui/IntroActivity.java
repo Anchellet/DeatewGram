@@ -80,6 +80,7 @@ import org.telegram.ui.ActionBar.ThemeColors;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.BottomPagesView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NeonLogoView;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -245,6 +246,12 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
         TextureView textureView = new TextureView(context);
         frameLayout2.addView(textureView, LayoutHelper.createFrame(ICON_WIDTH_DP, ICON_HEIGHT_DP, Gravity.CENTER));
+
+        // Neon logo on the first page; cross-fades with the GL pictograms while swiping
+        final NeonLogoView neonLogo = new NeonLogoView(context);
+        neonLogo.setGlowStrength(Theme.getCurrentTheme().isDark() ? 1f : 0.55f);
+        frameLayout2.addView(neonLogo, LayoutHelper.createFrame(ICON_HEIGHT_DP + 40, ICON_HEIGHT_DP + 40, Gravity.CENTER));
+        textureView.setAlpha(0f);
         textureView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
             @Override
             public void onSurfaceTextureAvailable(@NonNull SurfaceTexture surface, int width, int height) {
@@ -297,6 +304,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
+
+                float neon = position == 0 ? 1f - positionOffset : 0f;
+                neonLogo.setAlpha(neon);
+                textureView.setAlpha(1f - neon);
 
                 float width = viewPager.getMeasuredWidth();
                 if (width == 0) {

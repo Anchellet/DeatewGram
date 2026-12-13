@@ -8,6 +8,8 @@
 
 package org.telegram.messenger;
 
+import com.exteragram.messenger.ghost.GhostStore;
+import com.exteragram.messenger.utils.GhostMode;
 import android.text.TextUtils;
 import android.util.SparseArray;
 
@@ -1047,6 +1049,10 @@ public class FileLoader extends BaseController {
                     if (document != null && messageObject.putInDownloadsStore && !messageObject.isAnyKindOfSticker() && isOwnMediaDocument(messageObject, document)) {
                         getDownloadController().onDownloadComplete(messageObject);
                     }
+                }
+
+                if (parentObject instanceof MessageObject && GhostMode.keepOneTime()) {
+                    GhostStore.saveOneTime((MessageObject) parentObject, finalFile);
                 }
 
                 if (!operation.isPreloadVideoOperation()) {

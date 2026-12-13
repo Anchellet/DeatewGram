@@ -456,6 +456,9 @@ public class Switch extends View implements Theme.Colorable {
         bitmapsCreated = false;
     }
 
+    private final android.graphics.RectF neonRect = new android.graphics.RectF();
+    private final android.graphics.Path neonPath = new android.graphics.Path();
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (getVisibility() != VISIBLE) {
@@ -578,6 +581,15 @@ public class Switch extends View implements Theme.Colorable {
                 rectF.set(x, y, x + width, y + AndroidUtilities.dpf2(14));
                 canvasToDraw.drawRoundRect(rectF, AndroidUtilities.dpf2(7), AndroidUtilities.dpf2(7), paint);
                 canvasToDraw.drawCircle(tx + offset, ty + offset, AndroidUtilities.dpf2(10), paint);
+            }
+            if (a == 0 && com.exteragram.messenger.ExteraConfig.getNeonSwitches()) {
+                neonRect.set(rectF);
+                neonRect.inset(AndroidUtilities.dpf2(1), AndroidUtilities.dpf2(1));
+                neonPath.rewind();
+                neonPath.addRoundRect(neonRect, neonRect.height() / 2f, neonRect.height() / 2f, android.graphics.Path.Direction.CW);
+                // dim when off, full glow when on
+                com.exteragram.messenger.utils.ui.NeonDesign.outline(canvasToDraw, neonPath,
+                        com.exteragram.messenger.utils.ui.NeonDesign.color(colorProgress > 0.5f), (int) (90 + 165 * colorProgress));
             }
             if (a == 0 && rippleDrawable != null) {
                 rippleDrawable.setBounds(tx - stateLayerRadius, ty - stateLayerRadius, tx + stateLayerRadius, ty + stateLayerRadius);

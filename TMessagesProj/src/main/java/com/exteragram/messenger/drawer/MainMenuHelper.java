@@ -212,6 +212,16 @@ public class MainMenuHelper {
                             null
                     )
                     : null;
+            case GHOST -> new MenuItemInfo(R.drawable.ic_ghost, getString(R.string.GhostMode), () -> {
+                final boolean enabled = !ExteraConfig.getGhostMode();
+                ExteraConfig.setGhostMode(enabled);
+                if (fragment instanceof org.telegram.ui.DialogsActivity) {
+                    ((org.telegram.ui.DialogsActivity) fragment).updateGhostIndicator();
+                }
+                org.telegram.ui.Components.BulletinFactory.of(fragment)
+                        .createSimpleBulletin(R.raw.info, getString(enabled ? R.string.GhostModeEnabled : R.string.GhostModeDisabled))
+                        .show();
+            }, () -> fragment.presentFragment(new com.exteragram.messenger.preferences.DeatewAyuActivity())),
             case BROWSER -> new MenuItemInfo(R.drawable.msg2_language, getString(R.string.BrowserSettingsTitle), () -> {
                 var currentEngine = SearchEngine.getCurrent();
                 var homepage = currentEngine.getHomepage();

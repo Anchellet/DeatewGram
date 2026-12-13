@@ -124,6 +124,7 @@ class AppNavigationPreferencesActivity : BasePreferencesActivity() {
         itemDetails[MainMenuItem.CALLS.id] = ItemInfo(getString(R.string.Calls), R.drawable.msg_calls)
         itemDetails[MainMenuItem.SAVED.id] = ItemInfo(getString(R.string.SavedMessages), R.drawable.msg_saved)
         itemDetails[MainMenuItem.FEED.id] = ItemInfo(getString(R.string.Feed), R.drawable.ic_feed)
+        itemDetails[MainMenuItem.GHOST.id] = ItemInfo(getString(R.string.GhostMode), R.drawable.ic_ghost)
 
         itemDetails[MainMenuItem.SETTINGS.id] = ItemInfo(getString(R.string.Settings), R.drawable.msg_settings_old)
 

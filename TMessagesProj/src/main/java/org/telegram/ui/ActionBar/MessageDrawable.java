@@ -615,7 +615,8 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (!shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        final boolean neonRim = paintToUse == null && overrideColor == null && !isCompact() && com.exteragram.messenger.ExteraConfig.getNeonBubbles() && Theme.isCurrentThemeNeon();
+        if (!neonRim && !shouldRemoveMessageTail() && paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -690,6 +691,13 @@ public class MessageDrawable extends Drawable {
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));
             canvas.drawPath(path, selectedPaint);
         }
+        if (neonRim) {
+            drawNeonRim(canvas, path);
+        }
+    }
+
+    private void drawNeonRim(Canvas canvas, Path path) {
+        com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), alpha);
     }
 
     public Path makePath() {

@@ -1679,7 +1679,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name) || "Deatew Neon".equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
@@ -4111,6 +4111,16 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Deatew Neon";
+        themeInfo.assetName = "deatew_neon.attheme";
+        themeInfo.previewBackgroundColor = 0xff09080d;
+        themeInfo.previewInColor = 0xff15131d;
+        themeInfo.previewOutColor = 0xff6d28d9;
+        themeInfo.sortIndex = 9;
+        themes.add(themeInfo);
+        themesDict.put(themeInfo.name, themeInfo);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             themeInfo = new ThemeInfo();
             themeInfo.name = "Monet Light";
@@ -4410,7 +4420,16 @@ public class Theme {
             throw new RuntimeException(e);
         }
         if (applyingTheme == null) {
-            applyingTheme = defaultTheme;
+            // first launch: DeatewGram starts in its own dark neon theme (switchable in Settings > Appearance)
+            final ThemeInfo deatewNeon = preferences.contains("theme") ? null : themesDict.get("Deatew Neon");
+            if (deatewNeon != null) {
+                applyingTheme = currentDayTheme = deatewNeon;
+                if (!preferences.contains("nighttheme")) {
+                    currentNightTheme = deatewNeon;
+                }
+            } else {
+                applyingTheme = defaultTheme;
+            }
         } else {
             currentDayTheme = applyingTheme;
         }
@@ -6648,6 +6667,10 @@ public class Theme {
 
     public static boolean isCurrentThemeMonet() {
         return currentTheme.isMonet();
+    }
+
+    public static boolean isCurrentThemeNeon() {
+        return currentTheme != null && "Deatew Neon".equals(currentTheme.name);
     }
 
     public static boolean isCurrentThemeMonet(ResourcesProvider resourcesProvider) {
