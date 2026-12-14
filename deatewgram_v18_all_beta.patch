@@ -1,0 +1,220 @@
+diff --git a/TMessagesProj/config/debug/AndroidManifest.xml b/TMessagesProj/config/debug/AndroidManifest.xml
+index 5f1c2b81..1be1b9f7 100644
+--- a/TMessagesProj/config/debug/AndroidManifest.xml
++++ b/TMessagesProj/config/debug/AndroidManifest.xml
+@@ -22,8 +22,8 @@
+     <permission android:name="${applicationId}.permission.MAPS_RECEIVE" android:protectionLevel="signature"/>
+ 
+     <application
+-        android:icon="@mipmap/ic_launcher_beta"
+-        android:roundIcon="@mipmap/ic_launcher_beta"
++        android:icon="@mipmap/ic_launcher"
++        android:roundIcon="@mipmap/ic_launcher"
+         android:label="@string/exteraAppName"
+         android:theme="@style/Theme.TMessages.Start"
+         android:name=".ApplicationLoader"
+diff --git a/TMessagesProj/src/main/assets/deatew_neon.attheme b/TMessagesProj/src/main/assets/deatew_neon.attheme
+index e46d7347..76262546 100644
+--- a/TMessagesProj/src/main/assets/deatew_neon.attheme
++++ b/TMessagesProj/src/main/assets/deatew_neon.attheme
+@@ -1,3 +1,12 @@
++checkbox=-7651856
++checkboxCheck=-1
++dialogRadioBackgroundChecked=-7651856
++featuredStickers_addButton=-7651856
++featuredStickers_addButtonPressed=-9556526
++featuredStickers_buttonText=-1
++telegram_color=-7651856
++telegram_color_text=-4757249
++dialogFloatingButton=-7651856
+ actionBarDefaultTitle=-1
+ profile_title=-1
+ actionBarDefaultArchived=-15461865
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIcon.java b/TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIcon.java
+index 0e176e57..fa79b753 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIcon.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/appicons/AppIcon.java
+@@ -102,7 +102,7 @@ public final class AppIcon {
+     }
+ 
+     public int getBackground() {
+-        return isDefault() && BuildVars.isBetaApp() ? R.mipmap.ic_launcher_beta_background : background;
++        return background;
+     }
+ 
+     public boolean isBackgroundColor() {
+@@ -110,7 +110,7 @@ public final class AppIcon {
+     }
+ 
+     public int getForeground() {
+-        return isDefault() && BuildVars.isBetaApp() ? R.mipmap.ic_launcher_beta_foreground : foreground;
++        return foreground;
+     }
+ 
+     public CharSequence getTitle() {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 8118e6ba..bc7e682f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -18,6 +18,8 @@ import android.content.Context
+ import android.view.View
+ import com.exteragram.messenger.ghostMode
+ import com.exteragram.messenger.plugins.PluginsController
++import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
++import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+ import com.exteragram.messenger.preferences.components.DeatewHeaderCell
+ import org.telegram.messenger.LocaleController.getString
+@@ -32,16 +34,20 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     /** A new section is its own screen plus one entry here. */
+     enum class Section(val title: Int, val icon: Int, val alias: String, val screen: () -> BasePreferencesActivity) {
+         AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", ::DeatewAyuActivity),
++        CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", ::ChatsPreferencesActivity),
+         LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", ::DeatewLookActivity),
+         GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", ::DeatewGeneralActivity),
++        APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", ::GeneralPreferencesActivity),
++        APPEARANCE(R.string.Appearance, R.drawable.msg_palette, "deatewAppearance", ::AppearancePreferencesActivity),
++        OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", ::OtherPreferencesActivity),
+         PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", ::DeatewPluginsSectionActivity);
+ 
+         val id: Int = ordinal + 1
+     }
+ 
++    private val channelId = basedOnId + 1
+     private var header: DeatewHeaderCell? = null
+     private val basedOnId = Section.entries.size + 1
+-    private val exteraId = basedOnId + 1
+ 
+     override fun getTitle(): String = "DeatewGram"
+ 
+@@ -73,19 +79,19 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+                 items.add(uButton(it.id, getString(it.title), it.icon, linkAlias = it.alias))
+             }
+         }
+-        items.add(uButton(exteraId, getString(R.string.DeatewExteraSettings), R.drawable.msg_settings))
+         items.add(UItem.asShadow())
++        items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow())
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+-        if (item.id == basedOnId) {
+-            Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
++        if (item.id == channelId) {
++            messagesController.openByUserName("DeatewGram", this, 1)
+             return
+         }
+-        if (item.id == exteraId) {
+-            presentFragment(MainPreferencesActivity())
++        if (item.id == basedOnId) {
++            Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+             return
+         }
+         Section.entries.getOrNull(item.id - 1)?.let { presentFragment(it.screen()) }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+index 5eccf0e2..3711c8ec 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+@@ -696,7 +696,7 @@ public class MessageDrawable extends Drawable {
+         }
+     }
+ 
+-    private final Paint neonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Paint neonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+ 
+     private void drawNeonRim(Canvas canvas, Path path) {
+         neonGlow.setStyle(Paint.Style.STROKE);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
+index df5f0d8a..72b82147 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
+@@ -23,6 +23,7 @@ import java.util.function.Supplier;
+ public class DeatewFullPlayer extends Dialog {
+     private final Supplier<Bitmap> cover;
+     private ImageView image;
++    private Bitmap shown;
+     private TextView title, author, play;
+     private SeekBar seek;
+     private boolean dragging;
+@@ -104,7 +105,9 @@ public class DeatewFullPlayer extends Dialog {
+         if (m == null) { dismiss(); return; }
+         title.setText(m.getMusicTitle());
+         author.setText(m.getMusicAuthor());
+-        image.setImageBitmap(cover.get());
++        final Bitmap bitmap = cover.get();
++        final Bitmap next = bitmap == null || bitmap.isRecycled() ? null : bitmap;
++        if (next != shown) image.setImageBitmap(shown = next);
+         play.setText(c.isMessagePaused() ? "\u25B6\uFE0E" : "\u23F8\uFE0E");
+         if (!dragging) seek.setProgress((int) (m.audioProgress * 1000));
+         seek.removeCallbacks(tick);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
+index 5f014b06..670e188d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Gifts/GiftSheet.java
+@@ -1559,9 +1559,21 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
+             }
+             canvas.translate(-getWidth() / 2.0f, -getHeight() / 2.0f);
+             super.dispatchDraw(canvas);
++            drawNeonFrame(canvas);
+             canvas.restore();
+         }
+ 
++        private final android.graphics.Path neonFrame = new android.graphics.Path();
++
++        private void drawNeonFrame(Canvas canvas) {
++            if (!com.exteragram.messenger.ExteraConfig.getNeonSections() || !org.telegram.ui.ActionBar.Theme.isCurrentThemeNeon()) return;
++            final float inset = AndroidUtilities.dp(4);
++            neonFrame.rewind();
++            neonFrame.addRoundRect(card.getLeft() + inset, card.getTop() + inset, card.getRight() - inset, card.getBottom() - inset,
++                    AndroidUtilities.dp(11), AndroidUtilities.dp(11), android.graphics.Path.Direction.CW);
++            com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, neonFrame, com.exteragram.messenger.utils.ui.NeonDesign.color(true), 200);
++        }
++
+         private GiftPremiumBottomSheet.GiftTier premiumTier;
+         private TL_stars.StarGift gift;
+         private boolean priotityAuction;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 464eb899..bbc975fb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -14244,7 +14244,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                 }
+                 case VIEW_TYPE_LOCATION:
+                     view = new ProfileLocationCell(mContext, resourcesProvider);
+-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
++                    if (!com.exteragram.messenger.ExteraConfig.getNeonSections()) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                     break;
+                 case VIEW_TYPE_HOURS:
+                     view = new ProfileHoursCell(mContext, resourcesProvider) {
+@@ -14253,7 +14253,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                             return dontApplyPeerColor(color, false);
+                         }
+                     };
+-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
++                    if (!com.exteragram.messenger.ExteraConfig.getNeonSections()) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                     break;
+                 case VIEW_TYPE_VERSION:
+                 default: {
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 8a455f32..56023ba8 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1489,4 +1489,6 @@
+     <string name="DeatewExteraSettings">Настройки exteraGram</string>
+     <string name="DeatewFullPlayer">Полноэкранный плеер по нажатию на обложку</string>
+     <string name="DeatewNeonIcons">Неоновые значки настроек</string>
++    <string name="DeatewAppSection">Приложение</string>
++    <string name="DeatewChannel">Канал проекта</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index cf939241..be5ede75 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1535,4 +1535,6 @@
+     <string name="DeatewExteraSettings">exteraGram settings</string>
+     <string name="DeatewFullPlayer">Full screen player on cover tap</string>
+     <string name="DeatewNeonIcons">Neon settings icons</string>
++    <string name="DeatewAppSection">App</string>
++    <string name="DeatewChannel">Project channel</string>
+ </resources>

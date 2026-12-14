@@ -1,0 +1,105 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [beta]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      BETA_PACKAGE: com.anchellet.deatewgram.beta
+    steps:
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Apply DeatewGram patch
+        run: |
+          for p in deatewgram_v*_beta.patch; do git apply --verbose "$p"; done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Android SDK, NDK, CMake
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses > /dev/null || true
+          "$SDK" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865" "cmake;4.1.2"
+
+      - name: Keys and signing
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          mkdir -p TMessagesProj/config
+          echo "$KEYSTORE_BASE64" | base64 -d > TMessagesProj/config/exteraGram.jks
+          {
+            echo "APP_ID = $APP_ID"
+            echo "APP_HASH = \"$APP_HASH\""
+            echo "MAPS_V2_API = none"
+            echo "SIGNING_KEY_PASSWORD = $KEY_PASSWORD"
+            echo "SIGNING_KEY_ALIAS = $KEY_ALIAS"
+            echo "SIGNING_KEY_STORE_PASSWORD = $KEYSTORE_PASSWORD"
+          } > API_KEYS
+
+      # Separate package so the beta installs next to the main app
+      - name: Add beta package to google-services.json
+        run: |
+          python3 - <<'PY'
+          import copy, json, os
+          path = "TMessagesProj/google-services.json"
+          with open(path) as f:
+              data = json.load(f)
+          client = copy.deepcopy(data["client"][0])
+          client["client_info"]["android_client_info"]["package_name"] = os.environ["BETA_PACKAGE"]
+          data["client"].append(client)
+          with open(path, "w") as f:
+              json.dump(data, f)
+          PY
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj:assembleFullArm64Debug -PAPP_PACKAGE="$BETA_PACKAGE" --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeatewGram-apk
+          path: TMessagesProj/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+      - name: Publish beta pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(find TMessagesProj/build/outputs/apk -name '*.apk' | head -n 1)
+          cp "$APK" "DeatewGram-beta-${GITHUB_RUN_NUMBER}.apk"
+          gh release create "beta-${GITHUB_RUN_NUMBER}" "DeatewGram-beta-${GITHUB_RUN_NUMBER}.apk" \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "DeatewGram beta ${GITHUB_RUN_NUMBER}" \
+            --notes "$(git log -1 --pretty=%B)"
