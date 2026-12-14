@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index bc7e682f..0452e50f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -45,9 +45,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         val id: Int = ordinal + 1
+     }
+ 
+-    private val channelId = basedOnId + 1
+     private var header: DeatewHeaderCell? = null
+     private val basedOnId = Section.entries.size + 1
++    private val channelId = basedOnId + 1
+ 
+     override fun getTitle(): String = "DeatewGram"
+ 
