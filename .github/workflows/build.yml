@@ -28,7 +28,8 @@ jobs:
           fetch-depth: 1
 
       - name: Apply DeatewGram patch
-        run: git apply --verbose deatewgram_v12_beta.patch
+        run: |
+          for p in deatewgram_v*_beta.patch; do git apply --verbose "$p"; done
 
       - uses: actions/setup-java@v4
         with:
