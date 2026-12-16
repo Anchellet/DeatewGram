@@ -1,0 +1,2956 @@
+diff --git a/TMessagesProj/build.gradle b/TMessagesProj/build.gradle
+index adf49adb..7c21746e 100644
+--- a/TMessagesProj/build.gradle
++++ b/TMessagesProj/build.gradle
+@@ -114,6 +114,9 @@ android {
+         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
+         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API")
+ 
++        def deatewRun = System.getenv('GITHUB_RUN_NUMBER')
++        buildConfigField 'String', 'DEATEW_BUILD', deatewRun ? "\"beta-${deatewRun}\"" : '"local"'
++
+         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
+         multiDexEnabled = true
+ 
+diff --git a/TMessagesProj/src/main/assets/deatew_amoled.attheme b/TMessagesProj/src/main/assets/deatew_amoled.attheme
+new file mode 100644
+index 00000000..5a025779
+--- /dev/null
++++ b/TMessagesProj/src/main/assets/deatew_amoled.attheme
+@@ -0,0 +1,944 @@
++checkbox=-7651856
++checkboxCheck=-1
++dialogRadioBackgroundChecked=-7651856
++featuredStickers_addButton=-7651856
++featuredStickers_addButtonPressed=-9556526
++featuredStickers_buttonText=-1
++telegram_color=-7651856
++telegram_color_text=-4757249
++dialogFloatingButton=-7651856
++actionBarDefaultTitle=-1
++profile_title=-1
++actionBarDefaultArchived=-16777216
++avatar_actionBarIconBlue=-1
++actionBarDefaultSearch=-1
++actionBarDefaultArchivedIcon=-1
++actionBarDefaultArchivedTitle=-1
++actionBarDefaultArchivedSearch=-1
++chat_unreadMessagesStartText=-620756993
++chat_inFileBackgroundSelected=-10274944
++windowBackgroundChecked=-10084173
++radioBackgroundChecked=-7195657
++dialogTextBlue=-5214977
++chat_inTextSelectionHighlight=1519204859
++chat_inSentClockSelected=-5143333
++chat_goDownButtonCounterBackground=-6930954
++actionBarActionModeDefault=-16777216
++actionBarActionModeDefaultTop=-16777216
++actionBarActionModeReaction=318767103
++actionBarActionModeReactionText=-1
++actionBarActionModeReactionDot=-12634809
++statisticChartHintLine=452984831
++chats_menuPhone=-1815557944
++chat_outViews=-1386497
++chat_outViaBotNameText=-1518337
++chat_botKeyboardButtonText=-1
++profile_actionPressedBackground=-6068491
++key_chat_messagePanelVoiceLock=-1
++chat_secretChatStatusText=1862270975
++switchTrack=-10461088
++chat_messagePanelVoicePressed=-1
++chat_attachAudioBackground=-626837
++location_sendLocationBackground=-6333729
++actionBarDefaultSubmenuBackground=-16777216
++switchTrackBlueThumb=-16777216
++avatar_nameInMessageViolet=-884755
++emptyListPlaceholder=-8553091
++chat_inAudioSelectedProgress=-1
++chats_nameMessage=-1315861
++chat_messagePanelShadow=2030043136
++chat_inMediaIcon=-1
++chat_messagePanelCancelInlineBot=1694498815
++dialogSearchBackground=-16777216
++chat_outAudioSeekbarFill=-1
++actionBarWhiteSelector=285212671
++chat_botKeyboardButtonBackgroundPressed=-11974325
++player_time=-8553091
++chat_outFileProgressSelected=-1
++chat_outTimeSelectedText=-1583105
++chat_inFileProgressSelected=-1
++chat_inAudioPerfomerText=-8749955
++statisticChartBackZoomColor=-7720458
++player_button=-1
++key_sheet_other=1140850687
++chat_inContactNameText=-5149953
++chats_menuPhoneCats=-8224126
++chat_outPreviewLine=-1255937
++dialogScrollGlow=-657931
++chat_messagePanelHint=-8619632
++windowBackgroundGray=-16777216
++chat_inViaBotNameText=-5149953
++chat_outVoiceSeekbar=-6466582
++player_actionBarTitle=-1
++dialogGrayLine=-12040120
++chats_nameMessage_threeLines=-1315861
++chat_adminText=-8552575
++chat_inFileProgress=-1
++chat_emojiPanelEmptyText=-8553090
++chat_emojiPanelBackspace=-9539985
++chat_replyPanelClose=1694498815
++chat_inContactPhoneSelectedText=-5143333
++dialogSearchText=-1
++actionBarTabUnactiveText=-7434609
++chat_outAudioTitleText=-1
++statisticChartActivePickerChart=-663791743
++chat_emojiPanelBackground=-16777216
++chats_unreadCounter=-7331333
++groupcreate_hintText=-8553091
++chat_inReplyMediaMessageSelectedText=-5143333
++dialogCheckboxSquareUnchecked=-10855846
++chat_inMediaIconSelected=-1
++chat_inBubble=-16777216
++chat_outSentCheckRead=-506859265
++chat_emojiPanelStickerPackSelector=181267199
++chat_unreadMessagesStartArrowIcon=-9605777
++windowBackgroundWhiteBlackText=-1
++avatar_backgroundActionBarBlue=-16777216
++dialogTextLink=-5214977
++chat_recordTime=2030043135
++chat_status=-5152001
++windowBackgroundWhiteBlueHeader=-4757249
++files_folderIconBackground=-6665229
++chat_messagePanelVoiceBackground=-7851052
++passport_authorizeBackgroundSelected=-6996513
++switchTrackBlueChecked=-5737985
++sharedMedia_linkPlaceholderText=-9474192
++dialogShadowLine=335544320
++profile_status=-6204161
++divider=-16777216
++chat_topPanelLine=-6469141
++chat_inReplyMessageText=-1
++dialogInputField=-8553091
++windowBackgroundWhiteInputFieldActivated=-5415433
++chat_attachGalleryBackground=-5163011
++chat_outInstantSelected=-1
++actionBarDefaultSubmenuSeparator=-16777216
++chat_outSentCheck=-506859265
++key_graySectionText=-8158332
++picker_disabledButton=-6321994
++groupcreate_spanBackground=-16777216
++dialogButton=-5214977
++contextProgressInner1=1526726655
++actionBarDefaultSubtitle=1945301746
++chat_inContactPhoneText=-8486783
++chat_inlineResultIcon=-5282049
++chats_draft=-637778102
++dialogLineProgress=-6928914
++chat_outPreviewInstantText=-1
++chat_inMenuSelected=-1515092773
++avatar_backgroundOrange=-869276
++avatar_background2Orange=-1734333
++avatar_actionBarSelectorGreen=-10798732
++chat_outLocationIcon=-1
++chat_inLoaderSelected=-5554183
++location_liveLocationProgress=-6333729
++text_RedBold=-1152913
++chat_inBubbleShadow=838860800
++chat_outAudioProgress=-1
++stickers_menu=-10724260
++player_progress=-7127049
++chat_inReplyLine=-5282049
++chat_inQuote=-5282049
++chat_inAudioPerfomerSelectedText=-5143333
++dialogBackground=-16777216
++bot_loadingIcon=520093695
++gift_ribbon=-10208633
++gift_ribbon_soldout=-8500415
++dialogLineProgressBackground=-12303292
++chat_inReplyNameText=-5149953
++chat_outAudioPerfomerSelectedText=-1583105
++actionBarActionModeDefaultIcon=-1
++text_RedRegular=-1152913
++chats_onlineCircle=-13830720
++chat_outAudioSelectedProgress=-1
++chat_messageTextOut=-328966
++chat_inInstant=-5282049
++groupcreate_cursor=-6335753
++avatar_backgroundSaved=-6800400
++avatar_background2Saved=-8716049
++returnToCallBackground=-6140945
++checkboxSquareUnchecked=-9678463
++dialogCheckboxSquareDisabled=-12040120
++chat_fieldOverlayText=-5214977
++chat_messagePanelVoiceDuration=-1
++chats_sentReadCheck=-5214465
++passport_authorizeBackground=-8571710
++chat_inSentClock=-11050909
++chats_menuTopShadow=789516
++avatar_nameInMessageRed=-1537928
++chat_botSwitchToInlineText=-5149953
++chats_nameMessageArchived=-8553091
++avatar_nameInMessageOrange=-1528998
++chats_pinnedIcon=-10197916
++chat_attachActiveTab=-5876481
++chat_replyPanelLine=838860800
++chat_outSentCheckSelected=-1452289
++dialogSearchHint=-8421505
++chat_inVenueInfoSelectedText=-5143333
++dialogTextBlue2=-5214977
++actionBarDefaultArchivedSelector=-12698049
++switchTrackBlueThumbChecked=-5150209
++dialogTextBlue4=-5214977
++chat_attachUnactiveTab=-8100178
++windowBackgroundWhiteGreenText=-10371737
++actionBarTabActiveText=-5410817
++chat_topPanelMessage=1694498815
++statisticChartSignatureAlpha=-1946157057
++chat_emojiSearchIcon=-9211020
++chat_emojiPanelTrendingDescription=-8553090
++calls_callReceivedGreenIcon=-12001930
++chats_pinnedOverlay=201326591
++windowBackgroundWhiteInputField=-11513776
++avatar_backgroundRed=-2326437
++avatar_background2Red=-2530993
++chat_emojiPanelBadgeBackground=-7061763
++chat_inForwardedNameText=-4691969
++chats_actionBackground=-6533405
++avatar_nameInMessageGreen=-8531855
++chat_outContactNameText=-1
++chat_TextSelectionCursor=-5541377
++chat_inSiteNameText=-5149953
++chat_linkSelectBackground=1520325099
++chats_archivePullDownBackground=-16777216
++windowBackgroundWhiteBlueText=-5214977
++avatar_nameInMessageCyan=-11285306
++chat_inLocationBackground=-12829636
++radioBackground=-10461088
++profile_tabText=2030043135
++contextProgressOuter1=-6538753
++dialogTextGray3=-8553091
++dialogTextGray2=-8553091
++dialogTextGray4=-8553091
++chat_searchPanelIcons=1694498815
++windowBackgroundWhiteLinkText=-5215489
++chat_inAudioSeekbarSelected=-7312205
++chat_emojiPanelStickerPackSelectorLine=-6335753
++chat_outVenueInfoText=-1583105
++chat_outContactPhoneText=-1583105
++chat_inAudioTitleText=-5149953
++chat_messageLinkIn=-5149953
++chats_menuBackground=-16777216
++windowBackgroundCheckText=-1
++chat_serviceBackground=-1774766281
++chats_secretIcon=-9316522
++chat_inFileBackground=-16777216
++chat_inBubbleSelected=-15201992
++chat_mediaMenu=-1
++chat_outViewsSelected=-4268038
++chat_outInstant=-1
++chat_emojiPanelShadowLine=-1610612736
++actionBarDefaultSearchPlaceholder=-2097152001
++profile_tabSelector=268435455
++actionBarActionModeDefaultSelector=520093695
++chat_outForwardedNameText=-1518337
++dialogRoundCheckBox=-5214977
++chat_emojiPanelTrendingTitle=-1
++actionBarTabLine=-7984385
++chat_stickersHintPanel=-16777216
++chat_outSiteNameText=-1
++windowBackgroundWhite=-16777216
++chat_compact_backgroundGradient=0
++chat_compact_glassOutline=0
++chat_compact_glassShadow=0
++chat_compact_glassHairline=0
++chat_compact_topicSeparatorText=-1
++chat_compact_inputGlassOutline=0
++chat_compact_buttonGlassOutline=0
++chat_compact_fadeEdge=-16777216
++chat_compact_fadeMiddle=-1558702055
++chat_compact_actionBackground=452984831
++chat_compact_actionText=-1
++chat_compact_actionIcon=-1
++chat_compact_botButtonText=-1
++chat_compact_pullingDownText=-1
++chat_compact_topicEmptyText=-1
++chat_compact_progress=-1
++chat_compact_outBackground=452984831
++chat_compact_outTimeText=-2130706433
++chat_compact_outCheck=-1
++chat_compact_outReplyBackground=234881023
++chat_compact_outReplyLine=-1
++chat_compact_outReplyText=-1
++chat_compact_inTimeText=-2139259007
++chat_compact_replyText=-2130706433
++chat_compact_sideButtonIcon=-1
++chat_compact_inAudioDuration=-1
++chat_compact_inWaveform=-1
++chat_compact_inWaveformBackground=1308622847
++chat_compact_inTranscribeButton=-1
++chat_compact_outAccent=-1
++chat_compact_outAccentFill=-1
++chat_compact_outAccentIcon=-16777216
++chat_compact_outSecondaryText=-2130706433
++chat_compact_outAccentLight=536870911
++chat_compact_outAccentBorder=872415231
++chat_compact_reactionBackground=452984831
++chat_compact_reactionText=-1
++chat_compact_reactionBackgroundSelected=-1
++chat_compact_reactionTextSelected=-7434610
++chat_outUpCall=-1
++chat_inVoiceSeekbarSelected=-7312205
++dialogTextGray=-8553091
++chat_messageLinkOut=-1452289
++chats_nameArchived=-5592406
++avatar_backgroundArchived=-12829636
++picker_badge=-6012417
++chat_outFileInfoSelectedText=-4268038
++chats_tabletSelectedOverlay=268435455
++chat_outAudioDurationSelectedText=-1583105
++avatar_backgroundArchivedHidden=-7589904
++undo_background=-183694322
++premiumGradientBackground3=-16777216
++premiumGradientBackground4=-16777216
++premiumGradientBackground1=-16777216
++premiumGradientBackground2=-16777216
++premiumStarGradient1=-2342678
++premiumStarGradient2=-1682945
++dialogTextHint=-8553091
++statisticChartLine_blue=-5162241
++statisticChartLine_indigo=-1226062
++statisticChartLine_red=-832444
++statisticChartLine_lightblue=-4708620
++statisticChartLine_lightgreen=-7352519
++statisticChartLine_golden=-2184161
++statisticChartLine_green=-12729793
++statisticChartLine_orange=-881607
++color_blue=-5162241
++color_purple=-1226062
++color_red=-832444
++color_lightblue=-4708620
++color_lightgreen=-7352519
++color_yellow=-2184161
++color_green=-12729793
++color_orange=-881607
++chat_topPanelTitle=-4822529
++chat_inAudioCacheSeekbar=-10461088
++chat_outContactIcon=-1
++chat_inFileInfoText=-9013641
++avatar_subtitleInProfileBlue=2029911551
++key_chat_messagePanelVoiceLockShadow=0
++chat_inPreviewLine=-5282049
++profile_creatorIcon=-6335753
++profile_actionBackground=-7193117
++chats_sentCheck=-5214465
++statisticChartInactivePickerChart=-667209405
++chats_unreadCounterMuted=-12237499
++chat_outVoiceSeekbarFill=-1
++chat_outReplyLine=-1451777
++chat_inReplyMediaMessageText=-8421247
++inappPlayerTitle=1862270975
++chat_emojiPanelIconSelected=-6335753
++progressCircle=-5615873
++chat_inContactBackground=-6079248
++chat_botKeyboardButtonBackground=-16777216
++chat_outVenueInfoSelectedText=-1583105
++wallpaperFileOffset=-1
++chat_outBubbleShadow=838860800
++checkboxSquareBackground=-7056403
++chat_mediaSentClock=-1291845633
++files_folderIcon=-1
++chat_outTextSelectionHighlight=2125230069
++switchTrackBlue=-9934742
++chat_topPanelClose=1694498815
++chats_verifiedBackground=-7065601
++chat_inTimeSelectedText=-5143333
++chat_outFileBackgroundSelected=520093695
++chat_outVoiceSeekbarSelected=-5348124
++profile_verifiedCheck=-1
++listSelectorSDK21=234881023
++key_chat_messagePanelVoiceLockBackground=-16777216
++chat_outFileNameText=-1
++picker_enabledButton=-5084161
++inappPlayerBackground=-16777216
++avatar_nameInMessagePink=-1543014
++windowBackgroundWhiteGrayText=1862270975
++statisticChartSignature=-1214008894
++chat_attachPollBackground=-2183099
++avatar_nameInMessageBlue=-6665486
++dialogTextBlack=-592138
++actionBarDefault=-16777216
++location_placeLocationBackground=-6333729
++windowBackgroundUnchecked=-16777216
++actionBarDefaultSelector=385875967
++chats_menuTopShadow=-1541595875
++chat_outAudioPerfomerText=-1583105
++sharedMedia_startStopLoadIcon=-6335753
++chat_serviceBackgroundSelected=1503372718
++inappPlayerPlayPause=-6335753
++chat_inVenueInfoText=-9013641
++checkboxSquareDisabled=1683505770
++chat_replyPanelIcons=-8910600
++fastScrollInactive=-12500671
++chat_outSentClockSelected=-4268038
++featuredStickers_addedIcon=-6801417
++chat_goDownButtonCounter=-1
++switchTrackBlueSelectorChecked=850295295
++chat_outFileBackground=520093695
++chats_name=-921103
++premiumStartSmallStarsColor=-37642
++switchTrackBlueSelector=433499647
++chat_outBubbleSelected=-15201992
++avatar_backgroundInProfileBlue=-6798619
++chat_inFileNameText=-1
++inappPlayerPerformer=-1
++chat_inInstantSelected=-3497994
++chat_outFileInfoText=-1386497
++chat_inLocationIcon=-1
++chat_outContactPhoneSelectedText=-1583105
++chat_unreadMessagesStartBackground=-16777216
++chat_inLoaderPhoto=-16777216
++chat_inFileInfoSelectedText=-5143333
++chat_outMenuSelected=-541138950
++fastScrollActive=-8910600
++chat_muteIcon=1688577445
++chat_selectedBackground=715738859
++chat_inAudioDurationText=-9013641
++chat_recordedVoiceBackground=-6276874
++chat_secretTimeText=-3289650
++groupcreate_sectionText=-1711276033
++actionBarDefaultSubmenuItem=-1
++chats_actionMessage=-6335503
++chat_addContact=-5282049
++avatar_actionBarSelectorBlue=436207615
++switchTrackChecked=-4887553
++windowBackgroundWhiteHintText=-8553091
++chat_inLoader=-5948175
++chat_adminSelectedText=-5143333
++groupcreate_spanText=-657931
++player_actionBarSelector=-16777216
++key_player_progressCachedBackground=-11184811
++chat_outTimeText=-1583105
++chat_outBubble=-16777216
++statisticChartChevronColor=-9012091
++chats_menuItemText=-184549377
++chats_message=-8224126
++chat_outReplyNameText=-1517825
++chats_menuTopBackgroundCats=-16777216
++chat_outReplyMediaMessageText=-1583105
++chat_textSelectBackground=1520325099
++chat_messagePanelVoiceDelete=-1
++chat_inAudioProgress=-1
++chat_inReactionButtonTextSelected=-1
++chats_date=-8882056
++chat_messagePanelText=-1
++actionBarTabSelector=827876202
++key_sheet_scrollUp=637534207
++player_buttonActive=-6335753
++undo_cancelColor=-5155073
++chat_outContactBackground=-6333729
++sharedMedia_linkPlaceholder=-16777216
++windowBackgroundWhiteBlueText7=-5149953
++windowBackgroundWhiteBlueText3=-4691713
++windowBackgroundWhiteBlueText2=-5084673
++windowBackgroundWhiteBlueText5=-5214977
++windowBackgroundWhiteBlueText4=-5214977
++stickers_menuSelector=402653183
++chat_inViewsSelected=-5143333
++chat_emojiBottomPanelIcon=-9539985
++windowBackgroundWhiteLinkSelection=1034571519
++player_background=-16777216
++inappPlayerClose=1862270975
++chat_outMediaIcon=-1
++chats_message_threeLines=-8224126
++player_actionBarSubtitle=1694498815
++chat_outAudioCacheSeekbar=-1
++chat_attachContactBackground=-2183099
++chats_sentClock=-9539986
++chat_inAudioSeekbar=-11119018
++dialogSearchIcon=-8882056
++chat_inPreviewInstantText=-5149953
++chats_archiveBackground=-7326758
++dialog_liveLocationProgress=-6333729
++chat_inViews=-8881024
++chat_outLoaderSelected=-9556526
++dialogButtonSelector=436207615
++chats_archivePinBackground=-16777216
++chat_sentError=-633010
++player_progressBackground=-12829636
++chat_inAudioDurationSelectedText=-5143333
++windowBackgroundWhiteGrayText2=-7435357
++chat_outAudioSeekbarSelected=-558798593
++windowBackgroundWhiteGrayText8=-8553091
++windowBackgroundWhiteGrayText5=-8549479
++windowBackgroundWhiteGrayText6=-8553091
++windowBackgroundWhiteGrayText3=-7960954
++windowBackgroundWhiteGrayText4=-9803158
++chat_inTimeText=-8552575
++dialogRadioBackground=-10855846
++statisticChartRipple=748994002
++chat_BlurAlpha=-1308622848
++chat_BlurAlphaSlow=-1056964608
++chat_outReplyMessageText=-1
++chat_recordedVoiceDot=-1221292
++chat_messagePanelBackground=-16777216
++chat_inReactionButtonText=-1
++chats_messageArchived=-8224126
++chat_inVoiceSeekbarFill=-6335753
++graySection=-16777216
++chat_outAudioSeekbar=-542021377
++chats_muteIcon=-11184811
++chat_inVoiceSeekbar=-10263709
++chat_outFileProgress=-1
++profile_verifiedBackground=-6010369
++chat_outLoader=-7651856
++chats_actionPressedBackground=-6659858
++windowBackgroundWhiteGreenText2=-10366101
++chat_replyPanelName=-5746945
++chat_outMediaIconSelected=-1
++windowBackgroundWhiteValueText=-525445889
++chat_outAudioDurationText=-1583105
++chat_outMenu=-1321217
++chat_goDownButton=-7434610
++chats_secretName=-9316522
++chat_inMenu=-10656924
++chat_recordVoiceCancel=-6141196
++chat_outReplyMediaMessageSelectedText=-1583105
++chat_messageTextIn=-328966
++chats_attachMessage=-8224126
++chat_topPanelBackground=-16777216
++chat_outSentClock=-1386753
++dialogBackgroundGray=-16777216
++chat_searchPanelText=-1
++chat_inContactIcon=-1
++code_comment=-2130706433
++chat_outCodeBackground=868884946
++chat_inCodeBackground=-1
++code_keyword=-27776
++code_constant=-27776
++code_function=-27776
++code_string=-7806088
++code_operator=2147483647
++code_number=-10887465
++code_comment=2147483647
++iv_background=-16777216
++iv_backgroundGray=-16777216
++iv_navigationBackground=-16777216
++table_background=181108735
++table_border=436207615
++dialogCardShadow=1073741824
++dialogTopBackground=-10279264
++share_icon=-1
++share_linkText=-1207959553
++share_linkBackground=352321535
++glass_defaultText=-857086721
++glass_targetMainTabs=-16777216
++glass_targetMainTopPanel=-16777216
++chat_lockIcon=-1
++stories_circle_closeFriends1=-3544264
++stories_circle_closeFriends2=-16137881
++stories_circle_dialog1=-11866795
++stories_circle_dialog2=-8178177
++stories_circle1=-12984516
++stories_circle2=-7588353
++chat_msgIvButtonPrimaryIn=#ff7808f8
++chat_msgIvButtonPrimaryInPressed=-8048669
++chat_msgIvButtonPrimaryInText=#ffffffff
++chat_msgIvButtonPrimaryOut=#ffead7ff
++chat_msgIvButtonPrimaryOutPressed=-1452545
++chat_msgIvButtonPrimaryOutText=#ffffffff
++chat_msgIvButtonDangerInText=#ffff6d6d
++chat_msgIvButtonSuccessInText=#ff78ff7b
++chat_msgIvButtonDefaultInlineInText=#ffb16cff
++chat_msgIvButtonDefaultInlineIn=#196f14d7
++chat_msgIvButtonDefaultInlineInPressed=#286f14d7
++wallet_out_commentBorder=-11056799
++glass_tabSelected=-14490113
++glass_tabSelectedText=-14490113
++glass_tabUnselected=-6645843
++windowBackgroundWhiteGrayIcon=-14490113
++windowBackgroundWhiteBlueIcon=-14490113
++actionBarDefaultIcon=-14490113
++actionBarDefaultSubmenuItemIcon=-14490113
++chats_menuItemIcon=-14490113
++chat_messagePanelIcons=-14490113
++chats_archiveIcon=-14490113
++player_actionBarItems=-14490113
++dialogIcon=-14490113
++glass_defaultIcon=-14490113
++chat_emojiPanelIcon=-14490113
++profile_actionIcon=-14490113
++chat_messagePanelSend=-5018625
++WPS
++ˇÿˇ‡ JFIF      ˇ€ C 
++
++
++ˇ€ C		ˇ¿ 	$8" ˇƒ           	
++ˇƒ µ   } !1AQa"q2Åë°#B±¡R—$3brÇ	
++%&'()*456789:CDEFGHIJSTUVWXYZcdefghijstuvwxyzÉÑÖÜáàâäíìîïñóòôö¢£§•¶ß®©™≤≥¥µ∂∑∏π∫¬√ƒ≈∆«»… “”‘’÷◊ÿŸ⁄·‚„‰ÂÊÁËÈÍÒÚÛÙıˆ˜¯˘˙ˇƒ        	
++ˇƒ µ  w !1AQaq"2ÅBë°±¡	#3Rbr—
++$4·%Ò&'()*56789:CDEFGHIJSTUVWXYZcdefghijstuvwxyzÇÉÑÖÜáàâäíìîïñóòôö¢£§•¶ß®©™≤≥¥µ∂∑∏π∫¬√ƒ≈∆«»… “”‘’÷◊ÿŸ⁄‚„‰ÂÊÁËÈÍÚÛÙıˆ˜¯˘˙ˇ⁄   ? ¸¬¢ä+¨ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä)ﬁY†—NÚ˝ËÚ˝Ë¥Sºøz]ÉﬁÄE?`˜£`˜†QNÚ˝ËÚ˝Ë¥Sºøz<øz mQ@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@‰_QO€Ì@Ú˝ÈvzuÏEQ`
++)˛_Ω_Ω;
++„(ß˘~ÙÌæ’VëQRÌˆ£oµëQOÚ˝ËÚ˝Ë∞\eˇ /ﬁôSaÖ&≈•¢ïÄgóÔM©h§TSù}6Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++r/®°‘SË ¢ä*¨K∂úãÍ*EÏ+ë˘~ı&⁄Z*ä∞õi€W÷ùÂ˚”ºèzæP±?íæÙÌÉﬁéRä‘UùÇìgΩ†W£’7ñæÜõÂQ §[h€Neˆ§€ÌRMàˆRy~ı-&⁄\§ÍAEH…ÔQ‘XaLuÙ˙)8‹®ß:˙
++m 
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++w—R–EU 
++ïW’\‘¥–‰Mı*åv≠c˜ë˚”ä˚“‘©≠n†2=‘Ô)Ω*eã÷û£⁄¥åÂÏA‰{—‰{’çû‘ˇ -™π  ûMM[ÚøŒ(Úõ⁄´êæRßëÔMÚö≠˘~‘›µ"≈=∏Ì˙R‡ﬂ•Yh™&è∞®pRª«äão∑ÈV6ˇ ≥˙R0ˆ¨\	 ¶2Ê§e§¨H±]“äëó<çˇ äìDÖ2N‘˙*»®¢ä@QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE :>Ù˙jtßS@Ù_QMje´Bz
++r&˙mXEı§M™Ì©=G·B&˙∞´äÈHc*ôﬁú´S"˙Î°@‘çc©Zëb©VZŸ@ÆR/€Ùß˘?Á5dEÕ?…ˇ 8≠î
++Â)lˇ gı£ ´æWµWµÅÀ‰PÚ˝øJcGZ/zÖ·Ù©pRìGäçñÆ4DTlµå†O)Qó5ß†´å=™JÊq2Â+ì¡®]=NÈäcj¬Q ÇòÀös¶hjÁ&DS‰ÌL®b'jmKQTÄQE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE‘P¥QE4„ÔR“--h4I
++ÛR¥â¿54+]EèDˆ´/4’ZùŸi’æ|0—|s£_ﬁjMv≤Cu‰ØŸÊX◊n›ﬂ›jÔˆ{™¢ÌÈ¯›R˝úWgÖı_˙˛_˝µÎXÔ^≈*QÂ¯O†√—ß*qî¢yß¸(œMKˇ óˇ ç‘ü†|/ˇ =5/¸
++_˛&Ω>Ù~5—D€ÿ”˛SŒ?·B¯g˚˙ó˛Øˇ Oˇ Ö·èÔÍ_¯ø¸Mz&}ËœΩ±cÂ<Ô˛WÜøø©‡Rˇ Ò4¬áœ˜µ¸
++_˛&ΩäõŸS˛SÕˇ ·B¯g˚˙ó˛Øˇ Nˇ Ö·ÔÍ?¯ø¸Mz6)1ÌUÀ%J y«¸3ˇ Öˇ ø®ˇ ‡Rˇ Ò5˝ü|,«ÔÍ_¯ø¸Mz_qG≤â> üc√˛!¸ÔÜ<®ÍvF˚ÌvÍ≠ùp¨ø{˚ªk¬•OZ˙«„›ﬂZ?ÏØ˛ÑµÚ£•yÿàF2˜O3∆^ÈM“°tŸVôjºÀ^\ë¿ Û'9®™¡?-B„∏Â6"eÕESµBz÷lÃJç˛Ò©)ív®cER ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ßGﬁõONî Íru¶”„ÔTÑ…§D;©ï,Îhîâ’àñ°áÔ’ò◊◊õG±,KÕXâ2ië/5b¿ÕwB&à˜ÔŸ€˛EùW˛øóˇ E≠z¡Ô^W˚=Û·ùW˛øˇ E≠z≠z–˜b}·ƒ(¢äg@QEÛÖõh€U O;äud\(€ÌN€@oJqøS˛-∆Ø˛Íˇ ËK_* ∏Ø™æ-ùˇ 5˜Wˇ BZ˘jXÛ\à˚«ôà¯äR≠Vër*ÏâÎUdÌ^eDyÛ)øﬁ5ÀﬂµXüµA!„ÛÆ9£2“£ìµKLnÜπfe"*dù©Ù◊ÈY±å¢ä) QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QNÚÕ_Ω 6äwóÔGóÔ@¢ùÂ˚”ˆ˚P}E>ä)†
++ïWäôjêÖ©◊ΩDüz¶´x¢Xj‘KÛØjµzÌÅ§Ku5r$Áä´
++ÛW·^3]–GDOy˝üø‰Y‘ˇ ÎÒÙZ◊©w5Âü ?‰[‘ˇ ÎÌÙ]zòÍk“G≥G‡àQI∂çµ|¶‹ÏJ)‘Uëp¢ú¢éÅØ˜®∑•&ÔzJ	∏QB/®ß–gÃqøó˛-˛±˛Íˇ ËK_0Jü{ı≈è˘'öØ˚´ˇ °-|ø'9ÆzË„´ÒÚ/5^EÎWfZ´*ê+…úNSôrµY∫U©{U~Õ\32ë\ı®€°©≠1∫◊#2ë5˙S®¨òà®¢ä@QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QNÚ˝Ë¥ª§€ÌE 3À˜ßlZZ)ÿä(€ÌEÄ(ßyfóÀ˜ßa¢üÂ˚—Â˚—`∏ )˛_Ω_Ωå£oµK∑⁄ù∂™¿28ÒRQB%2£XWøjï:”ı©¢L5uAKCVb®PU®˙äÏ¶ç M
++’¯∫’X∆3W"L◊£J&Ò=Á‡ˇ ≈7®ˇ ◊‚ˇ Ë∫Ùﬁ’Ê_?‰[’?ÎÔˇ i≠ziÈ]Ò=öo‹à¥QN+ÎTX›æ‘º-;Ãˆ¶PM«M£n;~î*˜"Ç[/ﬁüE1€––f>ôø˚¥ªÈ‘sê¯´ˇ $ˇ Vˇ uÙ%ØòÂÈ˘◊”ﬂó˛(W˝’ˇ –ñæcü£÷UNz¶}œS¯UYäØMTdÌ^ESé]J“˜™è˜çZìÓUg˚’√#A'jÜN’4ﬂ~°ìµpÃ≈ëøﬁ4îØ˜ç%C˝„IJˇ x“TÄQE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE}® ßy~Ù˝æ‘PES∞ˇ /ﬁ§€Wa˘~Ùy~ı&⁄Z|ÇÂ∑⁄ù∂ók{S∂JeÚå€K∑⁄•Ú=ËÚ=ÍπBƒTT˛W∑ÈGïÌ˙Q W)?ïÌ˙Q∂éPÂ £oµXŸÔFœz9@ÖS⁄•E«Z\”¸øz’@vSƒù©®ï:≠lëj#„_ö≠E‘‘1&jÃ+‘◊d¢,¬ár√UXÖ]Å+—•D˜oÄøÚ-Í_ı˜ˇ ¥÷Ω0&;◊ö|ˇ ë{Rˇ Øø˝¶µÈL’⁄z–~ËÌ√ﬁõI∫ü∂ÄÊOÚ˝Ë£wΩÛ3Ãˆ£~˛=hÚ˝Ë$>g°‘SË†õÖQ@éO‚ø¸àØ˚´ˇ °-|…?ﬁj˙k‚ß¸ì˝W˝’ˇ –ñæd∏˚’úézÖ+éïN^ˇ ç^ö®ÀﬂÒØ2©À"´’GÎVﬁ™?ZÛ¶`»&˚ıT”ˆ®[•qH∆D/˜ç%+˝„IX±øﬁ4îØ˜ç%HQ@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Q@Së}E æ¢üEÏE
++æeJ´äi ﬂ/ﬁ§€MÚ˝È˚}´Aÿ6˚Q≥˝ü“•Hr9ß˜™åJ‹â!ÌR˘@˙©¯œzzCÎZ® Ì˙QµçLëÊ§Ú±€Ù≠#˘J˛_Ω/ê’ge;Àˆ˝+N@±W»˜£»˜´^_∑ÈNÚΩÍπîß‰{—‰{’Ø/€Ù£Àˆ˝(‰RØëÔGëÔVºøo“è/€Ù£ê9J˛W∑ÈNX™o/€Ùßy^ÙrFâR"ı«ÁOQÌO¥å
++ÂW‘Uòóöçö∑˜Æ®"£H◊&≠€°€ÔPBµvÔ^î≤=ª‡g¸ã˙á˝}ˇ Ì5ØLh˝ÎÕæˇ »Ω®◊œ˛”ØKjÿÙ#â∑⁄ägôÌGÃÙ yû‘l˛ı?g˚?•p¢ä(QE QE:É	H‰>)ˇ …>’ø›_˝	kÊâæı}5ÒW˛D[˝’ˇ –ñæeõÔVr2ëBj•'ﬂ´≤’)>˝yïLdTz´7ﬂ´OUf˚ıÁL¡êK–TM“•ó†®õ•qHŒd/˜ç%+˝„IX≤ﬂÔJW˚∆í§ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä)»æ¢Ä_QO¢äj6 ß"˙ä}EJZBRùEJ±ÁΩW)V©ÌRÏ«zT^Ÿ©RZ›@°ä§ˆ©í,Tã=cÕt( 1#•T©ñ*ë#Ì[*er˘^ı*ER§Y©V‹zV ÿ≠Â{~îˇ '?˛∫µ‰˚“˘¨i\ÆRßíhÚM]Úó˚ø≠P™ˆLæRóíhÚM]ÚÖRˇ wı£Ÿ0Â(˘TyUwÏÊè ‘rÀ‰RÚ®Ú™ÔŸÕO˘≈ÅÀ‰TÚ˝ÈÈ≠Nê˚T™1⁄≠BÂÚê¨y´Ω@¸ÈU}EM_ﬁ˝k•@®°–ß•ZQMç3S∆µ€M\’◊?Â˛°ˇ _Kˇ ¢Î—…g„µyﬂ¡œáµ˙˘_˝^ä:S’7À˜ß—EHÇä(ˇ vÄ
++(¢É>p¢üE√(h†u≠@Âæ*»É™˝ˇ BZ˘íıïÙﬂ≈O˘u_¢ˇ ËK_2O˛≤πßà°-RìÔ’Ÿjîü~º ¶2*=UõÔ’ß™≥}˙Û¶`»%Ë*&ÈRÀ–TM“∏§g2˚∆íï˛Ò§¨Yo˜ç%+˝„IREPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEP£ÔO¢ähûãÍ)™*eHCQ}E>äùF;V±â¶‚*”’w“™n´µ“ê‹F§X©ësﬁïV¶U≈t(F#V*ë#Ù©,‘Èt∆±âCÎS§}™tçúm€]ﬂÖæköéI¢e£|ﬁe«ﬁeˇ f:Íç#UNR¯N	c´∫~èw©À≤“÷kπ?ªl’ÙÅk√∫:´‹F˙úˇ ﬁ∫˚ø˜ ◊skk§F+xíˇ ªÌZÈå,wG	/¥|Âß¸ÒEÚ´5Ç⁄+‘ ø¯ÔﬁÆäœˆ~ø¯˘’≠°ˇ Æ1¥ü¸M{Ü}©7VëÅ¥pÙœ&Éˆ}¥A˚›bfˇ Æp™’Ö¯£ˇ ´ˇ |«ˇ ƒ◊©QWhèŸS˛S €ˆ~”?ÉWΩˇ ÅGP∏˝û◊˛XÎü-˚*ˆ<är„¯®¥IˆT˚y]ÅY≠ÓlÆˇ Ÿ‹—∑˛<µÃjü|K£{ç·¢_˘iÔˇ Ø®√˙RwÕG,Lùg«çn—6◊å´uæV¶yC—ø*˙”VÊôØ£¶°aow˛‘ë¸ﬂ˜’pˇ ¿{ù“ièe'¸Ò∏˝‰˜◊ﬁ_¸zßê∆TO
++«˚4‰â±åWE‚/Íﬁón°hÎ‹GÛFﬂ*»ÚΩÈÚÿÖ#ÌS¢Sî{S‘zä÷4≈  Ozû%ÔB≠Ob∫aHƒˆ_Çiˇ K˛æWˇ E◊¢Wû¸;4ˇ ˙˙ˇ Ÿk–´9¸F¡EVDsÖªh€A„®¢äBäe}®‘mÕ'Kø⁄Ç[± ¸T€ˇ ≠˛Íˇ ËK_1œ˜ÎÈØä_Ú ÍøÓØ˛ÑµÛ,ˇ ~≥ó¬Zÿ°-RìÔ’Ÿjîü~º ¶2*=UõÔ’ß™≥}˙Û¶`»%Ë*&ÈRÀ–TM“∏§g2˚∆íï˛Ò§¨Yo˜ç%+˝„IREPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPNEı'Z} '—R"ı™@9⁄ùEK
++÷ëÉöë}5ö¥´äÎÇ4à"m©UhUı´
++πÆ®@∏ƒU_QS$]È–≈ﬂ5icÌ]pÖÕcåX∏Æ£¡˛‘¸aq∂Œ/.’[˜óS´_˛)´∞¯s~]`G©kJÿ7Õø›ío˜ø∫µÓ6∂∞X[«oIÆ’é5⁄´]±ÅË“√Û{“9o¸1—¸$ã*Eˆ€ˇ ‚∫∏_õ˛ø√]u&qJkS—\±˜bRm£mW(s±(ßQ∑⁄¨ãÖ;m'JMõªË£gΩmÖ=‘QEÛΩÈõˇ ªGóÔA#eç.£h•Eí6˘YYw+Wõ¯∑‡≈•Ú…u¢2Ÿ\}Ô≤∑˙∂ˇ w˚µÈ¥Pg%Ã|≠®ÈZ=‰∂∑ñÔm<z9†U˜Ø¶|G·m;≈V~EÏ_2ˇ ´ô÷G˛Ìxoä|{·Ωìè2Ÿõ˜W
++ø+Ò-]0Âëü)ÄãÍ*e\–´öï∫„C◊~»Pˇ ØØ˝ñΩuÆ‡Íƒäˇ ˛æˆZÔ«Z‚´¸Fc!(ß—XÛQA"Si€sKªgî›Üïı†7•%ò(¢äæS;úß≈_˘u_˜Wˇ BZ˘öoΩ_L¸T_¯†5_˜Wˇ BZ˘öoΩXU6á¬Pñ©I˜ÍÏµJOø^eS9™Õ˜Í”’Yæ˝y”0dÙt©eË*&È\R3ô˝„IJˇ x“V,Ç7˚∆íï˛Ò§© ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ät}ËÙQE4„ÔNèΩ9E-h49y©ï98§TjhV∫ äbßU§çju\Wd¨b=W‘Uà‚¶√\ç}+∂π¨b$QWµ¸-¯R±,:∆≥Êˇ Yúã˜⁄ìˇ â™øæãØ/]’`˝ ¸÷vÚÀO˙hﬂÏˇ vΩØ†ÆËCîÙÙ~‘ÇäM¥m≠πNÓf%Í*…∏QN€FÍ}h&õE‹)v˚Ry~Ù˙˘ÑU≈-3Ãˆ£Êz	3⁄çå‘y~Ù˙	∏QE(¢ä *µˆùo´Y…kwœãµ£j≥N†¬R<∆ûü¬w[”t˙tç˚πøª˛ÀµX∏Í+ÈB∆F“K[òñxd]¨≠^%‚Ô
++K·}CgÕ%§üÍfˇ Ÿ[˝™ı(Oõ›f∞ë€¸ˇ ê5ˇ ˝}Ïµﬂw¿¸ˇ ê%ˇ ˝|ÏµﬂwÀ[„f>!h¶mˆ•€∑ÆS16˚R¥Ô3⁄ôA¡ªﬁä(´Â3∏QK∂ùTM∆Ìß}œjnÍOøÔ@éS‚≥≈™ˇ ∫ø˙◊Ã”}Í˙g‚öˇ ≈´c˚´ˇ °-|Õ7ﬁÆzõõ”¯J’)>˝]ñ©I˜ÎÀ™LäèUf˚ıiÍ¨ﬂ~ºÈò2	z
++â∫T≤ÙtÆ)ÃÖ˛Ò§•ºi+A˝„IJˇ x“TÄQE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE Tµ}·RPOEı ùkD!jXSú‘I⁄ßCå÷ëâ¶„—rzU®÷£â1S∆πÆÿ"‚I’òS©¶Fπ5rÆË#xƒX÷Ω·_Ä≈⁄ß⁄.êˇ eZ∑Ô¸ˆo˘Áˇ ≈W-·›
++„ƒ:ΩÆüjª¶ô∂ˇ ∫øƒ’ı'áÙ+oËˆ˙}öÌÇ˚ﬂ≈#5zT†w—•ÕÔHæä™B™™¸™´¸4Íu–z
++(+∫óÖ†BÌ§·iﬁgµ2Çn˜¢ù∂ùˇ †ûb=ûÙ˙)õˇ ªAò˝ﬁÙÕ˚¯ı£À˜ß–M∆y~Ù˙(†AEPE?Ÿ˝(†œú(ß—Aá0QEü¨Ë÷˙Óü-ï“ÓéO‚˛%oÔ-]ß˘~ÙsrÖÏr¥[ç◊S≤∏_ôn~V˛oﬁZÎ<øzm„“ôªﬂı™úπ•Ã&˘á˘û‘ (©2
++(•€ZÚãQÓß¢˙ä>Áµ7uègˆ®›Ë€ÌK∂Çyêmßmˆ¢äéW‚«¸àØ˚´ˇ °-|≈7ﬁØß~,»Å™ˇ ∫ø˙◊ÃS}ÍÊ™vR¯J’)>˝]ñ©I˜ÎÃ™)™Õ˜Í”’Yæ˝y”0dÙt©eË*&È\R3ô˝„IJˇ x“V,Ç7˚∆íï˛Ò§© ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä(È“ùE–èΩHütSz‘ï¨Fâa^˝™dBZ£S≈M
++◊Ld—-ZAP∆π´QØ5ŸN&Ò%âyÕ]â1P√<WW‡?xñ÷«oÓwyì∑˜c_Ωˇ ƒ◊£J&Ò\«¨¸wˆVê˙≈¬•ﬁ/Ów?˝ïzWjl0§H®ä´Æ’U˛©v◊£◊äÂè(î‚æ¥ª’iªΩËä“õE=Ë%±v˚Sºøz(›ÔA<¡LÛ=®˘ûè/ﬁÇEÿœNŸ˛œÈEQE Swˇ ¿Vπço‚VÅ°3#›˝¢eˇ ñv´Ê„ﬂvÉ>s©¢ºóQ¯Ê˘e≤“óo˜Æ&ˇ ‚k„„Vºƒ˘Ii˝±›ˇ °UÚôûÁEx"|gÒ?Îm˛›VØZ¸q÷"?æ¥≤ô›eˇ –hÂ€ÄÕvºÀK¯ÂßŒ ∑÷⁄ˇ ”H[ÃZÓt_iû#M⁄}‰Wﬁç[k/¸ÔQ©’¶¢”∂‰—ø⁄†Õª	¬—∫íäÃQOEı|¶wOÚ˝Ë€ÌM›THÍnÍJ]¥OøÔK∂ùEsQA@nz—Ωü•_Ω‹‰æ+»Å™ˇ ∫ø˙◊Ã≥}Í˙w‚œ¸à∑˚´ˇ °-|≈7ﬁÆjßeÑ°-RìÔ’Ÿjîü~º £ëQÍ¨ﬂ~≠=UõÔ◊ù3A/AQ7Jñ^Ç¢nï≈#9êøﬁ4îØ˜ç%b»#ºi)_ÔJê
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++T˚¬íùz }*}·IOèΩR$Zzu¶‘∞w≠¢R%ÍEO‘0˝˙¥ã]pF±&âj‘)ﬁ°çsWbZÙ ç‚Xçkﬂ~¯c˚?@üUï}|€cˇ Ækˇ ≈7˛À^!¢ÈíÎï•î#˜ó,j?ﬁØ¨Ï,‚”,-≠-∆ÿ"çc_˜VΩJQ;Ë«ﬁÊ-p¥›ÿÔE5$Û¯÷«[c©Ëæ¢çæ‘PO0QLw˛Ì?ΩA!ø¥y~Ù˙(&·EP ¢ä(3Á˜kƒﬁ+”¸)eÁ^;4ç˛Æ›÷I˛ΩQxÀ≈÷˛“ö‚UY.$˘m·ˇ ûçˇ ƒ◊œZﬁ∑wÆﬂK{{)ûy?ã˚øÏØ˚5≤è1ô∑‚üàzØâ›£y~…e¸6∞∑Àˇ o‚ÆM§Ù§i;‘-7•)T…Ω©õÍó˝™èÕ¨…Ê-yæˇ ≠≈VÛG°£ÕÜßú9ã{ΩÍkkômgYbvéE˚≤F€YjÇ †˝Íô&ı≠#P´û≥‡ˇ åS@cµ◊w\√˜VÒW˜ã˛˜˜´◊≠Æ†º∑éh%I†ëw,ë∂Âj˘9_mvøæ!O·KµÜ‡ô4©˜ëˇ œ?ˆñµÂÊ3p˛SË
++)ñ“≈ssFÎ$r.Âe˚¨µ55∆Ìßn˜¶±§˚˛Ù7{“Ì£m:Ç9ÉoµQAEﬁÜèôË&„CzSºøZp˙	le˙)\ûcê¯Øˇ $˚T˙/˛ÑµÛˇ zæù¯Øˇ $˚T˙/˛ÑµÛˇ z±™v–¯YBZ•'ﬂ´≤’)>˝yUM$Tz´7ﬂ´OUf˚ıÁL¡êK–TM“•ó†®õ•qHŒd/˜ç%+˝„IX≤ﬂÔJW˚∆í§ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†§O∫*:ñÄ
++ïz
++ä¶^µ¢SØzâ>ıL;V–5DÒ&*‘KU‚´q!¡Æ»Dñ%…´ÒÆ*¨+ﬁÆ∆º◊©J=Nàûï3E˚wä$øu›å;ó˝Ê˘Wˇ fØÌ^y3G[/	ÀvW˜óóﬂ˘Wˇ fØG'äÙó¬z0˜b3À˜ß—ªﬁôÛ=2ÉÃˆ£Êz}E>Çn?Ÿ˝(¢äQE QE|·Pﬁ]≈ck5≈ƒã0´I#7≠NMy∆Ø˝ñ €EÖ˛iø}q˛ÔØ˝ıˇ †’∆&W<„∆)õ≈Ã◊≤ÓX˛Ï1ˇ œ8ˇ ª\Û∂iej´4’Sò1”MUö^áÙ§ñZÆÚ„•pNv"‰ç%5ú3¯‘'záÕ˜ÆiLœò∑Ê{èŒóuTÛ˝®ÛÖ–9ã´'„S$µEdÔS£g≠j™)/jû6Ù¨¯•œn&Ì]êùãLˆÉæ2h‰˛¬π›∂Êµf˛˛(Î◊ Øì¥˚©lÓ#ûhßçñHŸÖ´Èˇ kë¯ìA¥‘oÔó˜ã˝÷˛%≠‰cR<æÒ•∂ùEaE–€∫P∑_÷èôËÚ˝ÍZ€≥˝ü“ä}ÆO0QEâ
++Je}©ÿõúü≈è˘'˙Ø—?Ù%Øò¶Í+ÈÔäﬂÚOıo˜Wˇ BZ˘Ün¢±™w·Ü ’)>˝]ñ©I˜Î ™m"£’Yæ˝Zz´7ﬂØ:fÇ^Ç¢nï,ΩD›+äFs!ºi)_ÔJ≈êFˇ x“Røﬁ4ï QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE -FüxTî–Nµ
++ı©ó•R$?~ßNµMMﬂÆ™fÖò˙
++≥zÇ>ıj?ø]–:"ZáΩ^ç8˘*•ø≠m¯n«˚S]”≠?Áµƒqˇ ﬂM^•õ∆'‘”óGŒôg˜|∏#›˛ˆ›ﬂ˚5jÔ˛ÌªÚ->ªè@góÔO¢ä	
++(¢Ä
++?›£˝Í(3Á
++)ÙPaÃ2ä(≠@s≤™Óf⁄øﬁØò¸gÆ∂ø‚;˚›ﬂ,ímè˝ï_ïkﬂ<y™∂è·N·NŸ<ø&?˜õÂØô§njb4E+U)$Ê¨Jx5FWÆI»á!$lUYâü®®YΩpNw1îÑf˜¶Ô˜®ŸÛQ≥W3ô<≈è4P≠öÉÃˆ•B;‘˚B9ÀJÿ©÷Z§≠ÎS+b∂åçc#F'Îä≥sYÒ∑j∑˙Wu6k5{¿ÕwÁø“]æV_¥Cˇ †∑˛À^5Û≈uüı_ÏÈó∂∆”yr∫ﬂ-z4‰9.e }+MÈNœNŸ˛œÈTy∑≥˚‘Í}ÆgÃQE"BäeÏM¬äw›£ñ¶!i
++˙“˝œjM‘Ãrˇ ‰üjøÓØ˛ÑµÛ›E};Òg˛I˛≠˛Íˇ ËK_1M‘VOO¸6Pñ©I˜ÍÏµJOø^USi™Õ˜Í”’Yæ˝y”0dÙt©eË*&È\R3ô˝„IJˇ x“V,Ç7˚∆íï˛Ò§© ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä(…÷üLèΩ>öÒ˜©j(˚‘µ§X∫±zÖzöı’^Ö®ªU®∫ö≠ﬁ´q}⁄Ù"nã±}”]«¬;?∂x˜J]ø,l“ﬂ*’ƒC˛Èˇ Ì¸ﬂ»˚’Ÿ»ﬂ¯Ú≠zîéàl}EWQ⁄QE|·EÍîÜ—E©ò˙)îVDé¶Ìœo“ù∑4ªˇ ∫(%ªgÒ“˚»–l-æiÆ77˚™ø¸S-xd≠^´Ò‚Ûv≥¶[Á˝]ªIˇ }7ˇ c^Mp¯ß/Ñ—lVë∫’9[aœ5FfØ6¨ª"9&´≥˜«“§sU]Ω+Œ©#	
++ÕQn¶ª‘[Ωˇ ZÁl…2«ôÌBΩWß˘û‘sÂ§zô±5MZ¨Fÿ´ß!ó!njÏM⁄≥£z∑◊|—JÕ]ÜVVW_ºø5f¿¿5_ãµzî§kÎM"Û˚GJµπ›ªŒÖdˇ æñÆüjÂ>]}≥¿⁄S‹—«Â∑¸ö∫°]'ëS‚ÂE2äV2∏QFﬂjw“òÜÌÈ∫ù˜∫Q∂ç€
++.G0m£u7wΩS∂““∏è≈O˘'˙∑˚´ˇ °-|√7Q_O¸Yˇ í}™ˇ ∫ø˙◊Ãuç]œO	¸6Pñ©I˜ÍÏµJOø^US¢EG™≥}˙¥ıVoø^tÃΩD›*Yz
++â∫WåÊBˇ x“Røﬁ4ïã ç˛Ò§•ºi*@(¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä t}ÈÙ‘ÈN¶Ä|}ÍZç*T˚¬¥à—*t´PÙ¸™™t´PÙ¸´≤ô¢,≈‘’®™¨]MZäª¢lã∞ı¸´ÿgÿ∑Î¨ø›∑Uˇ æõˇ ±Ø!ÉΩ{7ÏÙôõ\?ÙŒˇ «öΩjgDg¢äutJCh¢ä‘õè¢ä+#0¢£U≈;Ö†m∂˛õΩË†é`¢ä*˘LÓx'∆©¸ﬂ∫œ;x◊ˇ fˇ Ÿ´ÕÊjÓ˛/Kª«∫ó˚+ˇ ‰5Æ
++∫+)ù=
++≤∂EQôπ´ì}√T¶˚’ÊU‹ EiöØ+sSI‘’Y´ŒôÅ}„@Lê¸∆πe#!ﬁf{QQT±Ûöîƒ=‘’ïj®Ωjƒ]Mt&Z.√Õ[ãñ™0ı¸™‘' ◊t™4¢Ì¯UË:öŒäØZ˝—^•-éÉËÇ≥˘æé?˘Áq"◊zz
++ÛèÅ/ª¬∑k˝€œ˝ïk“ vûMoéCiÙúµ;j˙–sÛ+ª≠;Â_zM‘⁄Dé›M£oµ;m0¥QJƒsQOêRì9/ã_ÚOµ_˜Wˇ BZ˘ÇΩ_O¸Zˇ í}™ˇ ∫ø˙◊Ã˝Í∆∂Á´Ç¯BZ•'ﬂ´≤’)>˝y5N©™Õ˜Í”’Yæ˝y”0dÙt©eË*&È\R3ô˝„IJˇ x“V,Ç7˚∆íï˛Ò§© ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä( ¢ä(È“ùMNîÍh	W†©Zçz
++êu≠$À“¨√”Ú™À“¨√”ÚÆ f—ÿµCV¢Ëj¨]Zã°Æ¯ö£B*ˆøŸÎ¶π˛Ï?˚5x§UÌ≥…˝Ó∏øÙŒˇ «öΩZ[(ˆz(¢∫S)J˙–RÖNÛ=©îÃ=€–”(¢ØîŒ‚Ó£u&=™DZ´3∂ó?&)w{”7{–gÃèù~,»˘©ˇ €?˝kÇüΩz≈µ€„ÕG˝•çøÚ◊?‹¨*}
++3ÙJZª?AT•Ø*©îä“˝Í©5[ñ™M\2ë‘MR≠D’«#1s≈LüxTu,}ÍP
++:’à∫öÆ:’à∫öËFà±z∑ﬁ™ëw´êwÆ¯õ«r¸Uvﬂ¢’(™ÌøEØVñ∆®˜üÄøÚ-Í_ı˘ˇ ¥÷Ω7my∑¿t€·k÷˛ıÁ˛À^èªﬁªOø«!€©¥S∂—±Ä⁄v⁄Z(#ò(¢ä	l(¢äæRnRÌ£mXπŒG‚◊¸ìÌW˝’ˇ –ñæ`üÔW”ˇ ø‰üjøÓØ˛ÑµÛˇ z∏În{8/Åî%™R}˙ª-RìÔ◊ìTÍëQÍ¨ﬂ~≠=UõÔ◊ù3A/AQ7Jñ^Ç¢nï≈#9êøﬁ4îØ˜ç%b»#ºi)_ÔJê
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Äù)‘»˚”È†zñ¢èΩKZƒhû?∫jxªUx˙5MC]04Eÿ∫öµTèÔU∏æÌz6Eÿz˛UÏø≥ÏøÒ5’b˛ıºmˇ |≥ÒU„Pı¸´’æO∑≈”Eˇ =-$ˇ «Yk÷¶mﬂ(€öNúÕÿËÏ’iîQAòQE?À˜´Â∆S—}Es⁄ö∆®õé¶±§˚˛Ùªhõ}©v”®†écÁÔç0y^6ëˇ Á•ºmˇ éÌˇ ŸkŒÁÔ^±Ò‚◊nΩ¶‹m˘dµ€ˇ |∑ˇ e^SpºæEg3≤?L˘*î‹–ëqT¶^ıÂ’]IëJ^’^DŒj‘ãP^t‚sÃßA¯5+•E\ÌÓ=Ë¢çæﬂ•J@=‘UÑÕ1‘T®+Täâ<]*’øZÇ4Õ]âkæﬁ%à™¸=ø
++©nº’ÿájı)D›A|∑ÚºØˇ =.§Ø@€\ß¬À_≥xJ„oò≠7˝Ù’÷WY·UóÔ$QE9πÇä(´Â&·EUà(ß—A¡EPA«¸\ˇ í™ˇ ∫ø˙◊Ã˝Í˙á‚◊¸àØ˚´ˇ °-|Ω?ﬁÆ:«ªÅ˛(KT§˚ıvZ•'ﬂØ&©Ÿ"£’Yæ˝Zz´7ﬂØ:fÇ^Ç¢nï,ΩD›+äFs!ºi)_ÔJ≈êFˇ x“Røﬁ4ï QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE 9:”Èâ÷üM ´S‘÷¶^ïH	¢ËjƒÍº]MﬂÆ»t.G‘U∏:ö• ’∏˛˝wRfÒ4")Æ˜‡ÌÁŸ|}¶|ﬂ,ûd˜‘m^n¸äﬂñ£˝ô‚]&Îv’ÜÍ6o˚ÍΩ:Rπ¥O≠(°æV≈}´–Â2∏S¸øzjävÔz¢n}©ª®›I∑⁄Åﬂ˜•€N€ÌEsQAEˇ ªFŒ~j	πÂˇ ,|˝MªUˇ S3Fﬂ%ˇ Ïkƒd^}5Ò/IØÇuïwI˘Òˇ ºø5|”*j_¬wQó4Ÿ≠SïsZ3•Tôqä‡´ï#6E≈We´Û-VeÕy≥âå¢TeÕ3mX"ë÷π‰â+y^‘Ù_QRmß*Ê¢ƒråEˆ´Æ)qRÅ[¡íBºÊÆƒ∏≈Ac•[çyÆ¯D∏ñ \
++ª}’Z≠
++ˆÆü¿˙Oˆ◊ätÀMªñKÖfˇ u~fˇ «VΩ*Q4~Ïyè§ÙÏΩ¬◊n÷Üﬁ8€˝Ìø5^†—]<ßÕIÖQVfSË†é`¢ä( (¢ä )Jm
++Á%Ò[˛I˛Ø˛Íˇ ËK_0O˜´Íäˇ Ú jˇ ÓØ˛ÑµÚ¸ˇ z∏În{ò·H°-RìÔ’Ÿjîü~ºößtäèUf˚ıiÍ¨ﬂ~ºÈò2	z
++â∫T≤ÙtÆ)ÃÖ˛Ò§•ºi+A˝„IJˇ x“TÄQE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE TµK@
++:‘ÀPTÀ÷¥B%áÔ‘È÷´ßZô?Ü∫)ö¢‰}™Ã]*úF≠D›k∂4Å~6Õ^∑må¨>ıfB’~6ÊΩ:R7âı˜ÜÔ◊V˛ùz≠ªŒ∑çøÒ⁄—Ø?¯%´}ø¡n«t∂s4?ºø˙wµÍDÕã∫ìÔ˚“ÌßUs€N¢ä
++)[˜}È†3–¬n•ûùÂ{”ˆ—s>a¥¥Í)\ûb7ÑK#ÆÂe⁄À˛Õ|≥‚}M\Ω±~>œ3*ˇ ¥ø√ˇ é◊’$ú
++Úç˛˘ÌıòìÂoÙ{çø¯ÎÏø˜Õ\Nú<˘e xÃ©Ueä¥•Z´,U…8Ìí≈˘Uf\v≠#®^ ∏*S±å¢g∞ˆ®ˆ{’◊áµEÂ˚◊4†O)_À˜ßlˇ gÙ©¸Ø“ù‰{—»Màïs¿©*DàgäôR¥P5åGDïb%Ù¶≈ÕW"L
++Ù!“$ç+÷~ËF]F˜Uu˘m„ÚcoˆõÔ„µÂêFduU]Ãﬂ*™◊”ﬁÔ¸"æ¥≤e˝˛ﬂ2o˙Ëﬂ{ˇ âÆ¯ƒÊ≈‘ˆpÂÓn—N)kCÁyÇä(†Ä¢ä( ¢ôE∏QE?Ÿ˝(S¸øz]¥¥Ãqﬂø‰üÎÓØ˛ÑµÚ¸ﬂzæ†¯≤ˇ Òoıè˜Wˇ BZ˘~oΩ\uè†ÀÖ"ÑµJOøWe™R}˙Újù“*=UõÔ’ß™≥}˙Û¶`»%Ë*&ÈRÀ–TM“∏§g2˚∆íï˛Ò§¨Yo˜ç%+˝„IREPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPR'›:>Ù ˙ïz
++äüz—	í‘Î“†©"ËkHöDπÊ¨ƒ’FﬂÖZC]eƒΩ‚Ø∆ıôbØBıﬂNGTO\¯≠o›iÆﬂ-‰;ï⁄èÊˇ –wﬂ5Ô]k‰_Î†kvÇ}ÎyñO˜ó¯´Îx'äÍ¶ÑÓéEYøŸjı©˚—2™>ä)°Ω+cúu46ÓîÌüﬁßPM∆˘~ÙÍ}ÆgÃQE"BäeÏM¬™Í˙Lﬁôser7Cq÷ˇ ‚™Á“çæ¥≈Õ |µ‚]„√∫≠ŒürøºÖæ˜˜ó¯Z±ô+ÈàûOÈ™‚=F›s#˝3j˘Í˛Œ[+â-Ó"0ÕmhŸ~ej©Gòˆ(’çhô2≈P<;kA”÷ò–˙W$†j—ú—‚£ÚÛﬁÆº=™6∑5å°qX´Â—‰˚’Ø#⁄è#⁄ßêûR%é§HæjïaZï!≠;aëEéZçhU˘Ω´®?ÇÆºa©¨1é“?ö‚„˛yØˇ ]PÄÂ(”è4éü‡ÁÉT‘ˇ µÆ˝Õøwª˛ZIˇ ÿ◊∏ˆ5SK”-ÙklÌ"XÌ°]™µmk§˘úEomSòuQA S(†W
++(¢Å"äZÊÂ˚”®fÚÍ-«÷Ç%!ÏÙ›‘m£m|«#Ò_˛IÊ±Ù_˝	kÊ	˛ı}AÒgÂ¯{™ˇ ∫ø˙◊ÀÛ˝Í„≠πÙπo§Pñ©I˜ÍÏ’JOø^MS–ëQÍ¨ﬂ~≠=UõÔ◊ù3A/AQ7Jñ^Ç¢nï≈#9êøﬁ4îØ˜ç%b»#ºi)_ÔJê
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++T˚¬íä ñï>§¢©,}Íh~˝@ï*}·W¢¬√5f&‚™Ø+S∆¯Æ»H÷%»ünÌT#lU®€öÓÉ5FîM_G¸Ò2Í˛˚ù◊:syÔFﬂwˇ f_¯|’◊oª≈äx¶⁄i[m•«˙=«˚≠¸_ØNïCIGö'”ˇ 3”∂≥˙SáJZÔπÁsQHÄ¢ôE;p¢è˜©ﬂzòÑ·iyjQ∫Ç9Ö˘Wﬁëç6ä,HW-„_áˆ^0ÉÕ˘m5%]´p´˜øŸoÔWV¢ñÇ£RTÂÕÂˇ ¯SR≈◊ë®[¥_›ë~h‰ˇ u´£Ø≠Ø,ÌÔÌû®Rh[ÔG ‹≠\ª[G‘Yû¬Yt…?∫øºè˛˘™˜dz0∆∆_‡OΩ3 ?‰W•Íı€]ﬂg{k’ˇ fO-øÒÍƒ∏¯a‚xoˆDÚ◊=≠S»u∆≠)m#çÚ}ˇ Z<üzÎ?·\xùõoˆÔ˝˚´ñﬂ	|QtﬂÚÚ⁄öeZüfW¥ß¥q[G≠H´^´§¸ΩëîÍîÀ˝€uÛˇ eÆˇ √ﬂtïñ+_µ‹Ø¸º]~Òó˝’˚´Uúì∆“ß˚«îx+·N°‚&é‚Ì[N”æ˜òÀ˚…?›_˝öΩ”G—¨¸?cïå1ˇ ˜ø⁄oÔ5]»•‡÷ßë[R∂‚m˜•€I∫ç‘ŒNa(¢ä
++)Ùªh#òO/ﬁù∑⁄äoôÌAêÍM’ÃTä)h3∏äøﬁ•¢ówΩú≈œ˘'∫ø˚´ˇ °-|∑q˜öæ¢¯πˇ $˜Xˇ uÙ%Øón>ÛWmœßÀ?Ö"î’F^ˇ ç^ö®ÀﬂÒØ&©ÈH™ıQ˙’∑™è÷ºÈò2)˚T-“§õÔ‘m\R1ë˝„IJˇ x“V,Do˜ç%+˝„IREPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEP”•:òùiÙ–
++µ=W©÷©4MëäôÜ™…÷¶W‰‚∫†Õë∂jÃm≈QâÛVbnµŸiB´ë∑JÃâ∞j‰/]–ïéàüM|Òü¸$û[+á›ßÌç∑}È#˛ˇ Ÿkø≈|ó‡ﬂ\xK^∂‘°˘ï[l—ˇ œHˇ âkÍΩ3Q∑÷t˚k€IVk{ÖÛ#jı°.hú5„À.b…§¢üZú£)ﬂJM•˙ÛN˘WﬁãëÃ!_Z]ﬁÙåi¥âﬁÙS∂“—pm-Qb9Çä(≠9LÓQEXÇä}Ã&(≈-QE
++)îP+ÖS¸øz2üÂ˚”©w{–G0îõ©<œje\¬Ó£ui îÃ3oµK∑⁄ä(&·E7?›Êùèj	∏ﬂôÈ‘QA'Òs˛IÊ±˛Íˇ ËK_,K÷æß¯πˇ $ÔXˇ uÙ%ØïÂÆ:Á”e_¡ó©Vj£'jµs‘˛VN’‚U=I•ÔU_ÔU©{’G˚∆∏db»f˚ıù™WÎQI⁄∏fb»ﬂÔJW˚∆í°àç˛Ò§•ºi*@(¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä *Zäùz }9ﬁõJüxU '©ajØzz\FãJpy´17QyZñ6«JÏÉ5âz&≈Zâ´=Z≠]êë¨M(ûΩW‡«ƒ1°^ˇ bÍˇ †]…˚ô˛X…ˇ ƒµyRbÆF’Ë“ô§£œ3Ì0KQ“ºß‡ÔƒﬂÌXc—59ˇ ”„]∂≥HﬂÎó˚øÔ-z•z1ó1‰MJú¨«n¶—N€W±ê›æ‘Â¥PG0QEXû`¢ä*˘H
++)ÙUëÃQEQ@ (¬ä(†AFœˆJìm-s∑fjµ˝¸eî◊WRà·Öw35I,ÈlÓUUWs3}’Zøàﬁ>o›˝í— Èê∑Àˇ Mõ˚ﬂÓˇ vöW:p∏ybj[Ïûõ‡_K‚òu;∑\kuÂ√˜WmuÇºÛ‡ü¸ã˙ó˝}Ì5ØD	éÙO‚2≈∆4Í∏ƒe?À˜ßÌˆ§§q\(•›ÔIA"Ù†Ø≠-
++·EP ¢ä(#ò„æ0ˇ …:’ø›_˝	kÂi[®Ø©˛0ˇ …8÷›_˝	kÂI[Ô‚ºÏQÙ˘_•ÍUüµVïâ,≠ÕWë∫◊è9§äÚˆ™˝ö¶ô±U€•pÃ D-÷ò›iÁ≠F›r3)QE5˙VLC(¢ä@QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE KE2>Ù˙hZù[}W©U≥TÑJ≠ÍjejØR£÷Òë°n'ÕNßﬁ©#Ï©—Î©2—y[ﬁÆE/qY™ÿ‰UÑ|r+∂5åçX'í'WGh‰V‹¨≠µï´ËoÖøbÒ4QÈö´àıe]±»ﬂ*‹ˇ ˆUÛrMÎV`∏1:∫3++nVV€∂Ω
++UyBpçHŸüjQ^Aﬂ„TWB3ƒ¨s}ÿÔõÓ∑˚2uø⁄Ø_VV]À]—|ﬂ	„‘Ñ©ÀïÖQ[rò\(¢ä±˙(#ò(¢ä
++)îP+ÖQ@ÇäëE-sÚ˝È‘Sw˚PD§˝©≤»"çù‹GÆÊf˘UV™jöù¶çe%›Ì¬[[G˜§ë´¬> ¸R∏Ò[µïñ˚])[Óˇ ﬂÌ7ˇ HÈ√·jbeß¬h|I¯ó˝æÚi∫c≤È ﬂ<üwœˇ ÏkÅYjüõû‘ûm53Î®RçÚ@˜èÅmª√˙è˝~/˛ãØIØ2¯€¸9®∑˝=Ø˛ãØKﬂ”h£‚>C˛Û1‘ú“Ìˆ¢ÉŒ∏mˆ¢ä($(¢ä	Ê
++(¢ùà
++)¥¥≈sç¯≈«√mk˝’ˇ —ã_'J’ı∆_˘&⁄◊˚´ˇ £æLï´…≈Àﬁ>ü+˛ΩH§Z™Ê¶ï™	ºjåıfA?jÇA«ÁR?ZäfÌ⁄∏ÊÃ»™9{SﬂÓöéN’Õ" kÙßS$ÌY1¢ä) QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE T´–TT/Q@”—ΩM2ä§¿ùM-DçÍi»ﬁ¶¨h¥ßﬁûèä™èS´o—[VÕNèä¢çÍjul◊LdTd]V˜´i/ú≠éELí„ë]pô¨di,ŸØB'≈ÌK¬>]µ÷ÌGL_˘bÕÛGˇ \€ˇ eØ1Ijuö∫È’Â*QçHÚ»˚√0“º[gÁÈ∑+&ﬂıê∑À$Ô-l◊∆6ç∆ütó≥=ºÒ˝Ÿ#m¨µÍæ¯ˇ aÂ¡≠€ˇ h«ˇ ?¸≥¿øÖ´“ÖxÀ‚< ∏IG‡=ÎäZÁ<;Ò√˛&U[-F/;˛}Ê˝‹ü˜ÀWGû+¶Áõ( ?¥QIöd	∫ç‘m£ms	Eˇ /ﬁÄ≥}K∑€Ù¢öÌËh2îá”7˚TrJêD“ Îk¸R6’Æƒü|9†+G”jwˇ ,Ï˛eˇ ÅI˜je.R·
++ï=ÿDÓ´éÒü≈-¬!°ﬁ∑˙è¸˙¬ﬂw˛∫7◊éxØ„&ª‚!$6Ô˝ôdﬂÚ∆›æfˇ zJ‡⁄vÁöÁï_Â=ZwZßI‚üÍ~0ºÛÔÊ˘W˝]º,qˇ ∫µågj•Êµ˙P&¨yœr1åcÀÔû‘æwµPÛøŒiﬁwµ.rÆ}˚>∂Ôjıˆø˙-k‘Î¡˛|A–º'°ﬂ€Í◊≠o<ó>dj∞…&WÀ€¸+]ˇ ¸.ﬂˇ –Qˇ o˛&∫·8Úü'å£VUÂ(≈ùÕ√¬Ïo˝dˇ ¿Yø¯öw¸.Øˇ –Uˇ o˛&´ö=œ?ÿV˛G˜æhÕq∫ºˇ AWˇ ¿Iø¯ö?·ux;˛ÇØˇ ÄìÒ4˘¢O’´ˇ $æ„∑≈Æ#˛WÉˇ Ë)'˛Õˇ ƒ—ˇ ´¡øÙ¸õˇ âßœÊ´W˛G˜Ω√ˇ ¬Ïo˝$ˇ ¿Iø¯ög¸/–Yˇ o˛&éxˇ 0æØ_˘‹wtWˇ «¡Ùìˇ  Êˇ ‚i?·y¯'˛Éˇ Ärˇ Ò4{ZÃgıjˇ »˛‚åˇ ÚLµœ˜cˇ —ã_$3s◊ÒØ°æ(|^ßàº©È∫n¢Û^Ã´Â∆÷≥.Ôôâñærë´≈∆N2~ÈÙyd*S£(Œ<∫çcÔPJ¯•w®]˜◊éŸÈ»iÅŒM>gÁq D’u©±QVlÃ)ívß‘o˜çCîQE 
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Äz}ENFı4 ˙z7©¶QTò£zöï[i®ΩMH¶¥À(ŸÎNV(j≠XFœSZ∆EQÍeìΩPG©RoZÈR.ÂÂì52…TUÍeí∑çC^b˙Köï&¨Âí•I=Mt)ïÃi,ï—hø|C†.,µ[Öã˛y»€◊˛˘j„÷_zôeÆò’*\≤¯è`”?hmb›Uot˚;’˛Ù{°fˇ Ÿk§≤˝¢tπB˝´Hªá˛∏»≤Ò5Û‰szµ<…ì÷∂é"G,∞‘•ˆO•‡¯Ì·i~˚›¡˛ıæÔ˝¨Ø∆ﬂˇ –Beˇ ∑Y?¯ö˘áÕ˜˝hÛ}ˇ Z◊Î_Q¢}<ˇ º$´≈›√ªk%Pπ˝†º9∑ïo};≥
++Ø˛Ñ’ÛáõÔ˙”|⁄>∞?®—=⁄ˇ ˆéãˆM€˚≠qq∑ˇ UÆ[S¯˜‚[Âe∑k]9Èå{õ˛˙jÛ0˙”^ZŒU‰i-˝ìkUÒ6ßÆª6°®\^ˇ ◊i7/˝ÛYûoµVÛ±“ò”µXJ±‘πcñºﬂ÷ö“èÔU?8ˇ ìIÁœ⁄±Û<ÔÛöoõÌU<⁄oôÔ˙‘sëÕÊ[ÛhÛjßôÔ˙—∫ó0sºﬂÛö_7ﬁ®yûˇ ≠;ÕßŒﬁeÔ4Sºﬂ÷®y∆óŒ?‰’˚V_1{Õ¥y£÷®˘«¸ö<„ÎO⁄∞Ê/yæˇ ≠7ÕOŒ?‰—ÁÚi{F≈ßö¢y±Pyµ6+729âù˝BÕMysP≥Vô<ƒ¨›œÂP;zFlT˛ÜπÂ+ôsÔök(ø°ÆyHë¨‘÷•¶3bπ»êŸ;S(¢°à**tù©µ QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE QE 9‘”Í*r7©†”—ΩM2ä§¿ùM-DçÍi Ÿ´b91R;≠Fˇ ÷Æ24ÿ¥ØÍô%ÕTYΩjB}Îu0-¨îıìKyÙõ÷∂S/òº≤äwö*üõOY3ZFesó|ﬂj<”T˜”ºœ÷¥Á/òπÊˇ ú—Ê{’_7⁄è7⁄Øò.ZÛŒhÛŒjØõÌGõÌKò.XÛM7Õ˜˝jøôÔ˙”w‘Ûá1kÕ˜˝i≠'˚UôÌMÛ=ˇ ZühG9/õÌCKU˜ˇ µ˙S|ﬂ÷≤Áb«ôÔ˙”w’?⁄è?⁄ó97,o˜£ΩUÛΩˇ Z<Ô÷épÊ-oßyûˇ ≠UÛ˝®Û˝®Áñ¸ﬂÛö_7⁄©˘‘Ô7ﬂı™Á+òµÊ˚R˘¬™yøÌQÊˇ µKú9ã^oµoµUÛ⁄£Õ˜˝hÁb√Iök=WÛ˝©æwøÎKúûbvzc…öásJ2÷≥î√òsø°®ôΩ?:FîîÕıõô ÌÈM¢£íLW9ècUŸ±R;zeK$(¢ô'jñ1¥QE 
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢Ä
++(¢ÄÊ{SÍ*wôÌ@¢ä)‹£zöìuAFÔzªà±K∫£›ÔN›LÆbdõ÷§ﬁ*∂Ôz*˘ä,oˇ kıß˘û’_Ãˆ£Œ˜˝kOh2◊üÌGüÌU¸—ÈNÛ˘5|‚–üÌÍ)ﬁw˘ÕV›FÍÆr˘ëgŒˇ 9¶˝°}EA∫ç‘sá2&Û˝®Û˝™0ìMÛG•O9yû‘›ÌÌQ˘˛‘ﬂ3⁄£⁄.}ˇ Zn„ÈQ˘çÎM©ÁìyãÍ*oõÌQ—SÃƒûoµoµGE¡ÃKÊØ≠/òæßÚ®h£ò9ã;≈&ˇ jØE¿Oªÿ—ªÿ‘ˇ ⁄˝iw∑µ_8ÓMªÿ—ªÿ‘;€⁄íó8\üuoøÎPQSÃ.b_?⁄õÊ{T[«Ω'ôÌQŒM«“n¶≥bõÊ{PHÊlT[ΩË¢ï¿(¢òÌËj¨0vÙ4⁄(§EPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPEPNÛ=©¥P¥TTÔ3⁄ù¿}ΩË¢ãÄˇ 3⁄ú≠öääªäƒ˚®›PS∑üZ.ﬁb˙QQyû‘yû’\≈\ñäãÃˆ•Û}®ÊíQQ˘æ‘ûgµ¡rZMÎPÓ£uE¬‰€®›Qo>¥›ÕÌE…'›M›ÔQQN‡?Ãˆ£Ãˆ¶QE¬√¸œj<œje7Û=®Û=©îQp∞ˇ 3⁄ùªﬁ¢¢™·b]ﬁÙn˜®®¢·b]ﬁÙn˜®®¢·b]ﬁÙﬂ3⁄ôEÛ=©ª€⁄íäõÖÇä(•qÖœ3⁄õHyû‘⁄(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ä(†ùÊm Ô3⁄üQQ@—QRÔjwJ)ûgµgµÙS<œj<œj.Ë¶yû‘yû‘\—LÛ=®Û=®∏¢£ﬁ‘î\	i7≠GE º{“yû‘⁄(ﬁgµgµ6ä wôÌGôÌM¢Äº{—º{”(†	7≠-EE KEEE IΩi7èze Ô3⁄è3⁄õE .ˆ§¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä (¢ä ˇŸ
++WPE
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index b4741dbf..55b4d2ce 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -232,6 +232,18 @@ var miniPlayerNeon by BooleanPref(false)
+ var neonPlayer by BooleanPref(false)
+ var neonBubbles by BooleanPref(true)
+ var neonColor by IntegerPref(0)
++var neonGlowLevel by IntegerPref(2)
++var neonLineWidth by IntegerPref(0)
++var neonSwapColors by BooleanPref(false)
++var neonPulseOnTyping by BooleanPref(true)
++var neonFlashOnSend by BooleanPref(true)
++var neonBreathing by BooleanPref(false)
++var neonAvatarRing by BooleanPref(true)
++var neonTabs by BooleanPref(true)
++var neonWaveform by BooleanPref(true)
++var holographicMessages by BooleanPref(false)
++var deatewStatsEnabled by BooleanPref(true)
++var deatewStatsPrivateOnly by BooleanPref(true)
+ var fullPlayer by BooleanPref(true)
+ var neonIcons by BooleanPref(true)
+ var neonSplash by BooleanPref(true)
+@@ -248,6 +260,7 @@ var ghostPeek by BooleanPref(false)
+ var ghostSaveDeleted by BooleanPref(false)
+ var ghostSaveEdits by BooleanPref(false)
+ var ghostSaveOneTime by BooleanPref(false)
++var ghostSaveTyping by BooleanPref(false)
+ // 0 = follow Ghost Mode, 1 = always watch stories anonymously, 2 = always watch with a view
+ var storyViewMode by IntegerPref(0)
+ var showIdAndDc by IntegerPref(1)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+index f166d594..1cb3aac8 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+@@ -35,7 +35,9 @@ import java.util.concurrent.Executors;
+  * <ul>
+  *   <li>deleted messages: the server deletion is ignored, the message stays and is marked;</li>
+  *   <li>edit history: the previous text of an edited message is saved;</li>
+- *   <li>one-time media: a copy is put into the gallery when the file is downloaded.</li>
++ *   <li>one-time media: a copy is put into the gallery when the file is downloaded;</li>
++ *   <li>typing log: who was typing to you, when and for how long, but only if no message followed
++ *       (the text itself is never known, only the "typing..." signal).</li>
+  * </ul>
+  * Everything lives in its own SQLite file (ghost.db), the Telegram database is not touched.
+  */
+@@ -74,6 +76,8 @@ public class GhostStore {
+                 db.execSQL("CREATE TABLE IF NOT EXISTS deleted(acc INTEGER, dlg INTEGER, mid INTEGER, ts INTEGER, PRIMARY KEY(acc, dlg, mid))");
+                 db.execSQL("CREATE TABLE IF NOT EXISTS edits(acc INTEGER, dlg INTEGER, mid INTEGER, ts INTEGER, txt TEXT)");
+                 db.execSQL("CREATE INDEX IF NOT EXISTS edits_idx ON edits(acc, dlg, mid)");
++                db.execSQL("CREATE TABLE IF NOT EXISTS typing(acc INTEGER, dlg INTEGER, ts INTEGER, dur INTEGER)");
++                db.execSQL("CREATE INDEX IF NOT EXISTS typing_idx ON typing(acc, ts)");
+             }
+             return db;
+         }
+@@ -265,6 +269,159 @@ public class GhostStore {
+         return result;
+     }
+ 
++    // ------------------------------------------------------------------ typing log
++
++    public static class TypingEntry {
++        public long dialogId;
++        public long time;     // ms, when the person started typing
++        public long duration; // ms, from the first to the last "typing..." signal
++    }
++
++    private static class TypingSession {
++        int account;
++        long dialogId;
++        long start;
++        long last;
++        long closedAt; // 0 while the person is still typing
++    }
++
++    /** "typing..." is re-sent about every 5 s and the client drops it after ~6 s. */
++    private static final long TYPING_TIMEOUT = 6000;
++    /** A message that follows the typing signal can arrive a bit later, wait for it before logging. */
++    private static final long TYPING_GRACE = 4000;
++    private static final int TYPING_MAX_ROWS = 5000;
++
++    private static final HashMap<String, TypingSession> typingSessions = new HashMap<>();
++
++    private static String typingKey(int account, long dialogId) {
++        return account + ":" + dialogId;
++    }
++
++    /** Incoming "typing..." from a private chat (dialogId == user id). */
++    public static void typingEvent(int account, long dialogId, TLRPC.SendMessageAction action) {
++        if (dialogId <= 0 || !GhostMode.keepTyping()) {
++            return;
++        }
++        final long now = System.currentTimeMillis();
++        synchronized (typingSessions) {
++            String key = typingKey(account, dialogId);
++            TypingSession s = typingSessions.get(key);
++            if (action instanceof TLRPC.TL_sendMessageCancelAction) {
++                // the field was cleared or the chat was left: the person stopped typing
++                if (s != null && s.closedAt == 0) {
++                    s.last = now;
++                    s.closedAt = now;
++                }
++                return;
++            }
++            if (!(action instanceof TLRPC.TL_sendMessageTypingAction)) {
++                return; // voice, video, uploads and so on are not typing
++            }
++            if (s != null && s.closedAt != 0) {
++                finishTyping(s); // previous attempt is over, a new one starts
++                s = null;
++            }
++            if (s == null) {
++                s = new TypingSession();
++                s.account = account;
++                s.dialogId = dialogId;
++                s.start = now;
++                typingSessions.put(key, s);
++            }
++            s.last = now;
++        }
++    }
++
++    /** A message from this person arrived: it was sent, so there is nothing to log. */
++    public static void typingMessageArrived(int account, long dialogId) {
++        synchronized (typingSessions) {
++            if (typingSessions.isEmpty()) {
++                return;
++            }
++            typingSessions.remove(typingKey(account, dialogId));
++        }
++    }
++
++    /** Called about once a second. Writes the sessions that ended and were not followed by a message. */
++    public static void typingSweep(int account) {
++        synchronized (typingSessions) {
++            if (typingSessions.isEmpty()) {
++                return;
++            }
++            final long now = System.currentTimeMillis();
++            java.util.Iterator<TypingSession> it = typingSessions.values().iterator();
++            while (it.hasNext()) {
++                TypingSession s = it.next();
++                if (s.account != account) {
++                    continue;
++                }
++                boolean over = s.closedAt != 0 ? now - s.closedAt >= TYPING_GRACE : now - s.last >= TYPING_TIMEOUT + TYPING_GRACE;
++                if (over) {
++                    it.remove();
++                    finishTyping(s);
++                }
++            }
++        }
++    }
++
++    private static void finishTyping(TypingSession s) {
++        final int account = s.account;
++        final long dialogId = s.dialogId;
++        final long start = s.start;
++        final long duration = Math.max(0, s.last - s.start);
++        io.execute(() -> {
++            try {
++                SQLiteDatabase d = db();
++                ContentValues v = new ContentValues();
++                v.put("acc", account);
++                v.put("dlg", dialogId);
++                v.put("ts", start);
++                v.put("dur", duration);
++                d.insert("typing", null, v);
++                d.execSQL("DELETE FROM typing WHERE rowid <= (SELECT MAX(rowid) FROM typing) - " + TYPING_MAX_ROWS);
++            } catch (Throwable e) {
++                FileLog.e(e);
++            }
++        });
++    }
++
++    public static ArrayList<TypingEntry> getTypingLog(int account, int limit) {
++        ArrayList<TypingEntry> result = new ArrayList<>();
++        try {
++            Cursor c = db().rawQuery("SELECT dlg, ts, dur FROM typing WHERE acc=? ORDER BY ts DESC LIMIT " + limit,
++                    new String[]{String.valueOf(account)});
++            while (c.moveToNext()) {
++                TypingEntry e = new TypingEntry();
++                e.dialogId = c.getLong(0);
++                e.time = c.getLong(1);
++                e.duration = c.getLong(2);
++                result.add(e);
++            }
++            c.close();
++        } catch (Throwable e) {
++            FileLog.e(e);
++        }
++        return result;
++    }
++
++    public static void clearTypingLog(int account) {
++        synchronized (typingSessions) {
++            java.util.Iterator<TypingSession> it = typingSessions.values().iterator();
++            while (it.hasNext()) {
++                if (it.next().account == account) {
++                    it.remove();
++                }
++            }
++        }
++        io.execute(() -> {
++            try {
++                db().execSQL("DELETE FROM typing WHERE acc=?", new Object[]{account});
++            } catch (Throwable e) {
++                FileLog.e(e);
++            }
++        });
++    }
++
+     // ------------------------------------------------------------------ one-time media
+ 
+     /** Called when a file finished downloading. Copies it to the gallery if it belongs to one-time media. */
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java b/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java
+new file mode 100644
+index 00000000..b97996e2
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java
+@@ -0,0 +1,99 @@
++package com.exteragram.messenger.menu;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.telegram.messenger.ApplicationLoader;
++
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.Set;
++
++/** Extra message menu buttons: visibility settings and locally hidden messages. */
++public class DeatewMenu {
++
++    public static final String FORWARD_NOQUOTE = "forwardNoQuote";
++    public static final String HIDE = "hide";
++    public static final String FROM_AUTHOR = "fromAuthor";
++    public static final String REMIND = "remind";
++    public static final String REPLY_PRIVATE = "replyPrivate";
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_menu", Context.MODE_PRIVATE);
++    }
++
++    public static boolean isEnabled(String key) {
++        return prefs().getBoolean(key, true);
++    }
++
++    public static void setEnabled(String key, boolean value) {
++        prefs().edit().putBoolean(key, value).apply();
++    }
++
++    public static String optionKey(int option) {
++        return "opt_" + option;
++    }
++
++    /** Removes disabled buttons; never leaves the menu empty. */
++    public static void filter(ArrayList<Integer> icons, ArrayList<CharSequence> items, ArrayList<Integer> options) {
++        ArrayList<Integer> disabled = new ArrayList<>();
++        for (int i = 0; i < options.size(); i++) {
++            if (!isEnabled(optionKey(options.get(i)))) {
++                disabled.add(i);
++            }
++        }
++        if (disabled.size() == options.size() || icons.size() != options.size() || items.size() != options.size()) {
++            return;
++        }
++        for (int i = disabled.size() - 1; i >= 0; i--) {
++            int index = disabled.get(i);
++            icons.remove(index);
++            items.remove(index);
++            options.remove(index);
++        }
++    }
++
++    public static void resetButtons() {
++        SharedPreferences.Editor editor = prefs().edit();
++        for (String key : prefs().getAll().keySet()) {
++            if (!key.startsWith("hidden_")) {
++                editor.remove(key);
++            }
++        }
++        editor.apply();
++    }
++
++    private static String hiddenKey(int account, long dialogId) {
++        return "hidden_" + account + "_" + dialogId;
++    }
++
++    public static Set<String> getHidden(int account, long dialogId) {
++        return prefs().getStringSet(hiddenKey(account, dialogId), new HashSet<>());
++    }
++
++    public static boolean isHidden(int account, long dialogId, int messageId) {
++        return getHidden(account, dialogId).contains(String.valueOf(messageId));
++    }
++
++    public static boolean isHidden(org.telegram.messenger.MessageObject message) {
++        return message != null && isHidden(message.currentAccount, message.getDialogId(), message.getId());
++    }
++
++    public static void hide(int account, long dialogId, Iterable<Integer> ids) {
++        HashSet<String> set = new HashSet<>(getHidden(account, dialogId));
++        for (int id : ids) {
++            set.add(String.valueOf(id));
++        }
++        prefs().edit().putStringSet(hiddenKey(account, dialogId), set).apply();
++    }
++
++    public static void restoreAll() {
++        SharedPreferences.Editor editor = prefs().edit();
++        for (String key : prefs().getAll().keySet()) {
++            if (key.startsWith("hidden_")) {
++                editor.remove(key);
++            }
++        }
++        editor.apply();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index 88eb92b9..1932e2d4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -37,7 +37,9 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         INDICATOR,
+         SAVE_DELETED,
+         SAVE_EDITS,
+-        SAVE_ONE_TIME;
++        SAVE_ONE_TIME,
++        SAVE_TYPING,
++        TYPING_LOG;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -66,7 +68,9 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         items.add(uCheck(AyuItem.SAVE_DELETED, getString(R.string.GhostSaveDeleted), ghostSaveDeleted, linkAlias = "ghostSaveDeleted"))
+         items.add(uCheck(AyuItem.SAVE_EDITS, getString(R.string.GhostSaveEdits), ghostSaveEdits, linkAlias = "ghostSaveEdits"))
+         items.add(uCheck(AyuItem.SAVE_ONE_TIME, getString(R.string.GhostSaveOneTime), ghostSaveOneTime, linkAlias = "ghostSaveOneTime"))
+-        items.add(UItem.asShadow(getString(R.string.GhostSaveInfo)))
++        items.add(uCheck(AyuItem.SAVE_TYPING, getString(R.string.GhostSaveTyping), ghostSaveTyping, linkAlias = "ghostSaveTyping"))
++        items.add(uButton(AyuItem.TYPING_LOG, getString(R.string.GhostTypingLog), linkAlias = "ghostTypingLog"))
++        items.add(UItem.asShadow(getString(R.string.GhostSaveInfo) + " " + getString(R.string.GhostTypingInfo)))
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+@@ -85,6 +89,8 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             AyuItem.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostSaveDeleted = it }
+             AyuItem.SAVE_EDITS -> toggleBooleanSettingAndRefresh(item) { ghostSaveEdits = it }
+             AyuItem.SAVE_ONE_TIME -> toggleBooleanSettingAndRefresh(item) { ghostSaveOneTime = it }
++            AyuItem.SAVE_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostSaveTyping = it }
++            AyuItem.TYPING_LOG -> presentFragment(DeatewTypingLogActivity())
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index 0caeac99..0e445e44 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -17,11 +17,14 @@ package com.exteragram.messenger.preferences
+ import android.content.Context
+ import android.view.View
+ import com.exteragram.messenger.*
++import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
++import com.exteragram.messenger.preferences.components.NeonPreviewView
+ import com.exteragram.messenger.preferences.appearance.components.FabShapeCell
+ import org.telegram.messenger.AndroidUtilities
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+ import org.telegram.ui.ActionBar.INavigationLayout.REBUILD_FLAG_REBUILD_LAST
++import org.telegram.messenger.NotificationCenter
+ import org.telegram.ui.ActionBar.Theme
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+@@ -52,7 +55,19 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         GOOEY_AVATAR,
+         CUSTOM_THEMES,
+         SECTION_RADIUS,
+-        SEPARATED_HEADERS;
++        SEPARATED_HEADERS,
++        APP_THEME,
++        LIVE_TYPING,
++        LIVE_SEND,
++        LIVE_BREATH,
++        AVATAR_RING,
++        NEON_TABS,
++        NEON_WAVE,
++        HOLO,
++        APPEARANCE,
++        NEON_GLOW,
++        NEON_WIDTH,
++        NEON_SWAP;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -80,6 +95,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
+             add(LookItem.NEON_SECTIONS, R.string.DeatewNeonSections, ::neonSections)
+         }
+ 
++    private fun themeList(): List<Theme.ThemeInfo> = Theme.themes.filter { it.assetName != null || it.pathToFile == null }
++
++    private var neonPreview: NeonPreviewView? = null
++
+     private fun redraw() {
+         Theme.applyCommonTheme()
+         listView.invalidateViews()
+@@ -90,10 +109,28 @@ class DeatewLookActivity : BasePreferencesActivity() {
+     private fun colorNames(): Array<CharSequence> = arrayOf(
+         getString(R.string.DeatewColorViolet),
+         getString(R.string.DeatewColorPink),
+-        getString(R.string.DeatewColorGreen)
++        getString(R.string.DeatewColorGreen),
++        getString(R.string.DeatewColorBlue),
++        getString(R.string.DeatewColorRed),
++        getString(R.string.DeatewColorGold),
++        getString(R.string.DeatewColorWhite)
++    )
++
++    private fun glowNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewGlowOff),
++        getString(R.string.DeatewGlowSoft),
++        getString(R.string.DeatewGlowNormal),
++        getString(R.string.DeatewGlowStrong)
++    )
++
++    private fun widthNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewWidthThin),
++        getString(R.string.DeatewWidthMedium),
++        getString(R.string.DeatewWidthThick)
+     )
+ 
+     override fun createView(context: Context): View {
++        neonPreview = NeonPreviewView(context)
+         fabShapeCell = object : FabShapeCell(context) {
+             override fun rebuildFragments() = parentLayout.rebuildFragments(0)
+         }
+@@ -103,13 +140,32 @@ class DeatewLookActivity : BasePreferencesActivity() {
+     override fun getTitle(): String = getString(R.string.DeatewLook)
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        items.add(UItem.asHeader(getString(R.string.DeatewAppTheme)))
++        items.add(uButton(LookItem.APP_THEME, getString(R.string.DeatewAppTheme), value = Theme.getActiveTheme().name, linkAlias = "deatewAppTheme"))
++        items.add(UItem.asShadow(getString(R.string.DeatewAppThemeInfo)))
++        items.add(uButton(LookItem.APPEARANCE, getString(R.string.DeatewMoreLook), linkAlias = "deatewAppearance"))
++        items.add(UItem.asShadow())
+         items.add(UItem.asHeader(getString(R.string.Appearance)))
+         fabShapeCell?.let { items.add(UItem.asCustom(it)) }
+         items.add(uCheck(LookItem.USE_SYSTEM_FONTS, getString(R.string.UseSystemFonts), useSystemFonts))
+         md3Styles.fill(items)
++        neonPreview?.let { items.add(UItem.asCustom(it)) }
+         neonDesign.fill(items)
+         items.add(uButton(LookItem.PLAYER_VIEW, getString(R.string.DeatewPlayerView), linkAlias = "playerView"))
+-        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 2)], linkAlias = "neonColor"))
++        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 6)], linkAlias = "neonColor"))
++        items.add(uButton(LookItem.NEON_GLOW, getString(R.string.DeatewNeonGlow), value = glowNames()[neonGlowLevel.coerceIn(0, 3)], linkAlias = "neonGlow"))
++        items.add(uButton(LookItem.NEON_WIDTH, getString(R.string.DeatewNeonWidth), value = widthNames()[neonLineWidth.coerceIn(0, 2)], linkAlias = "neonWidth"))
++        items.add(uCheck(LookItem.NEON_SWAP, getString(R.string.DeatewNeonSwap), neonSwapColors, linkAlias = "neonSwap"))
++        items.add(UItem.asShadow())
++        items.add(UItem.asHeader(getString(R.string.DeatewLiveNeon)))
++        items.add(uCheck(LookItem.LIVE_TYPING, getString(R.string.DeatewLiveTyping), neonPulseOnTyping, linkAlias = "neonLiveTyping"))
++        items.add(uCheck(LookItem.LIVE_SEND, getString(R.string.DeatewLiveSend), neonFlashOnSend, linkAlias = "neonLiveSend"))
++        items.add(uCheck(LookItem.LIVE_BREATH, getString(R.string.DeatewLiveBreath), neonBreathing, linkAlias = "neonBreathing"))
++        items.add(uCheck(LookItem.AVATAR_RING, getString(R.string.DeatewAvatarRing), neonAvatarRing, linkAlias = "neonAvatarRing"))
++        items.add(uCheck(LookItem.NEON_TABS, getString(R.string.DeatewNeonTabs), neonTabs, linkAlias = "neonTabs"))
++        items.add(uCheck(LookItem.NEON_WAVE, getString(R.string.DeatewNeonWave), neonWaveform, linkAlias = "neonWaveform"))
++        items.add(uCheck(LookItem.HOLO, getString(R.string.DeatewHolo), holographicMessages, linkAlias = "holographicMessages"))
++        items.add(UItem.asShadow(getString(R.string.DeatewLiveNeonInfo)))
+         items.add(uCheck(LookItem.NEON_SPLASH, getString(R.string.DeatewSplash), neonSplash, linkAlias = "neonSplash"))
+         items.add(uCheck(LookItem.FULL_PLAYER, getString(R.string.DeatewFullPlayer), fullPlayer, linkAlias = "fullPlayer"))
+         items.add(uCheck(LookItem.NEON_ICONS, getString(R.string.DeatewNeonIcons), neonIcons, linkAlias = "neonIcons"))
+@@ -149,10 +205,38 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 parentLayout.rebuildFragments(REBUILD_FLAG_REBUILD_LAST)
+             }
+             LookItem.PLAYER_VIEW -> presentFragment(DeatewPlayerActivity())
+-            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 2)) {
++            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 6)) {
+                 neonColor = it
+                 redraw()
+             }
++            LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
++            LookItem.LIVE_SEND -> toggleBooleanSettingAndRefresh(item) { neonFlashOnSend = it }
++            LookItem.LIVE_BREATH -> toggleBooleanSettingAndRefresh(item) { neonBreathing = it }
++            LookItem.AVATAR_RING -> toggleBooleanSettingAndRefresh(item) { neonAvatarRing = it }
++            LookItem.NEON_TABS -> toggleBooleanSettingAndRefresh(item) { neonTabs = it }
++            LookItem.NEON_WAVE -> toggleBooleanSettingAndRefresh(item) { neonWaveform = it }
++            LookItem.HOLO -> toggleBooleanSettingAndRefresh(item) { holographicMessages = it }
++            LookItem.APP_THEME -> {
++                val themes = themeList()
++                val current = themes.indexOf(Theme.getActiveTheme()).coerceAtLeast(0)
++                showListDialog(item, themes.map { it.name as CharSequence }.toTypedArray(), getString(R.string.DeatewAppTheme), current) {
++                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themes[it], false, null, -1)
++                    listView.adapter.update(true)
++                }
++            }
++            LookItem.APPEARANCE -> presentFragment(AppearancePreferencesActivity())
++            LookItem.NEON_GLOW -> showListDialog(item, glowNames(), getString(R.string.DeatewNeonGlow), neonGlowLevel.coerceIn(0, 3)) {
++                neonGlowLevel = it
++                redraw()
++            }
++            LookItem.NEON_WIDTH -> showListDialog(item, widthNames(), getString(R.string.DeatewNeonWidth), neonLineWidth.coerceIn(0, 2)) {
++                neonLineWidth = it
++                redraw()
++            }
++            LookItem.NEON_SWAP -> {
++                toggleBooleanSettingAndRefresh(item) { neonSwapColors = it }
++                redraw()
++            }
+             LookItem.FULL_PLAYER -> toggleBooleanSettingAndRefresh(item) { fullPlayer = it }
+             LookItem.NEON_ICONS -> toggleBooleanSettingAndRefresh(item) { neonIcons = it }
+             LookItem.NEON_SPLASH -> toggleBooleanSettingAndRefresh(item) { neonSplash = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewMenuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewMenuActivity.kt
+new file mode 100644
+index 00000000..857b6ad8
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewMenuActivity.kt
+@@ -0,0 +1,87 @@
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.*
++import com.exteragram.messenger.menu.DeatewMenu
++import java.util.ArrayList
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.ChatActivity
++import org.telegram.ui.Components.BulletinFactory
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewMenuActivity : BasePreferencesActivity() {
++
++    private class Toggle(val title: Int, val get: () -> Boolean, val set: (Boolean) -> Unit)
++
++    private fun own(title: Int, key: String) =
++        Toggle(title, { DeatewMenu.isEnabled(key) }, { DeatewMenu.setEnabled(key, it) })
++
++    private fun option(title: Int, vararg ids: Int) = Toggle(
++        title,
++        { DeatewMenu.isEnabled(DeatewMenu.optionKey(ids[0])) },
++        { value -> ids.forEach { DeatewMenu.setEnabled(DeatewMenu.optionKey(it), value) } },
++    )
++
++    private val groups: List<Pair<Int, List<Toggle>>> by lazy {
++        listOf(
++            R.string.DeatewGroupNew to listOf(
++                own(R.string.DeatewForwardNoQuote, DeatewMenu.FORWARD_NOQUOTE),
++                own(R.string.DeatewHide, DeatewMenu.HIDE),
++                own(R.string.DeatewFromAuthor, DeatewMenu.FROM_AUTHOR),
++                own(R.string.DeatewRemind, DeatewMenu.REMIND),
++                own(R.string.DeatewReplyPrivate, DeatewMenu.REPLY_PRIVATE),
++            ),
++            R.string.DeatewGroupStandard to listOf(
++                option(R.string.Reply, ChatActivity.OPTION_REPLY),
++                option(R.string.Copy, ChatActivity.OPTION_COPY),
++                option(R.string.Forward, ChatActivity.OPTION_FORWARD),
++                option(R.string.Edit, ChatActivity.OPTION_EDIT),
++                option(R.string.Delete, ChatActivity.OPTION_DELETE),
++                option(R.string.PinMessage, ChatActivity.OPTION_PIN, ChatActivity.OPTION_UNPIN),
++                option(R.string.TranslateMessage, ChatActivity.OPTION_TRANSLATE),
++                option(R.string.CopyLink, ChatActivity.OPTION_COPY_LINK),
++            ),
++            R.string.DeatewGroupExtra to listOf(
++                Toggle(R.string.DeatewSaveButton, { showSaveMessageButton }, { showSaveMessageButton = it }),
++                Toggle(R.string.Repeat, { showRepeatMessageButton }, { showRepeatMessageButton = it }),
++                Toggle(R.string.DeatewDetailsButton, { showDetailsButton }, { showDetailsButton = it }),
++                option(R.string.GhostReadMessage, ChatActivity.OPTION_GHOST_READ),
++                option(R.string.GhostEditHistory, ChatActivity.OPTION_GHOST_EDITS),
++            ),
++        )
++    }
++
++    private val resetId = 100
++    private val restoreId = 101
++
++    override fun getTitle(): String = getString(R.string.DeatewMenuSection)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        var id = 1
++        groups.forEach { (header, toggles) ->
++            items.add(UItem.asHeader(getString(header)))
++            toggles.forEach { items.add(uCheck(id++, getString(it.title), it.get())) }
++            items.add(UItem.asShadow())
++        }
++        items.add(uButton(resetId, getString(R.string.DeatewResetMenu), R.drawable.msg_reset))
++        items.add(uButton(restoreId, getString(R.string.DeatewRestoreHidden), R.drawable.msg_message))
++        items.add(UItem.asShadow(getString(R.string.DeatewRestoreHiddenInfo)))
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        if (item.id == resetId) {
++            DeatewMenu.resetButtons()
++            listView.adapter.update(true)
++            return
++        }
++        if (item.id == restoreId) {
++            DeatewMenu.restoreAll()
++            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.DeatewRestored)).show()
++            return
++        }
++        val toggle = groups.flatMap { it.second }.getOrNull(item.id - 1) ?: return
++        toggleBooleanSettingAndRefresh(item) { toggle.set(it) }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 0452e50f..4850dbe7 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -18,7 +18,6 @@ import android.content.Context
+ import android.view.View
+ import com.exteragram.messenger.ghostMode
+ import com.exteragram.messenger.plugins.PluginsController
+-import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
+ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+ import com.exteragram.messenger.preferences.components.DeatewHeaderCell
+@@ -34,11 +33,12 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     /** A new section is its own screen plus one entry here. */
+     enum class Section(val title: Int, val icon: Int, val alias: String, val screen: () -> BasePreferencesActivity) {
+         AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", ::DeatewAyuActivity),
++        MENU(R.string.DeatewMenuSection, R.drawable.msg_list, "deatewMenu", ::DeatewMenuActivity),
++        STATS(R.string.DeatewStats, R.drawable.msg_stats, "deatewStats", ::DeatewStatsActivity),
+         CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", ::ChatsPreferencesActivity),
+         LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", ::DeatewLookActivity),
+         GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", ::DeatewGeneralActivity),
+         APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", ::GeneralPreferencesActivity),
+-        APPEARANCE(R.string.Appearance, R.drawable.msg_palette, "deatewAppearance", ::AppearancePreferencesActivity),
+         OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", ::OtherPreferencesActivity),
+         PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", ::DeatewPluginsSectionActivity);
+ 
+@@ -82,7 +82,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         items.add(UItem.asShadow())
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+-        items.add(UItem.asShadow())
++        items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt
+new file mode 100644
+index 00000000..9d9df73f
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt
+@@ -0,0 +1,99 @@
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.*
++import com.exteragram.messenger.stats.DeatewStats
++import java.util.ArrayList
++import org.telegram.messenger.LocaleController
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.ui.ActionBar.AlertDialog
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewStatsActivity : BasePreferencesActivity() {
++
++    private companion object {
++        const val ID_ENABLED = 1
++        const val ID_PRIVATE = 2
++        const val ID_RESET = 3
++        const val ID_ROWS = 100
++        const val MAX_ROWS = 50
++    }
++
++    private val rows = HashMap<Int, Long>()
++
++    override fun getTitle(): String = getString(R.string.DeatewStats)
++
++    private fun nameOf(dialogId: Long): String {
++        val user = messagesController.getUser(dialogId)
++        return if (user != null) UserObject.getUserName(user) else dialogId.toString()
++    }
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        rows.clear()
++        items.add(uCheck(ID_ENABLED, getString(R.string.DeatewStatsEnabled), deatewStatsEnabled))
++        items.add(uCheck(ID_PRIVATE, getString(R.string.DeatewStatsPrivate), deatewStatsPrivateOnly))
++        items.add(UItem.asShadow(getString(R.string.DeatewStatsInfo)))
++        val list = DeatewStats.list(currentAccount).take(MAX_ROWS)
++        if (list.isEmpty()) {
++            items.add(UItem.asShadow(getString(R.string.DeatewStatsEmpty)))
++        } else {
++            items.add(UItem.asHeader(getString(R.string.DeatewStatsChats)))
++            var id = ID_ROWS
++            for (e in list) {
++                rows[id] = e.dialogId
++                items.add(UItem.asButton(id++, nameOf(e.dialogId), e.total().toString()))
++            }
++            items.add(UItem.asShadow(getString(R.string.DeatewStatsOpenHint)))
++            items.add(uButton(ID_RESET, getString(R.string.DeatewStatsReset), red = true, searchable = false))
++            items.add(UItem.asShadow())
++        }
++    }
++
++    private fun replyTime(seconds: Long): String = when {
++        seconds <= 0 -> "‚Äî"
++        seconds < 60 -> LocaleController.formatPluralString("Seconds", seconds.toInt())
++        else -> LocaleController.formatPluralString("Minutes", (seconds / 60).toInt())
++    }
++
++    private fun showDetails(dialogId: Long) {
++        val activity = parentActivity ?: return
++        val s = DeatewStats.get(currentAccount, dialogId)
++        val max = (0..23).maxOf { s[it] }.coerceAtLeast(1)
++        val bars = "‚ñÅ‚ñÇ‚ñÉ‚ñÑ‚ñÖ‚ñÜ‚ñá‚ñà"
++        val spark = (0..23).joinToString("") { bars[(s[it] * 7 / max).toInt()].toString() }
++        val peak = (0..23).maxByOrNull { s[it] } ?: 0
++        val average = if (s[27] > 0) s[26] / s[27] else 0L
++        val text = String.format(
++            getString(R.string.DeatewStatsDetail),
++            s[24], s[25], String.format("%02d:00", peak), replyTime(average), spark
++        )
++        AlertDialog.Builder(activity)
++            .setTitle(nameOf(dialogId))
++            .setMessage(text)
++            .setPositiveButton(getString(R.string.OK), null)
++            .show()
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        when (item.id) {
++            ID_ENABLED -> toggleBooleanSettingAndRefresh(item) { deatewStatsEnabled = it }
++            ID_PRIVATE -> toggleBooleanSettingAndRefresh(item) { deatewStatsPrivateOnly = it }
++            ID_RESET -> {
++                val activity = parentActivity ?: return
++                AlertDialog.Builder(activity)
++                    .setTitle(getString(R.string.DeatewStatsReset))
++                    .setMessage(getString(R.string.DeatewStatsResetConfirm))
++                    .setPositiveButton(getString(R.string.OK)) { _, _ ->
++                        DeatewStats.reset()
++                        listView.adapter.update(true)
++                    }
++                    .setNegativeButton(getString(R.string.Cancel), null)
++                    .show()
++            }
++            else -> rows[item.id]?.let { showDetails(it) }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt
+new file mode 100644
+index 00000000..c734862c
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt
+@@ -0,0 +1,110 @@
++/*
++
++ Typing log: who was typing to you and did not send the message.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.os.Bundle
++import android.view.View
++import com.exteragram.messenger.ghost.GhostStore
++import java.util.ArrayList
++import java.util.Calendar
++import org.telegram.messenger.LocaleController
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.ui.ActionBar.AlertDialog
++import org.telegram.ui.ChatActivity
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewTypingLogActivity : BasePreferencesActivity() {
++
++    private companion object {
++        const val ID_CLEAR = 1
++        const val ID_STATS = 10
++        const val ID_ROWS = 100
++        const val MAX_ROWS = 300
++    }
++
++    private val rowDialogs = HashMap<Int, Long>()
++
++    override fun getTitle(): String = getString(R.string.GhostTypingLog)
++
++    private fun duration(ms: Long): String {
++        val sec = (ms / 1000).toInt()
++        return when {
++            sec < 5 -> getString(R.string.GhostTypingShort)
++            sec < 60 -> LocaleController.formatPluralString("Seconds", sec)
++            else -> LocaleController.formatPluralString("Minutes", sec / 60) + " " + LocaleController.formatPluralString("Seconds", sec % 60)
++        }
++    }
++
++    private fun nameOf(dialogId: Long): String {
++        val user = messagesController.getUser(dialogId)
++        return if (user != null) UserObject.getUserName(user) else dialogId.toString()
++    }
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        rowDialogs.clear()
++        val log = GhostStore.getTypingLog(currentAccount, MAX_ROWS).sortedByDescending { it.time }
++        if (log.isEmpty()) {
++            items.add(UItem.asShadow(getString(R.string.GhostTypingLogEmpty)))
++            items.add(UItem.asShadow(getString(R.string.GhostTypingNote)))
++            return
++        }
++
++        val startOfToday = Calendar.getInstance().apply {
++            set(Calendar.HOUR_OF_DAY, 0)
++            set(Calendar.MINUTE, 0)
++            set(Calendar.SECOND, 0)
++            set(Calendar.MILLISECOND, 0)
++        }.timeInMillis
++        val today = log.count { it.time >= startOfToday }
++        val top = log.groupingBy { it.dialogId }.eachCount().maxByOrNull { it.value }
++
++        items.add(UItem.asHeader(getString(R.string.DeatewTypingSummary)))
++        items.add(UItem.asButton(ID_STATS, getString(R.string.DeatewTypingTotal), log.size.toString()))
++        items.add(UItem.asButton(ID_STATS + 1, getString(R.string.DeatewTypingToday), today.toString()))
++        if (top != null) {
++            items.add(UItem.asButton(ID_STATS + 2, getString(R.string.DeatewTypingTop), "${nameOf(top.key)} (${top.value})"))
++        }
++        items.add(UItem.asShadow(getString(R.string.GhostTypingNote)))
++
++        var lastDay = ""
++        var id = ID_ROWS
++        for (e in log) {
++            val day = LocaleController.formatDateChat(e.time / 1000, true)
++            if (day != lastDay) {
++                lastDay = day
++                items.add(UItem.asHeader(day))
++            }
++            val time = LocaleController.getInstance().formatterDay.format(e.time)
++            rowDialogs[id] = e.dialogId
++            items.add(UItem.asButton(id++, nameOf(e.dialogId), "$time ¬∑ ${duration(e.duration)}"))
++        }
++        items.add(UItem.asShadow(getString(R.string.DeatewTypingOpenHint)))
++        items.add(uButton(ID_CLEAR, getString(R.string.GhostTypingLogClear), red = true, searchable = false))
++        items.add(UItem.asShadow())
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        if (item.id == ID_CLEAR) {
++            val activity = parentActivity ?: return
++            AlertDialog.Builder(activity)
++                .setTitle(getString(R.string.GhostTypingLogClear))
++                .setMessage(getString(R.string.GhostTypingLogClearConfirm))
++                .setPositiveButton(getString(R.string.OK)) { _, _ ->
++                    GhostStore.clearTypingLog(currentAccount)
++                    listView.adapter.update(true)
++                }
++                .setNegativeButton(getString(R.string.Cancel), null)
++                .show()
++            return
++        }
++        val dialogId = rowDialogs[item.id] ?: return
++        presentFragment(ChatActivity(Bundle().apply { putLong("user_id", dialogId) }))
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
+index 3ef2e12c..0fd3d178 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
+@@ -157,11 +157,6 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
+             "boosty" to IconInfo(R.drawable.boosty_icon, if (isDarkTheme) -0x111112 else -0xdbd4d4)
+         )
+ 
+-        if (donates.isNotEmpty() || BadgesController.isSupporter(userConfig.clientUserId)) {
+-            items.add(UItem.asCustomShadow(supportBanner).setId(OtherItem.SUPPORT_BANNER.id))
+-        }
+-        addDonateSection(items, donates, donateIcons)
+-
+         items.add(UItem.asHeader("Google"))
+         items.add(uCheck(OtherItem.CRASHLYTICS, "Crashlytics", useGoogleCrashlytics, icon = R.drawable.msg_report, linkAlias = "crashlytics"))
+         items.add(uCheck(OtherItem.ANALYTICS, "Analytics", useGoogleAnalytics, icon = R.drawable.msg_data, linkAlias = "analytics"))
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/NeonPreviewView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/NeonPreviewView.java
+new file mode 100644
+index 00000000..09c440b3
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/NeonPreviewView.java
+@@ -0,0 +1,80 @@
++package com.exteragram.messenger.preferences.components;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.view.View;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.ui.ActionBar.Theme;
++
++/** Small live preview of the current neon settings: two bubbles, an avatar ring and a voice waveform. */
++public class NeonPreviewView extends View {
++
++    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final RectF rect = new RectF();
++    private final Path path = new Path();
++
++    public NeonPreviewView(Context context) {
++        super(context);
++        text.setTextSize(dp(15));
++        bar.setStrokeCap(Paint.Cap.ROUND);
++        bar.setStrokeWidth(dp(2));
++    }
++
++    @Override
++    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(150));
++    }
++
++    private void bubble(Canvas canvas, float l, float t, float r, float b, boolean out, String label) {
++        rect.set(l, t, r, b);
++        path.rewind();
++        path.addRoundRect(rect, dp(16), dp(16), Path.Direction.CW);
++        fill.setStyle(Paint.Style.FILL);
++        fill.setColor(Theme.getColor(out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble));
++        canvas.drawPath(path, fill);
++        final float live = NeonDesign.liveFactor();
++        final int color = NeonDesign.color(out);
++        fill.setStyle(Paint.Style.STROKE);
++        fill.setStrokeWidth(dp(6));
++        fill.setColor(color);
++        fill.setAlpha(Math.min(255, (int) (255 * NeonDesign.glowLevel() / 20f * live)));
++        canvas.drawPath(path, fill);
++        NeonDesign.outline(canvas, path, color, Math.min(255, (int) (255 * live)));
++        text.setColor(Theme.getColor(out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn));
++        canvas.drawText(label, l + dp(14), (t + b) / 2f + dp(5), text);
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        final float w = getMeasuredWidth();
++        bubble(canvas, dp(66), dp(14), dp(66) + dp(150), dp(56), false, "Hello!");
++        bubble(canvas, w - dp(16) - dp(150), dp(64), w - dp(16), dp(106), true, "Neon preview");
++
++        final float cx = dp(34), cy = dp(36);
++        fill.setStyle(Paint.Style.FILL);
++        fill.setColor(Theme.getColor(Theme.key_chat_inBubble));
++        canvas.drawCircle(cx, cy, dp(18), fill);
++        NeonDesign.circle(canvas, cx, cy, dp(21), NeonDesign.color(true), 230);
++
++        final int color = NeonDesign.color(true);
++        final int inner = (NeonDesign.color(false) & 0x00FFFFFF) | 0x78000000;
++        final float x0 = dp(16), y = dp(128);
++        for (int i = 0; i < 28; i++) {
++            final float h = dp(3) + dp(9) * (0.5f + 0.5f * (float) Math.sin(i * 0.7) * (float) Math.cos(i * 0.23));
++            bar.setColor(i < 16 ? color : inner);
++            canvas.drawLine(x0 + i * dp(6), y - h, x0 + i * dp(6), y + h, bar);
++        }
++        if (NeonDesign.isLive()) {
++            postInvalidateOnAnimation();
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+new file mode 100644
+index 00000000..11dbd6f9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+@@ -0,0 +1,147 @@
++package com.exteragram.messenger.stats;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.MessageObject;
++import org.telegram.messenger.NotificationCenter;
++import org.telegram.messenger.UserConfig;
++
++import java.util.ArrayList;
++import java.util.Calendar;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * Local chat statistics. Only counters are kept (never message text).
++ * Layout of a record: [0..23] messages per hour, [24] incoming, [25] outgoing,
++ * [26] sum of reply seconds, [27] number of replies, [28] time of the unanswered incoming message.
++ */
++public class DeatewStats implements NotificationCenter.NotificationCenterDelegate {
++
++    public static final int SIZE = 29;
++    private static final DeatewStats INSTANCE = new DeatewStats();
++    private static boolean started;
++
++    public static class Entry {
++        public long dialogId;
++        public long[] data;
++        public long total() {
++            return data[24] + data[25];
++        }
++    }
++
++    public static void init() {
++        if (started) {
++            return;
++        }
++        started = true;
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            NotificationCenter.getInstance(a).addObserver(INSTANCE, NotificationCenter.didReceiveNewMessages);
++        }
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_stats", Context.MODE_PRIVATE);
++    }
++
++    private static long[] parse(String value) {
++        long[] result = new long[SIZE];
++        if (value != null) {
++            String[] parts = value.split(",");
++            for (int i = 0; i < parts.length && i < SIZE; i++) {
++                try {
++                    result[i] = Long.parseLong(parts[i]);
++                } catch (NumberFormatException ignored) {
++                }
++            }
++        }
++        return result;
++    }
++
++    public static long[] get(int account, long dialogId) {
++        return parse(prefs().getString(account + "_" + dialogId, null));
++    }
++
++    public static List<Entry> list(int account) {
++        ArrayList<Entry> result = new ArrayList<>();
++        final String prefix = account + "_";
++        for (Map.Entry<String, ?> e : prefs().getAll().entrySet()) {
++            if (e.getKey().startsWith(prefix) && e.getValue() instanceof String) {
++                try {
++                    Entry entry = new Entry();
++                    entry.dialogId = Long.parseLong(e.getKey().substring(prefix.length()));
++                    entry.data = parse((String) e.getValue());
++                    result.add(entry);
++                } catch (NumberFormatException ignored) {
++                }
++            }
++        }
++        result.sort((a, b) -> Long.compare(b.total(), a.total()));
++        return result;
++    }
++
++    public static void reset() {
++        prefs().edit().clear().apply();
++    }
++
++    @Override
++    @SuppressWarnings("unchecked")
++    public void didReceivedNotification(int id, int account, Object... args) {
++        if (id != NotificationCenter.didReceiveNewMessages || !ExteraConfig.getDeatewStatsEnabled() || args.length < 2) {
++            return;
++        }
++        final long dialogId = (Long) args[0];
++        if (dialogId == UserConfig.getInstance(account).getClientUserId()) {
++            return;
++        }
++        if (ExteraConfig.getDeatewStatsPrivateOnly() && dialogId <= 0) {
++            return;
++        }
++        if (args.length > 2 && args[2] instanceof Boolean && (Boolean) args[2]) {
++            return;
++        }
++        final ArrayList<MessageObject> messages = (ArrayList<MessageObject>) args[1];
++        if (messages == null || messages.isEmpty()) {
++            return;
++        }
++        final String key = account + "_" + dialogId;
++        final long[] s = parse(prefs().getString(key, null));
++        final Calendar calendar = Calendar.getInstance();
++        for (MessageObject message : messages) {
++            if (message == null || message.messageOwner == null || message.messageOwner.action != null) {
++                continue;
++            }
++            final long date = message.messageOwner.date;
++            calendar.setTimeInMillis(date * 1000);
++            s[calendar.get(Calendar.HOUR_OF_DAY)]++;
++            if (message.isOut()) {
++                s[25]++;
++                if (s[28] > 0) {
++                    final long delta = date - s[28];
++                    if (delta > 0 && delta < 86400) {
++                        s[26] += delta;
++                        s[27]++;
++                    }
++                    s[28] = 0;
++                }
++            } else {
++                s[24]++;
++                if (s[28] == 0) {
++                    s[28] = date;
++                }
++            }
++        }
++        StringBuilder builder = new StringBuilder();
++        for (int i = 0; i < SIZE; i++) {
++            if (i > 0) {
++                builder.append(',');
++            }
++            builder.append(s[i]);
++        }
++        prefs().edit().putString(key, builder.toString()).apply();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java
+index 92f9eecc..dfca5995 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/AppUtils.java
+@@ -307,6 +307,8 @@ public class AppUtils {
+             FileLog.e(e);
+         }
+ 
++        builder.append(" ¬∑ ").append(org.telegram.messenger.BuildConfig.DEATEW_BUILD);
++
+         if (AppUtils.isAppModified()) {
+             builder.append("\nbased on @exteraGram");
+         }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+index 4b2a1214..d2bfa69c 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+@@ -22,11 +22,12 @@ import com.exteragram.messenger.ghostPeek
+ import com.exteragram.messenger.ghostSaveDeleted
+ import com.exteragram.messenger.ghostSaveEdits
+ import com.exteragram.messenger.ghostSaveOneTime
++import com.exteragram.messenger.ghostSaveTyping
+ import com.exteragram.messenger.ghostSendQuiet
+ 
+ object GhostMode {
+ 
+-    /** The three "keep" features work on their own, they do not depend on the master switch. */
++    /** The "keep" features work on their own, they do not depend on the master switch. */
+     @JvmStatic
+     fun keepDeleted(): Boolean = ghostSaveDeleted
+ 
+@@ -36,6 +37,10 @@ object GhostMode {
+     @JvmStatic
+     fun keepOneTime(): Boolean = ghostSaveOneTime
+ 
++    /** Log who was typing to you (only if no message followed). Also independent of the master switch. */
++    @JvmStatic
++    fun keepTyping(): Boolean = ghostSaveTyping
++
+     /** Master switch. */
+     @JvmStatic
+     fun isEnabled(): Boolean = ghostMode
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/HolographicEffect.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/HolographicEffect.java
+new file mode 100644
+index 00000000..78c710da
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/HolographicEffect.java
+@@ -0,0 +1,91 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Matrix;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.Rect;
++import android.graphics.Shader;
++import android.hardware.Sensor;
++import android.hardware.SensorEvent;
++import android.hardware.SensorEventListener;
++import android.hardware.SensorManager;
++
++import com.exteragram.messenger.ExteraConfig;
++
++/** Rainbow sheen on message bubbles that moves when the phone is tilted. */
++public final class HolographicEffect implements SensorEventListener {
++
++    private static final HolographicEffect INSTANCE = new HolographicEffect();
++    private static final int[] COLORS = {0xFFFF5FA2, 0xFFFFC857, 0xFF5CFFB1, 0xFF5CC8FF, 0xFFB36BFF, 0xFFFF5FA2};
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Matrix matrix = new Matrix();
++    private static final LinearGradient shader = new LinearGradient(0, 0, 1, 1, COLORS, null, Shader.TileMode.MIRROR);
++
++    private static boolean running;
++    private static float tiltX, tiltY;
++    private static boolean changed;
++    private static SensorManager manager;
++
++    static {
++        paint.setShader(shader);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setAlpha(70);
++    }
++
++    /** Returns true when the sensor was started and stop() has to be called later. */
++    public static boolean start(Context context) {
++        if (running || context == null || !ExteraConfig.getHolographicMessages()) {
++            return false;
++        }
++        manager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
++        Sensor sensor = manager != null ? manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) : null;
++        if (sensor == null) {
++            return false;
++        }
++        running = manager.registerListener(INSTANCE, sensor, SensorManager.SENSOR_DELAY_UI);
++        return running;
++    }
++
++    public static void stop() {
++        if (running && manager != null) {
++            manager.unregisterListener(INSTANCE);
++        }
++        running = false;
++    }
++
++    public static boolean consumeChanged() {
++        final boolean value = changed;
++        changed = false;
++        return value;
++    }
++
++    public static void draw(Canvas canvas, Path path, Rect bounds) {
++        if (!running || path == null || bounds.width() <= 0 || bounds.height() <= 0) {
++            return;
++        }
++        final float w = bounds.width(), h = bounds.height();
++        final float shift = tiltX * 0.9f + tiltY * 0.4f;
++        matrix.setScale(w * 1.6f, h * 1.6f);
++        matrix.postTranslate(bounds.left + shift * w, bounds.top + shift * h * 0.5f);
++        shader.setLocalMatrix(matrix);
++        canvas.drawPath(path, paint);
++    }
++
++    @Override
++    public void onSensorChanged(SensorEvent event) {
++        final float x = Math.max(-1f, Math.min(1f, event.values[0] / 9.8f));
++        final float y = Math.max(-1f, Math.min(1f, event.values[1] / 9.8f));
++        if (Math.abs(x - tiltX) > 0.01f || Math.abs(y - tiltY) > 0.01f) {
++            tiltX += (x - tiltX) * 0.2f;
++            tiltY += (y - tiltY) * 0.2f;
++            changed = true;
++        }
++    }
++
++    @Override
++    public void onAccuracyChanged(Sensor sensor, int accuracy) {
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+index 4a360a2f..c8a222b4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+@@ -12,22 +12,84 @@ import com.exteragram.messenger.ExteraConfig;
+ public final class NeonDesign {
+ 
+     // {primary, secondary}
+-    private static final int[][] COLORS = {{0xFFB36BFF, 0xFF22E5FF}, {0xFFFF4FA3, 0xFFB36BFF}, {0xFF39FF88, 0xFF22E5FF}};
++    private static final int[][] COLORS = {{0xFFB36BFF, 0xFF22E5FF}, {0xFFFF4FA3, 0xFFB36BFF}, {0xFF39FF88, 0xFF22E5FF},
++            {0xFF3D8BFF, 0xFF22E5FF}, {0xFFFF3B55, 0xFFFF8A3D}, {0xFFFFC93D, 0xFFFF8A3D}, {0xFFFFFFFF, 0xFFB8C4D6}};
+     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+ 
+     public static int color(boolean primary) {
+         final int index = Math.max(0, Math.min(COLORS.length - 1, ExteraConfig.getNeonColor()));
+-        return COLORS[index][primary ? 0 : 1];
++        return COLORS[index][primary != ExteraConfig.getNeonSwapColors() ? 0 : 1];
++    }
++
++    /** 0 = no glow, 2 = default, 3 = strong. */
++    public static int glowLevel() {
++        return Math.max(0, Math.min(3, ExteraConfig.getNeonGlowLevel()));
++    }
++
++    private static final Path shapePath = new Path();
++    private static long flashStart;
++    private static long typingUntil;
++
++    /** Short bright flash of all bubble outlines (message sent). */
++    public static void triggerFlash() {
++        if (ExteraConfig.getNeonFlashOnSend()) {
++            flashStart = android.os.SystemClock.uptimeMillis();
++        }
++    }
++
++    /** The other side started or stopped typing. */
++    public static void setTyping(boolean typing) {
++        typingUntil = typing ? android.os.SystemClock.uptimeMillis() + 7000 : 0;
++    }
++
++    /** True while something animates, so the chat has to redraw bubbles. */
++    public static boolean isLive() {
++        final long now = android.os.SystemClock.uptimeMillis();
++        return now - flashStart < 700 || (ExteraConfig.getNeonPulseOnTyping() && now < typingUntil) || ExteraConfig.getNeonBreathing();
++    }
++
++    /** Brightness multiplier for bubble outlines. */
++    public static float liveFactor() {
++        final long now = android.os.SystemClock.uptimeMillis();
++        float f = 1f;
++        final long since = now - flashStart;
++        if (since >= 0 && since < 700) {
++            f += (1f - since / 700f) * 1.2f;
++        }
++        if (ExteraConfig.getNeonPulseOnTyping() && now < typingUntil) {
++            f *= 0.65f + 0.35f * (0.5f + 0.5f * (float) Math.sin(now / 160.0));
++        }
++        if (ExteraConfig.getNeonBreathing()) {
++            f *= 0.8f + 0.2f * (float) Math.sin(now / 900.0);
++        }
++        return f;
++    }
++
++    public static void circle(Canvas canvas, float cx, float cy, float radius, int color, int alpha) {
++        shapePath.rewind();
++        shapePath.addCircle(cx, cy, radius, Path.Direction.CW);
++        outline(canvas, shapePath, color, alpha);
++    }
++
++    public static void line(Canvas canvas, float x1, float y, float x2, int color, int alpha) {
++        shapePath.rewind();
++        shapePath.moveTo(x1, y);
++        shapePath.lineTo(x2, y);
++        outline(canvas, shapePath, color, alpha);
+     }
+ 
+     public static void outline(Canvas canvas, Path path, int color, int alpha) {
+         paint.setStyle(Paint.Style.STROKE);
+         paint.setColor(color);
+-        paint.setAlpha(alpha / 4);
+-        paint.setStrokeWidth(dp(3));
+-        canvas.drawPath(path, paint);
++        final int glow = glowLevel();
++        final int core = dp(1 + Math.max(0, Math.min(2, ExteraConfig.getNeonLineWidth())));
++        if (glow > 0) {
++            paint.setAlpha(alpha * glow / 8);
++            paint.setStrokeWidth(core + dp(glow));
++            canvas.drawPath(path, paint);
++        }
+         paint.setAlpha(alpha);
+-        paint.setStrokeWidth(dp(1));
++        paint.setStrokeWidth(core);
+         canvas.drawPath(path, paint);
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java
+index b3440d72..66bc0ed9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaDataController.java
+@@ -4171,7 +4171,8 @@ public class MediaDataController extends BaseController {
+                 int N = Math.min(res.messages.size(), req.limit - 1);
+                 for (int a = 0; a < N; a++) {
+                     TLRPC.Message message = res.messages.get(a);
+-                    if (ChatUtils.hasRestrictionReason(message.restriction_reason, "terms")) {
++                    if (ChatUtils.hasRestrictionReason(message.restriction_reason, "terms")
++                            || com.exteragram.messenger.menu.DeatewMenu.isHidden(currentAccount, MessageObject.getDialogId(message), message.id)) {
+                         filteredCount++;
+                         continue;
+                     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index e53368dd..ba19756d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -10923,6 +10923,7 @@ public class MessagesController extends BaseController implements NotificationCe
+                 }
+             }
+         }
++        GhostStore.typingSweep(currentAccount);
+         if (!printingUsers.isEmpty() || lastPrintingStringCount != printingUsers.size()) {
+             boolean updated = false;
+             ArrayList<Long> dialogKeys = new ArrayList<>(printingUsers.keySet());
+@@ -19284,6 +19285,9 @@ public class MessagesController extends BaseController implements NotificationCe
+                             uids.add(userId);
+                         }
+                     } else {
++                        if (chatId == 0 && threadId == 0) {
++                            GhostStore.typingEvent(currentAccount, userId, action);
++                        }
+                         ConcurrentHashMap<Integer, ArrayList<PrintingUser>> threads = printingUsers.get(uid);
+                         ArrayList<PrintingUser> arr = threads != null ? threads.get(threadId) : null;
+                         if (action instanceof TLRPC.TL_sendMessageCancelAction) {
+@@ -22199,6 +22203,15 @@ public class MessagesController extends BaseController implements NotificationCe
+     }
+ 
+     private boolean updatePrintingUsersWithNewMessages(long uid, ArrayList<MessageObject> messages) {
++        if (uid > 0 && messages != null) {
++            for (int a = 0, size = messages.size(); a < size; a++) {
++                MessageObject m = messages.get(a);
++                if (m != null && !m.isOutOwner()) {
++                    GhostStore.typingMessageArrived(currentAccount, uid);
++                    break;
++                }
++            }
++        }
+         if (uid > 0) {
+             ConcurrentHashMap<Integer, ArrayList<PrintingUser>> arr = printingUsers.get(uid);
+             if (arr != null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+index 3711c8ec..684160ab 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+@@ -694,6 +694,7 @@ public class MessageDrawable extends Drawable {
+         if (neonRim) {
+             drawNeonRim(canvas, path);
+         }
++        com.exteragram.messenger.utils.ui.HolographicEffect.draw(canvas, path, getBounds());
+     }
+ 
+     private static final Paint neonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+@@ -702,9 +703,10 @@ public class MessageDrawable extends Drawable {
+         neonGlow.setStyle(Paint.Style.STROKE);
+         neonGlow.setStrokeWidth(AndroidUtilities.dp(6));
+         neonGlow.setColor(com.exteragram.messenger.utils.ui.NeonDesign.color(isOut));
+-        neonGlow.setAlpha(alpha / 10);
++        final float live = com.exteragram.messenger.utils.ui.NeonDesign.liveFactor();
++        neonGlow.setAlpha(Math.min(255, (int) (alpha * com.exteragram.messenger.utils.ui.NeonDesign.glowLevel() / 20f * live)));
+         canvas.drawPath(path, neonGlow);
+-        com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), alpha);
++        com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), Math.min(255, (int) (alpha * live)));
+     }
+ 
+     public Path makePath() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+index 79380ae3..6cbb7ac5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+@@ -1679,7 +1679,7 @@ public class Theme {
+             if (isDark != UNKNOWN) {
+                 return isDark == DARK;
+             }
+-            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name) || "Deatew Neon".equals(name)) {
++            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name) || "Deatew Neon".equals(name) || "Deatew AMOLED".equals(name)) {
+                 isDark = DARK;
+             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
+                 isDark = LIGHT;
+@@ -4121,6 +4121,16 @@ public class Theme {
+         themes.add(themeInfo);
+         themesDict.put(themeInfo.name, themeInfo);
+ 
++        themeInfo = new ThemeInfo();
++        themeInfo.name = "Deatew AMOLED";
++        themeInfo.assetName = "deatew_amoled.attheme";
++        themeInfo.previewBackgroundColor = 0xff000000;
++        themeInfo.previewInColor = 0xff0b0b0f;
++        themeInfo.previewOutColor = 0xff6d28d9;
++        themeInfo.sortIndex = 9;
++        themes.add(themeInfo);
++        themesDict.put(themeInfo.name, themeInfo);
++
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+             themeInfo = new ThemeInfo();
+             themeInfo.name = "Monet Light";
+@@ -6670,7 +6680,7 @@ public class Theme {
+     }
+ 
+     public static boolean isCurrentThemeNeon() {
+-        return currentTheme != null && "Deatew Neon".equals(currentTheme.name);
++        return currentTheme != null && ("Deatew Neon".equals(currentTheme.name) || "Deatew AMOLED".equals(currentTheme.name));
+     }
+ 
+     public static boolean isCurrentThemeMonet(ResourcesProvider resourcesProvider) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+index 1f8c0360..8d8a2be1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Adapters/DialogsSearchAdapter.java
+@@ -480,6 +480,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                             if (maxId != 0 && message.id <= maxId) {
+                                 continue;
+                             }
++                            if (com.exteragram.messenger.menu.DeatewMenu.isHidden(messageObjects.get(a))) {
++                                continue;
++                            }
+                             searchForumResultMessages.add(messageObjects.get(a));
+                         }
+                         searchWas = true;
+@@ -654,6 +657,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
+                                     continue;
+                                 }
+                             }
++                            if (com.exteragram.messenger.menu.DeatewMenu.isHidden(msg)) {
++                                continue;
++                            }
+                             searchResultMessages.add(msg);
+                             long dialog_id = MessageObject.getDialogId(message);
+                             ConcurrentHashMap<Long, Integer> read_max = message.out ? MessagesController.getInstance(currentAccount).dialogs_read_outbox_max : MessagesController.getInstance(currentAccount).dialogs_read_inbox_max;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index f35a03a7..fcd26504 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -1696,6 +1696,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 messageString = formatTopicsNames();
+                 String restrictionReason = message != null ? MessagesController.getInstance(message.currentAccount).getRestrictionReason(message.messageOwner.restriction_reason) : null;
+                 buttonString = message != null ? getMessageStringFormatted(messageFormatType, restrictionReason, messageNameString, true) : "";
++                if (com.exteragram.messenger.menu.DeatewMenu.isHidden(message)) {
++                    thumbsCount = 0;
++                    messageNameString = null;
++                    buttonString = getString(R.string.DeatewHiddenPreview);
++                }
+                 if (applyName && buttonString.length() >= 0 && messageNameString != null) {
+                     SpannableStringBuilder spannableStringBuilder = SpannableStringBuilder.valueOf(buttonString);
+                     spannableStringBuilder.setSpan(new ForegroundColorSpanThemable(Theme.key_chats_name, resourcesProvider), 0, Math.min(spannableStringBuilder.length(), messageNameString.length() + 1), 0);
+@@ -1789,6 +1794,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     if (clearingDialog) {
+                         currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
+                         messageString = getString(R.string.HistoryCleared);
++                    } else if (com.exteragram.messenger.menu.DeatewMenu.isHidden(message)) {
++                        currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
++                        messageString = getString(R.string.DeatewHiddenPreview);
+                     } else if (message == null) {
+                         if (currentDialogCommunityId != 0) {
+                             messageString = formatCommunityDialogNames();
+@@ -5399,6 +5407,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 canvas.restore();
+                 canvas.restore();
+             }
++            if (ExteraConfig.getNeonAvatarRing() && Theme.isCurrentThemeNeon()) {
++                final boolean ringOnline = user != null && !MessagesController.isSupportUser(user) && !user.bot && isOnline();
++                final boolean ringUnread = (unreadCount != 0 || markUnread) && !dialogMuted;
++                if (ringOnline || ringUnread) {
++                    com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, avatarImage.getCenterX(), avatarImage.getCenterY(),
++                            avatarImage.getImageWidth() / 2f + dp(2.5f), com.exteragram.messenger.utils.ui.NeonDesign.color(ringOnline), 230);
++                }
++            }
+             if (user != null && !MessagesController.isSupportUser(user) && !user.bot) {
+                 boolean isOnline = isOnline();
+                 wasDrawnOnline = isOnline;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 9f633d7d..edeb76d3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -135,6 +135,7 @@ import androidx.viewpager.widget.ViewPager;
+ 
+ import com.exteragram.messenger.ExteraConfig;
+ import com.exteragram.messenger.ghost.GhostStore;
++import com.exteragram.messenger.menu.DeatewMenu;
+ import com.exteragram.messenger.utils.GhostMode;
+ import com.exteragram.messenger.export.ui.ExportActivity;
+ import com.exteragram.messenger.player.PlayerLauncher;
+@@ -1476,6 +1477,11 @@ public class ChatActivity extends BaseFragment implements
+     public final static int OPTION_FACT_CHECK = 106;
+     public final static int OPTION_GHOST_READ = 150;
+     public final static int OPTION_GHOST_EDITS = 151;
++    public final static int OPTION_DEATEW_FORWARD_NOQUOTE = 152;
++    public final static int OPTION_DEATEW_HIDE = 153;
++    public final static int OPTION_DEATEW_FROM_AUTHOR = 154;
++    public final static int OPTION_DEATEW_REMIND = 155;
++    public final static int OPTION_DEATEW_REPLY_PRIVATE = 156;
+     public final static int OPTION_EDIT_PRICE = 107;
+     public final static int OPTION_GIFT = 108;
+     public final static int OPTION_EDIT_TODO = 109;
+@@ -2399,6 +2405,7 @@ public class ChatActivity extends BaseFragment implements
+ 
+         @Override
+         public void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
++            com.exteragram.messenger.utils.ui.NeonDesign.triggerFlash();
+             if (chatListItemAnimator != null) {
+                 chatActivityEnterViewAnimateFromTop = chatActivityEnterView.getBackgroundTop();
+                 if (chatActivityEnterViewAnimateFromTop != 0) {
+@@ -22953,6 +22960,11 @@ public class ChatActivity extends BaseFragment implements
+ 
+     @Override
+     public void didReceivedNotification(int id, int account, final Object... args) {
++        if (id == NotificationCenter.messagesDidLoad || id == NotificationCenter.didReceiveNewMessages) {
++            // runs after the list has been updated
++            AndroidUtilities.runOnUIThread(this::applyDeatewHidden);
++            AndroidUtilities.runOnUIThread(this::applyDeatewHidden, 500);
++        }
+         if (id == NotificationCenter.messagesDidLoad) {
+             didReceivedNotification_messagesDidLoad(id, account, args);
+         } else {
+@@ -24422,6 +24434,7 @@ public class ChatActivity extends BaseFragment implements
+             }
+             if ((updateMask & MessagesController.UPDATE_MASK_USER_PRINT) != 0) {
+                 updateSubtitle = true;
++                com.exteragram.messenger.utils.ui.NeonDesign.setTyping(getMessagesController().getPrintingString(dialog_id, threadMessageId, false) != null);
+             }
+             if ((updateMask & MessagesController.UPDATE_MASK_CHAT) != 0 && currentChat != null) {
+                 boolean fwdBefore = isPeerNoForwards();
+@@ -28899,6 +28912,96 @@ public class ChatActivity extends BaseFragment implements
+         return sponsoredMessagesCount;
+     }
+ 
++    private boolean deatewLiveRunning;
++    private boolean deatewHoloStarted;
++    private final Runnable deatewLiveTick = new Runnable() {
++        @Override
++        public void run() {
++            if (!deatewLiveRunning) {
++                return;
++            }
++            final boolean neon = com.exteragram.messenger.utils.ui.NeonDesign.isLive();
++            final boolean holo = deatewHoloStarted && com.exteragram.messenger.utils.ui.HolographicEffect.consumeChanged();
++            if ((neon || holo) && chatListView != null) {
++                for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
++                    View child = chatListView.getChildAt(i);
++                    if (child instanceof ChatMessageCell) {
++                        child.invalidate();
++                    }
++                }
++            }
++            AndroidUtilities.runOnUIThread(this, neon || holo ? 33 : 400);
++        }
++    };
++
++    private void startDeatewLive() {
++        deatewLiveRunning = true;
++        deatewHoloStarted = com.exteragram.messenger.utils.ui.HolographicEffect.start(getParentActivity());
++        AndroidUtilities.cancelRunOnUIThread(deatewLiveTick);
++        AndroidUtilities.runOnUIThread(deatewLiveTick, 100);
++    }
++
++    private void stopDeatewLive() {
++        deatewLiveRunning = false;
++        AndroidUtilities.cancelRunOnUIThread(deatewLiveTick);
++        if (deatewHoloStarted) {
++            com.exteragram.messenger.utils.ui.HolographicEffect.stop();
++            deatewHoloStarted = false;
++        }
++    }
++
++    private void applyDeatewHidden() {
++        if (chatMode != MODE_DEFAULT || chatAdapter == null) {
++            return;
++        }
++        ArrayList<Integer> ids = new ArrayList<>();
++        for (String value : DeatewMenu.getHidden(currentAccount, dialog_id)) {
++            int id = Utilities.parseInt(value);
++            if (messagesDict[0].indexOfKey(id) >= 0) {
++                ids.add(id);
++            }
++        }
++        if (!ids.isEmpty()) {
++            processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? dialog_id : 0, false, false);
++        }
++    }
++
++    private void addDeatewMenuItems(MessageObject message, ArrayList<Integer> icons, ArrayList<CharSequence> items, ArrayList<Integer> options) {
++        if (message == null || message.messageOwner == null || message.messageOwner.action != null || chatMode != MODE_DEFAULT
++                || currentEncryptedChat != null || message.getId() <= 0 || message.getDialogId() != dialog_id
++                || message.isEphemeral() || message.isSponsored()) {
++            return;
++        }
++        boolean canForward = !isPeerNoForwards() && !message.messageOwner.noforwards && message.type != MessageObject.TYPE_PAID_MEDIA;
++        long userId = message.messageOwner.from_id != null ? message.messageOwner.from_id.user_id : 0;
++        boolean group = currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat);
++        if (canForward && DeatewMenu.isEnabled(DeatewMenu.FORWARD_NOQUOTE)) {
++            items.add(getString(R.string.DeatewForwardNoQuote));
++            options.add(OPTION_DEATEW_FORWARD_NOQUOTE);
++            icons.add(R.drawable.msg_forward);
++        }
++        if (canForward && DeatewMenu.isEnabled(DeatewMenu.REMIND)) {
++            items.add(getString(R.string.DeatewRemind));
++            options.add(OPTION_DEATEW_REMIND);
++            icons.add(R.drawable.msg_calendar2);
++        }
++        if (group && (threadMessageId == 0 || isTopic) && message.messageOwner.from_id != null && DeatewMenu.isEnabled(DeatewMenu.FROM_AUTHOR)) {
++            items.add(getString(R.string.DeatewFromAuthor));
++            options.add(OPTION_DEATEW_FROM_AUTHOR);
++            icons.add(R.drawable.msg_search);
++        }
++        if (group && canForward && userId > 0 && userId != getUserConfig().getClientUserId() && DeatewMenu.isEnabled(DeatewMenu.REPLY_PRIVATE)) {
++            items.add(getString(R.string.DeatewReplyPrivate));
++            options.add(OPTION_DEATEW_REPLY_PRIVATE);
++            icons.add(R.drawable.menu_reply);
++        }
++        if (DeatewMenu.isEnabled(DeatewMenu.HIDE)) {
++            items.add(getString(R.string.DeatewHide));
++            options.add(OPTION_DEATEW_HIDE);
++            icons.add(R.drawable.msg_archive_hide);
++        }
++    }
++
+     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent) {
+         processDeletedMessages(markAsDeletedMessages, channelId, sent, true);
+     }
+@@ -32467,6 +32570,7 @@ public class ChatActivity extends BaseFragment implements
+ 
+     @Override
+     public void onResume() {
++        startDeatewLive();
+         super.onResume();
+         ChatScreenshotExportBridge.onChatResumed(this);
+         if (quickAttachOnResume != null) {
+@@ -32694,6 +32798,7 @@ public class ChatActivity extends BaseFragment implements
+ 
+     @Override
+     public void onPause() {
++        stopDeatewLive();
+         if (quickTilesMenu != null) quickTilesMenu.dismiss(false);
+         super.onPause();
+         ChatScreenshotExportBridge.onChatPaused(this);
+@@ -36755,6 +36860,56 @@ public class ChatActivity extends BaseFragment implements
+                 BulletinFactory.createSaveToGalleryBulletin(this, selectedObject.isVideo() && !selectedObject.isLivePhoto(), selectedObject.isLivePhoto(), themeDelegate).show();
+                 break;
+             }
++            case OPTION_DEATEW_FORWARD_NOQUOTE: {
++                startContextForward(true);
++                break;
++            }
++            case OPTION_DEATEW_REPLY_PRIVATE: {
++                processSelectedOptionLongClick(OPTION_REPLY);
++                break;
++            }
++            case OPTION_DEATEW_HIDE: {
++                ArrayList<Integer> ids = new ArrayList<>();
++                if (selectedObjectGroup != null) {
++                    for (MessageObject object : selectedObjectGroup.messages) {
++                        ids.add(object.getId());
++                    }
++                } else {
++                    ids.add(selectedObject.getId());
++                }
++                DeatewMenu.hide(currentAccount, dialog_id, ids);
++                applyDeatewHidden();
++                break;
++            }
++            case OPTION_DEATEW_FROM_AUTHOR: {
++                TLRPC.Peer from = selectedObject.messageOwner.from_id;
++                TLRPC.User user = from.user_id != 0 ? getMessagesController().getUser(from.user_id) : null;
++                TLRPC.Chat chat = from.user_id == 0 ? getMessagesController().getChat(from.channel_id != 0 ? from.channel_id : from.chat_id) : null;
++                if (user != null || chat != null) {
++                    openSearchWithText("");
++                    AndroidUtilities.runOnUIThread(() -> searchUserMessages(user, chat), 300);
++                }
++                break;
++            }
++            case OPTION_DEATEW_REMIND: {
++                ArrayList<MessageObject> messages = new ArrayList<>();
++                if (selectedObjectGroup != null) {
++                    for (MessageObject object : selectedObjectGroup.messages) {
++                        addForwardingMessageObject(messages, object);
++                    }
++                } else {
++                    addForwardingMessageObject(messages, selectedObject);
++                }
++                long selfId = getUserConfig().getClientUserId();
++                AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), selfId, (notify, scheduleDate, scheduleRepeatPeriod) -> {
++                    int result = getSendMessagesHelper().sendMessage(messages, selfId, false, false, notify, scheduleDate, 0);
++                    AlertsCreator.showSendMediaAlert(result, this, themeDelegate);
++                    if (result == 0) {
++                        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.DeatewRemindSet)).show();
++                    }
++                }, themeDelegate);
++                break;
++            }
+             case OPTION_GHOST_EDITS: {
+                 if (selectedObject != null && getParentActivity() != null) {
+                     java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT);
+@@ -49649,6 +49804,8 @@ public class ChatActivity extends BaseFragment implements
+                 icons.add(R.drawable.msg_markread);
+             }
+ 
++            addDeatewMenuItems(selectedObject, icons, items, options);
++
+             if (selectedObject != null && chatMode == MODE_DEFAULT && GhostStore.hasEdits(selectedObject)) {
+                 items.add(LocaleController.getString(R.string.GhostEditHistory));
+                 options.add(OPTION_GHOST_EDITS);
+@@ -50258,6 +50415,8 @@ public class ChatActivity extends BaseFragment implements
+             options.add(OPTION_WELCOME_REVERT);
+             icons.add(R.drawable.outline_revert_24);
+         }
++
++        DeatewMenu.filter(icons, items, options);
+     }
+ 
+     private boolean showWelcomeMessageRevertOption(MessageObject messageObject) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+index 9bd9c1b7..4e7fe827 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+@@ -91,6 +91,12 @@ public class SeekBarWaveform {
+     }
+ 
+     public void setColors(int inner, int outer, int selected) {
++        if (com.exteragram.messenger.ExteraConfig.getNeonWaveform() && org.telegram.ui.ActionBar.Theme.isCurrentThemeNeon()) {
++            final int neon = com.exteragram.messenger.utils.ui.NeonDesign.color(true);
++            inner = (com.exteragram.messenger.utils.ui.NeonDesign.color(false) & 0x00FFFFFF) | 0x78000000;
++            outer = neon;
++            selected = neon;
++        }
+         innerColor = inner;
+         outerColor = outer;
+         selectedColor = selected;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/FilteredSearchView.java b/TMessagesProj/src/main/java/org/telegram/ui/FilteredSearchView.java
+index 1868b73c..6a5b23ba 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/FilteredSearchView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/FilteredSearchView.java
+@@ -705,6 +705,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable,
+                     for (int i = 0; i < n; i++) {
+                         MessageObject messageObject = new MessageObject(currentAccount, res.messages.get(i), false, true);
+                         messageObject.setQuery(finalQuery);
++                        if (com.exteragram.messenger.menu.DeatewMenu.isHidden(messageObject)) {
++                            continue;
++                        }
+                         messageObjects.add(messageObject);
+                     }
+                 }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index db85f52c..efa39ddc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -588,6 +588,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+         if (savedInstanceState == null && com.exteragram.messenger.ExteraConfig.getNeonSplash() && UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
+             NeonSplashOverlay.show(this, frameLayout);
+         }
++        com.exteragram.messenger.stats.DeatewStats.init();
+         frameLayout.addView(fireworksOverlay = new FireworksOverlay(this) {
+             {
+                 setVisibility(GONE);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+index d7fcf224..f52ae6e4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsLayout.java
+@@ -401,6 +401,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
+             dividerPaint.setColor(Theme.getDividerColor(resourcesProvider));
+             canvas.drawLine(0, 1, getMeasuredWidth(), 1, dividerPaint);
+         }
++        if (com.exteragram.messenger.ExteraConfig.getNeonTabs() && Theme.isCurrentThemeNeon()) {
++            com.exteragram.messenger.utils.ui.NeonDesign.line(canvas, 0, 2, getMeasuredWidth(), com.exteragram.messenger.utils.ui.NeonDesign.color(true), 210);
++        }
+     }
+ 
+ 
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 56023ba8..5527f23d 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -472,6 +472,13 @@
+     <string name="GhostSaveEdits">–°–æ—Ö—Ä–∞–Ω—è—Ç—å –∏—Å—Ç–æ—Ä–∏—é –ø—Ä–∞–≤–æ–∫</string>
+     <string name="GhostSaveOneTime">–°–æ—Ö—Ä–∞–Ω—è—Ç—å –æ–¥–Ω–æ—Ä–∞–∑–æ–≤—ã–µ —Ñ–æ—Ç–æ –∏ –≤–∏–¥–µ–æ</string>
+     <string name="GhostSaveInfo">–£–¥–∞–ª—ë–Ω–Ω—ã–µ —Å–æ–æ–±—â–µ–Ω–∏—è –æ—Å—Ç–∞—é—Ç—Å—è –≤ —á–∞—Ç–µ —Å –ø–æ–º–µ—Ç–∫–æ–π ¬´—É–¥–∞–ª–µ–Ω–æ¬ª. –ü—Ä–µ–∂–Ω–∏–µ –≤–µ—Ä—Å–∏–∏ –∏–∑–º–µ–Ω—ë–Ω–Ω—ã—Ö —Å–æ–æ–±—â–µ–Ω–∏–π –¥–æ—Å—Ç—É–ø–Ω—ã –≤ –º–µ–Ω—é —Å–æ–æ–±—â–µ–Ω–∏—è. –û–¥–Ω–æ—Ä–∞–∑–æ–≤—ã–µ —Ñ–æ—Ç–æ –∏ –≤–∏–¥–µ–æ –∫–æ–ø–∏—Ä—É—é—Ç—Å—è –≤ –≥–∞–ª–µ—Ä–µ—é, –∫–æ–≥–¥–∞ –≤—ã –∏—Ö –æ—Ç–∫—Ä—ã–≤–∞–µ—Ç–µ. –°–µ–∫—Ä–µ—Ç–Ω—ã–µ —á–∞—Ç—ã –Ω–µ –∑–∞—Ç—Ä–∞–≥–∏–≤–∞—é—Ç—Å—è.</string>
++    <string name="GhostSaveTyping">–ó–∞–ø–∏—Å—ã–≤–∞—Ç—å, –∫—Ç–æ –≤–∞–º –ø–µ—á–∞—Ç–∞–ª</string>
++    <string name="GhostTypingInfo">–ù–∞–±–æ—Ä —Ç–µ–∫—Å—Ç–∞ –∑–∞–ø–∏—Å—ã–≤–∞–µ—Ç—Å—è, —Ç–æ–ª—å–∫–æ –µ—Å–ª–∏ —Å–æ–æ–±—â–µ–Ω–∏–µ —Ç–∞–∫ –∏ –Ω–µ –ø—Ä–∏—à–ª–æ. –°–∞–º —Ç–µ–∫—Å—Ç —É–∑–Ω–∞—Ç—å –Ω–µ–ª—å–∑—è: —Ç–æ–ª—å–∫–æ –∫—Ç–æ, –∫–æ–≥–¥–∞ –∏ –∫–∞–∫ –¥–æ–ª–≥–æ –ø–µ—á–∞—Ç–∞–ª.</string>
++    <string name="GhostTypingLog">–ñ—É—Ä–Ω–∞–ª –Ω–∞–±–æ—Ä–∞</string>
++    <string name="GhostTypingLogEmpty">–ü–æ–∫–∞ –ø—É—Å—Ç–æ. –ó–∞–ø–∏—Å–∏ –ø–æ—è–≤—è—Ç—Å—è, –∫–æ–≥–¥–∞ –∫—Ç–æ-—Ç–æ –Ω–∞—á–Ω—ë—Ç –≤–∞–º –ø–µ—á–∞—Ç–∞—Ç—å –∏ –Ω–µ –æ—Ç–ø—Ä–∞–≤–∏—Ç —Å–æ–æ–±—â–µ–Ω–∏–µ.</string>
++    <string name="GhostTypingLogClear">–û—á–∏—Å—Ç–∏—Ç—å –∂—É—Ä–Ω–∞–ª</string>
++    <string name="GhostTypingLogClearConfirm">–£–¥–∞–ª–∏—Ç—å –≤—Å–µ –∑–∞–ø–∏—Å–∏ –∂—É—Ä–Ω–∞–ª–∞ –Ω–∞–±–æ—Ä–∞?</string>
++    <string name="GhostTypingShort">–º–µ–Ω—å—à–µ 5 —Å</string>
+     <string name="GhostDeletedMark">—É–¥–∞–ª–µ–Ω–æ</string>
+     <string name="GhostEditHistory">–ò—Å—Ç–æ—Ä–∏—è –ø—Ä–∞–≤–æ–∫</string>
+     <string name="GhostEditCurrent">–¢–µ–∫—É—â–∞—è –≤–µ—Ä—Å–∏—è:</string>
+@@ -1491,4 +1498,64 @@
+     <string name="DeatewNeonIcons">–ù–µ–æ–Ω–æ–≤—ã–µ –∑–Ω–∞—á–∫–∏ –Ω–∞—Å—Ç—Ä–æ–µ–∫</string>
+     <string name="DeatewAppSection">–ü—Ä–∏–ª–æ–∂–µ–Ω–∏–µ</string>
+     <string name="DeatewChannel">–ö–∞–Ω–∞–ª –ø—Ä–æ–µ–∫—Ç–∞</string>
++    <string name="DeatewMenuSection">–ú–µ–Ω—é —Å–æ–æ–±—â–µ–Ω–∏–π</string>
++    <string name="DeatewForwardNoQuote">–ü–µ—Ä–µ—Å–ª–∞—Ç—å –±–µ–∑ –∞–≤—Ç–æ—Ä–∞</string>
++    <string name="DeatewHide">–°–∫—Ä—ã—Ç—å —É —Å–µ–±—è</string>
++    <string name="DeatewFromAuthor">–í—Å–µ —Å–æ–æ–±—â–µ–Ω–∏—è –∞–≤—Ç–æ—Ä–∞</string>
++    <string name="DeatewRemind">–ù–∞–ø–æ–º–Ω–∏—Ç—å</string>
++    <string name="DeatewReplyPrivate">–û—Ç–≤–µ—Ç–∏—Ç—å –≤ –ª–∏—á–∫—É</string>
++    <string name="DeatewRestoreHidden">–í–µ—Ä–Ω—É—Ç—å —Å–∫—Ä—ã—Ç—ã–µ —Å–æ–æ–±—â–µ–Ω–∏—è</string>
++    <string name="DeatewRestoreHiddenInfo">–£ –æ—Å—Ç–∞–ª—å–Ω—ã—Ö —Å–∫—Ä—ã—Ç—ã–µ —Å–æ–æ–±—â–µ–Ω–∏—è –æ—Å—Ç–∞—é—Ç—Å—è. –ü–æ—Å–ª–µ –≤–æ–∑–≤—Ä–∞—Ç–∞ –æ—Ç–∫—Ä–æ–π—Ç–µ —á–∞—Ç –∑–∞–Ω–æ–≤–æ.</string>
++    <string name="DeatewRestored">–°–∫—Ä—ã—Ç—ã–µ —Å–æ–æ–±—â–µ–Ω–∏—è –≤–æ–∑–≤—Ä–∞—â–µ–Ω—ã</string>
++    <string name="DeatewRemindSet">–ù–∞–ø–æ–º–∏–Ω–∞–Ω–∏–µ –∑–∞–ø–ª–∞–Ω–∏—Ä–æ–≤–∞–Ω–æ –≤ ¬´–ò–∑–±—Ä–∞–Ω–Ω–æ–º¬ª</string>
++    <string name="DeatewGroupNew">–ù–æ–≤—ã–µ –∫–Ω–æ–ø–∫–∏</string>
++    <string name="DeatewGroupStandard">–°—Ç–∞–Ω–¥–∞—Ä—Ç–Ω—ã–µ –∫–Ω–æ–ø–∫–∏</string>
++    <string name="DeatewGroupExtra">–î–æ–ø–æ–ª–Ω–∏—Ç–µ–ª—å–Ω—ã–µ</string>
++    <string name="DeatewSaveButton">–°–æ—Ö—Ä–∞–Ω–∏—Ç—å</string>
++    <string name="DeatewDetailsButton">–î–µ—Ç–∞–ª–∏</string>
++    <string name="DeatewResetMenu">–°–±—Ä–æ—Å–∏—Ç—å –Ω–∞—Å—Ç—Ä–æ–π–∫–∏ –∫–Ω–æ–ø–æ–∫</string>
++    <string name="DeatewVersion">–í–µ—Ä—Å–∏—è</string>
++    <string name="DeatewMoreLook">–í–Ω–µ—à–Ω–∏–π –≤–∏–¥</string>
++    <string name="DeatewNeonGlow">–°–∏–ª–∞ —Å–≤–µ—á–µ–Ω–∏—è</string>
++    <string name="DeatewNeonWidth">–¢–æ–ª—â–∏–Ω–∞ –ª–∏–Ω–∏–∏</string>
++    <string name="DeatewNeonSwap">–ü–æ–º–µ–Ω—è—Ç—å —Ü–≤–µ—Ç–∞ –º–µ—Å—Ç–∞–º–∏</string>
++    <string name="DeatewColorBlue">–°–∏–Ω–∏–π</string>
++    <string name="DeatewColorRed">–ö—Ä–∞—Å–Ω—ã–π</string>
++    <string name="DeatewColorGold">–ó–æ–ª–æ—Ç–æ–π</string>
++    <string name="DeatewColorWhite">–ë–µ–ª—ã–π</string>
++    <string name="DeatewGlowOff">–í—ã–∫–ª—é—á–µ–Ω–æ</string>
++    <string name="DeatewGlowSoft">–°–ª–∞–±–æ–µ</string>
++    <string name="DeatewGlowNormal">–û–±—ã—á–Ω–æ–µ</string>
++    <string name="DeatewGlowStrong">–°–∏–ª—å–Ω–æ–µ</string>
++    <string name="DeatewWidthThin">–¢–æ–Ω–∫–∞—è</string>
++    <string name="DeatewWidthMedium">–°—Ä–µ–¥–Ω—è—è</string>
++    <string name="DeatewWidthThick">–¢–æ–ª—Å—Ç–∞—è</string>
++    <string name="GhostTypingNote">–ï—Å–ª–∏ —á–µ–ª–æ–≤–µ–∫ –ø–µ—á–∞—Ç–∞–ª, —É—à—ë–ª –ø–æ–¥—É–º–∞—Ç—å –º–∏–Ω—É—Ç –Ω–∞ 5 –∏ –ø–æ—Ç–æ–º –æ—Ç–ø—Ä–∞–≤–∏–ª, –∑–∞–ø–∏—Å—å –≤—Å—ë —Ä–∞–≤–Ω–æ —Å–æ—Ö—Ä–∞–Ω–∏—Ç—Å—è –∫–∞–∫ –Ω–µ–æ—Ç–ø—Ä–∞–≤–ª–µ–Ω–Ω–∞—è. –û—Ç–ª–∏—á–∏—Ç—å —Ç–∞–∫–æ–π —Å–ª—É—á–∞–π –Ω–µ–ª—å–∑—è.</string>
++    <string name="DeatewTypingSummary">–°–≤–æ–¥–∫–∞</string>
++    <string name="DeatewTypingTotal">–ó–∞–ø–∏—Å–µ–π</string>
++    <string name="DeatewTypingToday">–°–µ–≥–æ–¥–Ω—è</string>
++    <string name="DeatewTypingTop">–ß–∞—â–µ –≤—Å–µ–≥–æ</string>
++    <string name="DeatewTypingOpenHint">–ù–∞–∂–º–∏—Ç–µ –Ω–∞ –∑–∞–ø–∏—Å—å, —á—Ç–æ–±—ã –æ—Ç–∫—Ä—ã—Ç—å —á–∞—Ç.</string>
++    <string name="DeatewAppTheme">–¢–µ–º–∞ –ø—Ä–∏–ª–æ–∂–µ–Ω–∏—è</string>
++    <string name="DeatewAppThemeInfo">–ù–µ–æ–Ω –≤–∫–ª—é—á—ë–Ω –ø–æ —É–º–æ–ª—á–∞–Ω–∏—é. –í—ã–±–µ—Ä–∏—Ç–µ –∑–¥–µ—Å—å –¥—Ä—É–≥—É—é —Ç–µ–º—É, —á—Ç–æ–±—ã –≤–µ—Ä–Ω—É—Ç—å—Å—è –∫ –æ–±—ã—á–Ω–æ–º—É –≤–∏–¥—É.</string>
++    <string name="DeatewLiveNeon">–ñ–∏–≤–æ–π –Ω–µ–æ–Ω –∏ —ç—Ñ—Ñ–µ–∫—Ç—ã</string>
++    <string name="DeatewLiveTyping">–ü—É–ª—å—Å–∞—Ü–∏—è, –ø–æ–∫–∞ –ø–µ—á–∞—Ç–∞—é—Ç</string>
++    <string name="DeatewLiveSend">–í—Å–ø—ã—à–∫–∞ –ø—Ä–∏ –æ—Ç–ø—Ä–∞–≤–∫–µ</string>
++    <string name="DeatewLiveBreath">¬´–î—ã—Ö–∞–Ω–∏–µ¬ª –æ–±–≤–æ–¥–∫–∏</string>
++    <string name="DeatewAvatarRing">–ù–µ–æ–Ω–æ–≤–æ–µ –∫–æ–ª—å—Ü–æ –∞–≤–∞—Ç–∞—Ä–∫–∏ (–æ–Ω–ª–∞–π–Ω –∏ –Ω–µ–ø—Ä–æ—á–∏—Ç–∞–Ω–Ω—ã–µ)</string>
++    <string name="DeatewNeonTabs">–ù–µ–æ–Ω–æ–≤–∞—è –ª–∏–Ω–∏—è –Ω–∏–∂–Ω–µ–π –ø–∞–Ω–µ–ª–∏</string>
++    <string name="DeatewNeonWave">–ù–µ–æ–Ω–æ–≤–∞—è –≤–æ–ª–Ω–∞ –≥–æ–ª–æ—Å–æ–≤—ã—Ö</string>
++    <string name="DeatewHolo">–ì–æ–ª–æ–≥—Ä–∞—Ñ–∏—á–µ—Å–∫–∏–µ –ø—É–∑—ã—Ä–∏ (–Ω–∞–∫–ª–æ–Ω —Ç–µ–ª–µ—Ñ–æ–Ω–∞)</string>
++    <string name="DeatewLiveNeonInfo">–ù–µ–æ–Ω–æ–≤—ã–µ —ç—Ñ—Ñ–µ–∫—Ç—ã —Ä–∞–±–æ—Ç–∞—é—Ç –≤ —Ç–µ–º–∞—Ö Neon –∏ AMOLED. ¬´–î—ã—Ö–∞–Ω–∏–µ¬ª –∏ –≥–æ–ª–æ–≥—Ä–∞—Ñ–∏—è —Ä–∞—Å—Ö–æ–¥—É—é—Ç –±–æ–ª—å—à–µ –±–∞—Ç–∞—Ä–µ–∏.</string>
++    <string name="DeatewStats">–°—Ç–∞—Ç–∏—Å—Ç–∏–∫–∞ –æ–±—â–µ–Ω–∏—è</string>
++    <string name="DeatewStatsEnabled">–°–æ–±–∏—Ä–∞—Ç—å —Å—Ç–∞—Ç–∏—Å—Ç–∏–∫—É</string>
++    <string name="DeatewStatsPrivate">–¢–æ–ª—å–∫–æ –ª–∏—á–Ω—ã–µ —á–∞—Ç—ã</string>
++    <string name="DeatewStatsInfo">–ù–∞ —É—Å—Ç—Ä–æ–π—Å—Ç–≤–µ —Ö—Ä–∞–Ω—è—Ç—Å—è —Ç–æ–ª—å–∫–æ —Å—á—ë—Ç—á–∏–∫–∏: —Å–æ–æ–±—â–µ–Ω–∏—è –ø–æ —á–∞—Å–∞–º –∏ –≤—Ä–µ–º—è –æ—Ç–≤–µ—Ç–∞. –¢–µ–∫—Å—Ç —Å–æ–æ–±—â–µ–Ω–∏–π –Ω–µ —Å–æ—Ö—Ä–∞–Ω—è–µ—Ç—Å—è.</string>
++    <string name="DeatewStatsEmpty">–î–∞–Ω–Ω—ã—Ö –ø–æ–∫–∞ –Ω–µ—Ç. –°—Ç–∞—Ç–∏—Å—Ç–∏–∫–∞ —Å–æ–±–∏—Ä–∞–µ—Ç—Å—è –ø–æ –Ω–æ–≤—ã–º —Å–æ–æ–±—â–µ–Ω–∏—è–º.</string>
++    <string name="DeatewStatsChats">–ß–∞—Ç—ã</string>
++    <string name="DeatewStatsOpenHint">–ù–∞–∂–º–∏—Ç–µ –Ω–∞ —á–∞—Ç, —á—Ç–æ–±—ã —É–≤–∏–¥–µ—Ç—å –∞–∫—Ç–∏–≤–Ω–æ—Å—Ç—å.</string>
++    <string name="DeatewStatsReset">–°–±—Ä–æ—Å–∏—Ç—å —Å—Ç–∞—Ç–∏—Å—Ç–∏–∫—É</string>
++    <string name="DeatewStatsResetConfirm">–£–¥–∞–ª–∏—Ç—å –≤—Å—é —Å–æ–±—Ä–∞–Ω–Ω—É—é —Å—Ç–∞—Ç–∏—Å—Ç–∏–∫—É?</string>
++    <string name="DeatewStatsDetail">–í—Ö–æ–¥—è—â–∏—Ö: %1$d\n–ò—Å—Ö–æ–¥—è—â–∏—Ö: %2$d\n–ü–∏–∫–æ–≤—ã–π —á–∞—Å: %3$s\n–°—Ä–µ–¥–Ω–µ–µ –≤—Ä–µ–º—è –æ—Ç–≤–µ—Ç–∞: %4$s\n\n–ê–∫—Ç–∏–≤–Ω–æ—Å—Ç—å –ø–æ —á–∞—Å–∞–º (—Å 00 –¥–æ 23):\n%5$s</string>
++    <string name="DeatewHiddenPreview">–°–æ–æ–±—â–µ–Ω–∏–µ —Å–∫—Ä—ã—Ç–æ</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index be5ede75..abfdbeb4 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -333,6 +333,13 @@
+     <string name="GhostSaveEdits">Keep edit history</string>
+     <string name="GhostSaveOneTime">Save one-time photos and videos</string>
+     <string name="GhostSaveInfo">Deleted messages stay in the chat marked as deleted. Previous versions of edited messages are available in the message menu. One-time photos and videos are copied to your gallery when you open them. Secret chats are not affected.</string>
++    <string name="GhostSaveTyping">Log who was typing to you</string>
++    <string name="GhostTypingInfo">Typing to you is logged only if no message followed. The text is never known: only who, when and for how long.</string>
++    <string name="GhostTypingLog">Typing log</string>
++    <string name="GhostTypingLogEmpty">Nothing yet. Entries appear when someone starts typing to you and does not send the message.</string>
++    <string name="GhostTypingLogClear">Clear log</string>
++    <string name="GhostTypingLogClearConfirm">Delete all entries of the typing log?</string>
++    <string name="GhostTypingShort">less than 5 s</string>
+     <string name="GhostDeletedMark">deleted</string>
+     <string name="GhostEditHistory">Edit history</string>
+     <string name="GhostEditCurrent">Current version:</string>
+@@ -1537,4 +1544,64 @@
+     <string name="DeatewNeonIcons">Neon settings icons</string>
+     <string name="DeatewAppSection">App</string>
+     <string name="DeatewChannel">Project channel</string>
++    <string name="DeatewMenuSection">Message menu</string>
++    <string name="DeatewForwardNoQuote">Forward without author</string>
++    <string name="DeatewHide">Hide for me</string>
++    <string name="DeatewFromAuthor">All messages from author</string>
++    <string name="DeatewRemind">Remind me</string>
++    <string name="DeatewReplyPrivate">Reply privately</string>
++    <string name="DeatewRestoreHidden">Restore hidden messages</string>
++    <string name="DeatewRestoreHiddenInfo">Hidden messages stay in the chat for everyone else. Reopen the chat after restoring.</string>
++    <string name="DeatewRestored">Hidden messages restored</string>
++    <string name="DeatewRemindSet">Reminder scheduled in Saved Messages</string>
++    <string name="DeatewGroupNew">New buttons</string>
++    <string name="DeatewGroupStandard">Standard buttons</string>
++    <string name="DeatewGroupExtra">Extra</string>
++    <string name="DeatewSaveButton">Save</string>
++    <string name="DeatewDetailsButton">Details</string>
++    <string name="DeatewResetMenu">Reset button settings</string>
++    <string name="DeatewVersion">Version</string>
++    <string name="DeatewMoreLook">Appearance settings</string>
++    <string name="DeatewNeonGlow">Glow strength</string>
++    <string name="DeatewNeonWidth">Line width</string>
++    <string name="DeatewNeonSwap">Swap colors</string>
++    <string name="DeatewColorBlue">Blue</string>
++    <string name="DeatewColorRed">Red</string>
++    <string name="DeatewColorGold">Gold</string>
++    <string name="DeatewColorWhite">White</string>
++    <string name="DeatewGlowOff">Off</string>
++    <string name="DeatewGlowSoft">Soft</string>
++    <string name="DeatewGlowNormal">Normal</string>
++    <string name="DeatewGlowStrong">Strong</string>
++    <string name="DeatewWidthThin">Thin</string>
++    <string name="DeatewWidthMedium">Medium</string>
++    <string name="DeatewWidthThick">Thick</string>
++    <string name="GhostTypingNote">If someone was typing, went away to think for about 5 minutes and then sent the message, the entry is still saved as unsent. There is no way to tell such a case apart.</string>
++    <string name="DeatewTypingSummary">Summary</string>
++    <string name="DeatewTypingTotal">Entries</string>
++    <string name="DeatewTypingToday">Today</string>
++    <string name="DeatewTypingTop">Most often</string>
++    <string name="DeatewTypingOpenHint">Tap an entry to open the chat.</string>
++    <string name="DeatewAppTheme">App theme</string>
++    <string name="DeatewAppThemeInfo">Neon is the default theme. Pick another one here to go back to the standard look.</string>
++    <string name="DeatewLiveNeon">Live neon and effects</string>
++    <string name="DeatewLiveTyping">Pulse while they type</string>
++    <string name="DeatewLiveSend">Flash when you send</string>
++    <string name="DeatewLiveBreath">Breathing outline</string>
++    <string name="DeatewAvatarRing">Neon avatar ring (online and unread)</string>
++    <string name="DeatewNeonTabs">Neon bottom bar line</string>
++    <string name="DeatewNeonWave">Neon voice waveform</string>
++    <string name="DeatewHolo">Holographic bubbles (tilt the phone)</string>
++    <string name="DeatewLiveNeonInfo">Neon effects work in the Neon and AMOLED themes. Breathing and holographic bubbles use more battery.</string>
++    <string name="DeatewStats">Chat statistics</string>
++    <string name="DeatewStatsEnabled">Collect statistics</string>
++    <string name="DeatewStatsPrivate">Private chats only</string>
++    <string name="DeatewStatsInfo">Only counters are stored on this device: messages per hour and reply time. Message text is never saved.</string>
++    <string name="DeatewStatsEmpty">No data yet. Statistics are collected from new messages.</string>
++    <string name="DeatewStatsChats">Chats</string>
++    <string name="DeatewStatsOpenHint">Tap a chat to see its activity.</string>
++    <string name="DeatewStatsReset">Reset statistics</string>
++    <string name="DeatewStatsResetConfirm">Delete all collected statistics?</string>
++    <string name="DeatewStatsDetail">Incoming: %1$d\nOutgoing: %2$d\nPeak hour: %3$s\nAverage reply time: %4$s\n\nActivity by hour (00 to 23):\n%5$s</string>
++    <string name="DeatewHiddenPreview">Hidden message</string>
+ </resources>
