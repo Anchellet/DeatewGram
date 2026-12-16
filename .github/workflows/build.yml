@@ -42,7 +42,7 @@ jobs:
             echo "::error::Rename these patch files: $BAD"
             exit 1
           fi
-          ls deatewgram_v*_beta.patch | sort -V | while read -r p; do git apply --verbose "$p" || exit 1; done
+          ls deatewgram_v*_beta.patch | sort -V | while read -r p; do git apply --verbose --recount "$p" || exit 1; done
 
       - uses: actions/setup-java@v4
         with:

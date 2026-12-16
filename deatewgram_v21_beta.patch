@@ -34,7 +34,7 @@ index b4741dbf..newconfig1 100644
  // 0 = follow Ghost Mode, 1 = always watch stories anonymously, 2 = always watch with a view
  var storyViewMode by IntegerPref(0)
  var showIdAndDc by IntegerPref(1)
-@@ -255,6 +259,11 @@ var showIdAndDc by IntegerPref(1)
+@@ -255,6 +259,13 @@ var showIdAndDc by IntegerPref(1)
  var hideArchiveFolder by BooleanPref(false)
  var archiveOnPull by BooleanPref(false)
  var disableUnarchiveSwipe by BooleanPref(true)
