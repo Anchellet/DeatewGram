@@ -35,7 +35,9 @@ import java.util.concurrent.Executors;
  * <ul>
  *   <li>deleted messages: the server deletion is ignored, the message stays and is marked;</li>
  *   <li>edit history: the previous text of an edited message is saved;</li>
- *   <li>one-time media: a copy is put into the gallery when the file is downloaded.</li>
+ *   <li>one-time media: a copy is put into the gallery when the file is downloaded;</li>
+ *   <li>typing log: who was typing to you, when and for how long, but only if no message followed
+ *       (the text itself is never known, only the "typing..." signal).</li>
  * </ul>
  * Everything lives in its own SQLite file (ghost.db), the Telegram database is not touched.
  */
@@ -74,6 +76,8 @@ public class GhostStore {
                 db.execSQL("CREATE TABLE IF NOT EXISTS deleted(acc INTEGER, dlg INTEGER, mid INTEGER, ts INTEGER, PRIMARY KEY(acc, dlg, mid))");
                 db.execSQL("CREATE TABLE IF NOT EXISTS edits(acc INTEGER, dlg INTEGER, mid INTEGER, ts INTEGER, txt TEXT)");
                 db.execSQL("CREATE INDEX IF NOT EXISTS edits_idx ON edits(acc, dlg, mid)");
+                db.execSQL("CREATE TABLE IF NOT EXISTS typing(acc INTEGER, dlg INTEGER, ts INTEGER, dur INTEGER)");
+                db.execSQL("CREATE INDEX IF NOT EXISTS typing_idx ON typing(acc, ts)");
             }
             return db;
         }
@@ -263,6 +267,159 @@ public class GhostStore {
             FileLog.e(e);
         }
         return result;
+    }
+
+    // ------------------------------------------------------------------ typing log
+
+    public static class TypingEntry {
+        public long dialogId;
+        public long time;     // ms, when the person started typing
+        public long duration; // ms, from the first to the last "typing..." signal
+    }
+
+    private static class TypingSession {
+        int account;
+        long dialogId;
+        long start;
+        long last;
+        long closedAt; // 0 while the person is still typing
+    }
+
+    /** "typing..." is re-sent about every 5 s and the client drops it after ~6 s. */
+    private static final long TYPING_TIMEOUT = 6000;
+    /** A message that follows the typing signal can arrive a bit later, wait for it before logging. */
+    private static final long TYPING_GRACE = 4000;
+    private static final int TYPING_MAX_ROWS = 5000;
+
+    private static final HashMap<String, TypingSession> typingSessions = new HashMap<>();
+
+    private static String typingKey(int account, long dialogId) {
+        return account + ":" + dialogId;
+    }
+
+    /** Incoming "typing..." from a private chat (dialogId == user id). */
+    public static void typingEvent(int account, long dialogId, TLRPC.SendMessageAction action) {
+        if (dialogId <= 0 || !GhostMode.keepTyping()) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        synchronized (typingSessions) {
+            String key = typingKey(account, dialogId);
+            TypingSession s = typingSessions.get(key);
+            if (action instanceof TLRPC.TL_sendMessageCancelAction) {
+                // the field was cleared or the chat was left: the person stopped typing
+                if (s != null && s.closedAt == 0) {
+                    s.last = now;
+                    s.closedAt = now;
+                }
+                return;
+            }
+            if (!(action instanceof TLRPC.TL_sendMessageTypingAction)) {
+                return; // voice, video, uploads and so on are not typing
+            }
+            if (s != null && s.closedAt != 0) {
+                finishTyping(s); // previous attempt is over, a new one starts
+                s = null;
+            }
+            if (s == null) {
+                s = new TypingSession();
+                s.account = account;
+                s.dialogId = dialogId;
+                s.start = now;
+                typingSessions.put(key, s);
+            }
+            s.last = now;
+        }
+    }
+
+    /** A message from this person arrived: it was sent, so there is nothing to log. */
+    public static void typingMessageArrived(int account, long dialogId) {
+        synchronized (typingSessions) {
+            if (typingSessions.isEmpty()) {
+                return;
+            }
+            typingSessions.remove(typingKey(account, dialogId));
+        }
+    }
+
+    /** Called about once a second. Writes the sessions that ended and were not followed by a message. */
+    public static void typingSweep(int account) {
+        synchronized (typingSessions) {
+            if (typingSessions.isEmpty()) {
+                return;
+            }
+            final long now = System.currentTimeMillis();
+            java.util.Iterator<TypingSession> it = typingSessions.values().iterator();
+            while (it.hasNext()) {
+                TypingSession s = it.next();
+                if (s.account != account) {
+                    continue;
+                }
+                boolean over = s.closedAt != 0 ? now - s.closedAt >= TYPING_GRACE : now - s.last >= TYPING_TIMEOUT + TYPING_GRACE;
+                if (over) {
+                    it.remove();
+                    finishTyping(s);
+                }
+            }
+        }
+    }
+
+    private static void finishTyping(TypingSession s) {
+        final int account = s.account;
+        final long dialogId = s.dialogId;
+        final long start = s.start;
+        final long duration = Math.max(0, s.last - s.start);
+        io.execute(() -> {
+            try {
+                SQLiteDatabase d = db();
+                ContentValues v = new ContentValues();
+                v.put("acc", account);
+                v.put("dlg", dialogId);
+                v.put("ts", start);
+                v.put("dur", duration);
+                d.insert("typing", null, v);
+                d.execSQL("DELETE FROM typing WHERE rowid <= (SELECT MAX(rowid) FROM typing) - " + TYPING_MAX_ROWS);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
+    public static ArrayList<TypingEntry> getTypingLog(int account, int limit) {
+        ArrayList<TypingEntry> result = new ArrayList<>();
+        try {
+            Cursor c = db().rawQuery("SELECT dlg, ts, dur FROM typing WHERE acc=? ORDER BY ts DESC LIMIT " + limit,
+                    new String[]{String.valueOf(account)});
+            while (c.moveToNext()) {
+                TypingEntry e = new TypingEntry();
+                e.dialogId = c.getLong(0);
+                e.time = c.getLong(1);
+                e.duration = c.getLong(2);
+                result.add(e);
+            }
+            c.close();
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return result;
+    }
+
+    public static void clearTypingLog(int account) {
+        synchronized (typingSessions) {
+            java.util.Iterator<TypingSession> it = typingSessions.values().iterator();
+            while (it.hasNext()) {
+                if (it.next().account == account) {
+                    it.remove();
+                }
+            }
+        }
+        io.execute(() -> {
+            try {
+                db().execSQL("DELETE FROM typing WHERE acc=?", new Object[]{account});
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     // ------------------------------------------------------------------ one-time media

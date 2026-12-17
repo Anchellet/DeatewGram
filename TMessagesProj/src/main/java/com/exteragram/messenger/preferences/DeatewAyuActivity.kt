@@ -37,7 +37,9 @@ class DeatewAyuActivity : BasePreferencesActivity() {
         INDICATOR,
         SAVE_DELETED,
         SAVE_EDITS,
-        SAVE_ONE_TIME;
+        SAVE_ONE_TIME,
+        SAVE_TYPING,
+        TYPING_LOG;
 
         val id: Int = ordinal + 1
     }
@@ -66,7 +68,9 @@ class DeatewAyuActivity : BasePreferencesActivity() {
         items.add(uCheck(AyuItem.SAVE_DELETED, getString(R.string.GhostSaveDeleted), ghostSaveDeleted, linkAlias = "ghostSaveDeleted"))
         items.add(uCheck(AyuItem.SAVE_EDITS, getString(R.string.GhostSaveEdits), ghostSaveEdits, linkAlias = "ghostSaveEdits"))
         items.add(uCheck(AyuItem.SAVE_ONE_TIME, getString(R.string.GhostSaveOneTime), ghostSaveOneTime, linkAlias = "ghostSaveOneTime"))
-        items.add(UItem.asShadow(getString(R.string.GhostSaveInfo)))
+        items.add(uCheck(AyuItem.SAVE_TYPING, getString(R.string.GhostSaveTyping), ghostSaveTyping, linkAlias = "ghostSaveTyping"))
+        items.add(uButton(AyuItem.TYPING_LOG, getString(R.string.GhostTypingLog), linkAlias = "ghostTypingLog"))
+        items.add(UItem.asShadow(getString(R.string.GhostSaveInfo) + " " + getString(R.string.GhostTypingInfo)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
@@ -85,6 +89,8 @@ class DeatewAyuActivity : BasePreferencesActivity() {
             AyuItem.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostSaveDeleted = it }
             AyuItem.SAVE_EDITS -> toggleBooleanSettingAndRefresh(item) { ghostSaveEdits = it }
             AyuItem.SAVE_ONE_TIME -> toggleBooleanSettingAndRefresh(item) { ghostSaveOneTime = it }
+            AyuItem.SAVE_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostSaveTyping = it }
+            AyuItem.TYPING_LOG -> presentFragment(DeatewTypingLogActivity())
         }
     }
 }

@@ -91,6 +91,12 @@ public class SeekBarWaveform {
     }
 
     public void setColors(int inner, int outer, int selected) {
+        if (com.exteragram.messenger.ExteraConfig.getNeonWaveform() && org.telegram.ui.ActionBar.Theme.isCurrentThemeNeon()) {
+            final int neon = com.exteragram.messenger.utils.ui.NeonDesign.color(true);
+            inner = (com.exteragram.messenger.utils.ui.NeonDesign.color(false) & 0x00FFFFFF) | 0x78000000;
+            outer = neon;
+            selected = neon;
+        }
         innerColor = inner;
         outerColor = outer;
         selectedColor = selected;

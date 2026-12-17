@@ -307,6 +307,8 @@ public class AppUtils {
             FileLog.e(e);
         }
 
+        builder.append(" · ").append(org.telegram.messenger.BuildConfig.DEATEW_BUILD);
+
         if (AppUtils.isAppModified()) {
             builder.append("\nbased on @exteraGram");
         }

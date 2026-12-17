@@ -401,6 +401,9 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             dividerPaint.setColor(Theme.getDividerColor(resourcesProvider));
             canvas.drawLine(0, 1, getMeasuredWidth(), 1, dividerPaint);
         }
+        if (com.exteragram.messenger.ExteraConfig.getNeonTabs() && Theme.isCurrentThemeNeon()) {
+            com.exteragram.messenger.utils.ui.NeonDesign.line(canvas, 0, 2, getMeasuredWidth(), com.exteragram.messenger.utils.ui.NeonDesign.color(true), 210);
+        }
     }
 
 

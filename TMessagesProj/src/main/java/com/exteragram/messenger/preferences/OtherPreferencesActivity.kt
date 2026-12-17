@@ -157,11 +157,6 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
             "boosty" to IconInfo(R.drawable.boosty_icon, if (isDarkTheme) -0x111112 else -0xdbd4d4)
         )
 
-        if (donates.isNotEmpty() || BadgesController.isSupporter(userConfig.clientUserId)) {
-            items.add(UItem.asCustomShadow(supportBanner).setId(OtherItem.SUPPORT_BANNER.id))
-        }
-        addDonateSection(items, donates, donateIcons)
-
         items.add(UItem.asHeader("Google"))
         items.add(uCheck(OtherItem.CRASHLYTICS, "Crashlytics", useGoogleCrashlytics, icon = R.drawable.msg_report, linkAlias = "crashlytics"))
         items.add(uCheck(OtherItem.ANALYTICS, "Analytics", useGoogleAnalytics, icon = R.drawable.msg_data, linkAlias = "analytics"))

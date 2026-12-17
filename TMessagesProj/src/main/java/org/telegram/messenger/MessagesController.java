@@ -10923,6 +10923,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
         }
+        GhostStore.typingSweep(currentAccount);
         if (!printingUsers.isEmpty() || lastPrintingStringCount != printingUsers.size()) {
             boolean updated = false;
             ArrayList<Long> dialogKeys = new ArrayList<>(printingUsers.keySet());
@@ -19284,6 +19285,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             uids.add(userId);
                         }
                     } else {
+                        if (chatId == 0 && threadId == 0) {
+                            GhostStore.typingEvent(currentAccount, userId, action);
+                        }
                         ConcurrentHashMap<Integer, ArrayList<PrintingUser>> threads = printingUsers.get(uid);
                         ArrayList<PrintingUser> arr = threads != null ? threads.get(threadId) : null;
                         if (action instanceof TLRPC.TL_sendMessageCancelAction) {
@@ -22199,6 +22203,15 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private boolean updatePrintingUsersWithNewMessages(long uid, ArrayList<MessageObject> messages) {
+        if (uid > 0 && messages != null) {
+            for (int a = 0, size = messages.size(); a < size; a++) {
+                MessageObject m = messages.get(a);
+                if (m != null && !m.isOutOwner()) {
+                    GhostStore.typingMessageArrived(currentAccount, uid);
+                    break;
+                }
+            }
+        }
         if (uid > 0) {
             ConcurrentHashMap<Integer, ArrayList<PrintingUser>> arr = printingUsers.get(uid);
             if (arr != null) {

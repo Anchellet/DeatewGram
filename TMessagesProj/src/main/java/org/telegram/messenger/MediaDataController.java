@@ -4171,7 +4171,8 @@ public class MediaDataController extends BaseController {
                 int N = Math.min(res.messages.size(), req.limit - 1);
                 for (int a = 0; a < N; a++) {
                     TLRPC.Message message = res.messages.get(a);
-                    if (ChatUtils.hasRestrictionReason(message.restriction_reason, "terms")) {
+                    if (ChatUtils.hasRestrictionReason(message.restriction_reason, "terms")
+                            || com.exteragram.messenger.menu.DeatewMenu.isHidden(currentAccount, MessageObject.getDialogId(message), message.id)) {
                         filteredCount++;
                         continue;
                     }

@@ -114,6 +114,9 @@ android {
         // Google Console: https://console.cloud.google.com/google/maps-apis/credentials
         resValue 'string', 'MAPS_V2_API', localProperties.getProperty("MAPS_V2_API")
 
+        def deatewRun = System.getenv('GITHUB_RUN_NUMBER')
+        buildConfigField 'String', 'DEATEW_BUILD', deatewRun ? "\"beta-${deatewRun}\"" : '"local"'
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
         multiDexEnabled = true
 

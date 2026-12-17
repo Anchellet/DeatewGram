@@ -588,6 +588,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (savedInstanceState == null && com.exteragram.messenger.ExteraConfig.getNeonSplash() && UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
             NeonSplashOverlay.show(this, frameLayout);
         }
+        com.exteragram.messenger.stats.DeatewStats.init();
         frameLayout.addView(fireworksOverlay = new FireworksOverlay(this) {
             {
                 setVisibility(GONE);

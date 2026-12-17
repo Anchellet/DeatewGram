@@ -135,6 +135,7 @@ import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.ghost.GhostStore;
+import com.exteragram.messenger.menu.DeatewMenu;
 import com.exteragram.messenger.utils.GhostMode;
 import com.exteragram.messenger.export.ui.ExportActivity;
 import com.exteragram.messenger.player.PlayerLauncher;
@@ -1476,6 +1477,11 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_FACT_CHECK = 106;
     public final static int OPTION_GHOST_READ = 150;
     public final static int OPTION_GHOST_EDITS = 151;
+    public final static int OPTION_DEATEW_FORWARD_NOQUOTE = 152;
+    public final static int OPTION_DEATEW_HIDE = 153;
+    public final static int OPTION_DEATEW_FROM_AUTHOR = 154;
+    public final static int OPTION_DEATEW_REMIND = 155;
+    public final static int OPTION_DEATEW_REPLY_PRIVATE = 156;
     public final static int OPTION_EDIT_PRICE = 107;
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
@@ -2399,6 +2405,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onMessageSend(CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+            com.exteragram.messenger.utils.ui.NeonDesign.triggerFlash();
             if (chatListItemAnimator != null) {
                 chatActivityEnterViewAnimateFromTop = chatActivityEnterView.getBackgroundTop();
                 if (chatActivityEnterViewAnimateFromTop != 0) {
@@ -22953,6 +22960,11 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void didReceivedNotification(int id, int account, final Object... args) {
+        if (id == NotificationCenter.messagesDidLoad || id == NotificationCenter.didReceiveNewMessages) {
+            // runs after the list has been updated
+            AndroidUtilities.runOnUIThread(this::applyDeatewHidden);
+            AndroidUtilities.runOnUIThread(this::applyDeatewHidden, 500);
+        }
         if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
         } else {
@@ -24422,6 +24434,7 @@ public class ChatActivity extends BaseFragment implements
             }
             if ((updateMask & MessagesController.UPDATE_MASK_USER_PRINT) != 0) {
                 updateSubtitle = true;
+                com.exteragram.messenger.utils.ui.NeonDesign.setTyping(getMessagesController().getPrintingString(dialog_id, threadMessageId, false) != null);
             }
             if ((updateMask & MessagesController.UPDATE_MASK_CHAT) != 0 && currentChat != null) {
                 boolean fwdBefore = isPeerNoForwards();
@@ -28899,6 +28912,96 @@ public class ChatActivity extends BaseFragment implements
         return sponsoredMessagesCount;
     }
 
+    private boolean deatewLiveRunning;
+    private boolean deatewHoloStarted;
+    private final Runnable deatewLiveTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!deatewLiveRunning) {
+                return;
+            }
+            final boolean neon = com.exteragram.messenger.utils.ui.NeonDesign.isLive();
+            final boolean holo = deatewHoloStarted && com.exteragram.messenger.utils.ui.HolographicEffect.consumeChanged();
+            if ((neon || holo) && chatListView != null) {
+                for (int i = 0, n = chatListView.getChildCount(); i < n; i++) {
+                    View child = chatListView.getChildAt(i);
+                    if (child instanceof ChatMessageCell) {
+                        child.invalidate();
+                    }
+                }
+            }
+            AndroidUtilities.runOnUIThread(this, neon || holo ? 33 : 400);
+        }
+    };
+
+    private void startDeatewLive() {
+        deatewLiveRunning = true;
+        deatewHoloStarted = com.exteragram.messenger.utils.ui.HolographicEffect.start(getParentActivity());
+        AndroidUtilities.cancelRunOnUIThread(deatewLiveTick);
+        AndroidUtilities.runOnUIThread(deatewLiveTick, 100);
+    }
+
+    private void stopDeatewLive() {
+        deatewLiveRunning = false;
+        AndroidUtilities.cancelRunOnUIThread(deatewLiveTick);
+        if (deatewHoloStarted) {
+            com.exteragram.messenger.utils.ui.HolographicEffect.stop();
+            deatewHoloStarted = false;
+        }
+    }
+
+    private void applyDeatewHidden() {
+        if (chatMode != MODE_DEFAULT || chatAdapter == null) {
+            return;
+        }
+        ArrayList<Integer> ids = new ArrayList<>();
+        for (String value : DeatewMenu.getHidden(currentAccount, dialog_id)) {
+            int id = Utilities.parseInt(value);
+            if (messagesDict[0].indexOfKey(id) >= 0) {
+                ids.add(id);
+            }
+        }
+        if (!ids.isEmpty()) {
+            processDeletedMessages(ids, ChatObject.isChannel(currentChat) ? dialog_id : 0, false, false);
+        }
+    }
+
+    private void addDeatewMenuItems(MessageObject message, ArrayList<Integer> icons, ArrayList<CharSequence> items, ArrayList<Integer> options) {
+        if (message == null || message.messageOwner == null || message.messageOwner.action != null || chatMode != MODE_DEFAULT
+                || currentEncryptedChat != null || message.getId() <= 0 || message.getDialogId() != dialog_id
+                || message.isEphemeral() || message.isSponsored()) {
+            return;
+        }
+        boolean canForward = !isPeerNoForwards() && !message.messageOwner.noforwards && message.type != MessageObject.TYPE_PAID_MEDIA;
+        long userId = message.messageOwner.from_id != null ? message.messageOwner.from_id.user_id : 0;
+        boolean group = currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat);
+        if (canForward && DeatewMenu.isEnabled(DeatewMenu.FORWARD_NOQUOTE)) {
+            items.add(getString(R.string.DeatewForwardNoQuote));
+            options.add(OPTION_DEATEW_FORWARD_NOQUOTE);
+            icons.add(R.drawable.msg_forward);
+        }
+        if (canForward && DeatewMenu.isEnabled(DeatewMenu.REMIND)) {
+            items.add(getString(R.string.DeatewRemind));
+            options.add(OPTION_DEATEW_REMIND);
+            icons.add(R.drawable.msg_calendar2);
+        }
+        if (group && (threadMessageId == 0 || isTopic) && message.messageOwner.from_id != null && DeatewMenu.isEnabled(DeatewMenu.FROM_AUTHOR)) {
+            items.add(getString(R.string.DeatewFromAuthor));
+            options.add(OPTION_DEATEW_FROM_AUTHOR);
+            icons.add(R.drawable.msg_search);
+        }
+        if (group && canForward && userId > 0 && userId != getUserConfig().getClientUserId() && DeatewMenu.isEnabled(DeatewMenu.REPLY_PRIVATE)) {
+            items.add(getString(R.string.DeatewReplyPrivate));
+            options.add(OPTION_DEATEW_REPLY_PRIVATE);
+            icons.add(R.drawable.menu_reply);
+        }
+        if (DeatewMenu.isEnabled(DeatewMenu.HIDE)) {
+            items.add(getString(R.string.DeatewHide));
+            options.add(OPTION_DEATEW_HIDE);
+            icons.add(R.drawable.msg_archive_hide);
+        }
+    }
+
     private void processDeletedMessages(ArrayList<Integer> markAsDeletedMessages, long channelId, boolean sent) {
         processDeletedMessages(markAsDeletedMessages, channelId, sent, true);
     }
@@ -32467,6 +32570,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onResume() {
+        startDeatewLive();
         super.onResume();
         ChatScreenshotExportBridge.onChatResumed(this);
         if (quickAttachOnResume != null) {
@@ -32694,6 +32798,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        stopDeatewLive();
         if (quickTilesMenu != null) quickTilesMenu.dismiss(false);
         super.onPause();
         ChatScreenshotExportBridge.onChatPaused(this);
@@ -36753,6 +36858,56 @@ public class ChatActivity extends BaseFragment implements
                 }
                 MediaController.saveFile(path, getParentActivity(), 0, null, null);
                 BulletinFactory.createSaveToGalleryBulletin(this, selectedObject.isVideo() && !selectedObject.isLivePhoto(), selectedObject.isLivePhoto(), themeDelegate).show();
+                break;
+            }
+            case OPTION_DEATEW_FORWARD_NOQUOTE: {
+                startContextForward(true);
+                break;
+            }
+            case OPTION_DEATEW_REPLY_PRIVATE: {
+                processSelectedOptionLongClick(OPTION_REPLY);
+                break;
+            }
+            case OPTION_DEATEW_HIDE: {
+                ArrayList<Integer> ids = new ArrayList<>();
+                if (selectedObjectGroup != null) {
+                    for (MessageObject object : selectedObjectGroup.messages) {
+                        ids.add(object.getId());
+                    }
+                } else {
+                    ids.add(selectedObject.getId());
+                }
+                DeatewMenu.hide(currentAccount, dialog_id, ids);
+                applyDeatewHidden();
+                break;
+            }
+            case OPTION_DEATEW_FROM_AUTHOR: {
+                TLRPC.Peer from = selectedObject.messageOwner.from_id;
+                TLRPC.User user = from.user_id != 0 ? getMessagesController().getUser(from.user_id) : null;
+                TLRPC.Chat chat = from.user_id == 0 ? getMessagesController().getChat(from.channel_id != 0 ? from.channel_id : from.chat_id) : null;
+                if (user != null || chat != null) {
+                    openSearchWithText("");
+                    AndroidUtilities.runOnUIThread(() -> searchUserMessages(user, chat), 300);
+                }
+                break;
+            }
+            case OPTION_DEATEW_REMIND: {
+                ArrayList<MessageObject> messages = new ArrayList<>();
+                if (selectedObjectGroup != null) {
+                    for (MessageObject object : selectedObjectGroup.messages) {
+                        addForwardingMessageObject(messages, object);
+                    }
+                } else {
+                    addForwardingMessageObject(messages, selectedObject);
+                }
+                long selfId = getUserConfig().getClientUserId();
+                AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), selfId, (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                    int result = getSendMessagesHelper().sendMessage(messages, selfId, false, false, notify, scheduleDate, 0);
+                    AlertsCreator.showSendMediaAlert(result, this, themeDelegate);
+                    if (result == 0) {
+                        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.DeatewRemindSet)).show();
+                    }
+                }, themeDelegate);
                 break;
             }
             case OPTION_GHOST_EDITS: {
@@ -49649,6 +49804,8 @@ public class ChatActivity extends BaseFragment implements
                 icons.add(R.drawable.msg_markread);
             }
 
+            addDeatewMenuItems(selectedObject, icons, items, options);
+
             if (selectedObject != null && chatMode == MODE_DEFAULT && GhostStore.hasEdits(selectedObject)) {
                 items.add(LocaleController.getString(R.string.GhostEditHistory));
                 options.add(OPTION_GHOST_EDITS);
@@ -50258,6 +50415,8 @@ public class ChatActivity extends BaseFragment implements
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
         }
+
+        DeatewMenu.filter(icons, items, options);
     }
 
     private boolean showWelcomeMessageRevertOption(MessageObject messageObject) {

@@ -1679,7 +1679,7 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name) || "Deatew Neon".equals(name)) {
+            if ("Dark Blue".equals(name) || "Night".equals(name) || "Monet Dark".equals(name) || "Monet Black".equals(name) || "Deatew Neon".equals(name) || "Deatew AMOLED".equals(name)) {
                 isDark = DARK;
             } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name) || "Monet Light".equals(name)) {
                 isDark = LIGHT;
@@ -4116,6 +4116,16 @@ public class Theme {
         themeInfo.assetName = "deatew_neon.attheme";
         themeInfo.previewBackgroundColor = 0xff09080d;
         themeInfo.previewInColor = 0xff15131d;
+        themeInfo.previewOutColor = 0xff6d28d9;
+        themeInfo.sortIndex = 9;
+        themes.add(themeInfo);
+        themesDict.put(themeInfo.name, themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = "Deatew AMOLED";
+        themeInfo.assetName = "deatew_amoled.attheme";
+        themeInfo.previewBackgroundColor = 0xff000000;
+        themeInfo.previewInColor = 0xff0b0b0f;
         themeInfo.previewOutColor = 0xff6d28d9;
         themeInfo.sortIndex = 9;
         themes.add(themeInfo);
@@ -6670,7 +6680,7 @@ public class Theme {
     }
 
     public static boolean isCurrentThemeNeon() {
-        return currentTheme != null && "Deatew Neon".equals(currentTheme.name);
+        return currentTheme != null && ("Deatew Neon".equals(currentTheme.name) || "Deatew AMOLED".equals(currentTheme.name));
     }
 
     public static boolean isCurrentThemeMonet(ResourcesProvider resourcesProvider) {

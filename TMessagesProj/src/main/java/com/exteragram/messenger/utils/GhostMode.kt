@@ -22,11 +22,12 @@ import com.exteragram.messenger.ghostPeek
 import com.exteragram.messenger.ghostSaveDeleted
 import com.exteragram.messenger.ghostSaveEdits
 import com.exteragram.messenger.ghostSaveOneTime
+import com.exteragram.messenger.ghostSaveTyping
 import com.exteragram.messenger.ghostSendQuiet
 
 object GhostMode {
 
-    /** The three "keep" features work on their own, they do not depend on the master switch. */
+    /** The "keep" features work on their own, they do not depend on the master switch. */
     @JvmStatic
     fun keepDeleted(): Boolean = ghostSaveDeleted
 
@@ -35,6 +36,10 @@ object GhostMode {
 
     @JvmStatic
     fun keepOneTime(): Boolean = ghostSaveOneTime
+
+    /** Log who was typing to you (only if no message followed). Also independent of the master switch. */
+    @JvmStatic
+    fun keepTyping(): Boolean = ghostSaveTyping
 
     /** Master switch. */
     @JvmStatic

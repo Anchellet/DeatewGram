@@ -17,11 +17,14 @@ package com.exteragram.messenger.preferences
 import android.content.Context
 import android.view.View
 import com.exteragram.messenger.*
+import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
+import com.exteragram.messenger.preferences.components.NeonPreviewView
 import com.exteragram.messenger.preferences.appearance.components.FabShapeCell
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.INavigationLayout.REBUILD_FLAG_REBUILD_LAST
+import org.telegram.messenger.NotificationCenter
 import org.telegram.ui.ActionBar.Theme
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
@@ -47,10 +50,24 @@ class DeatewLookActivity : BasePreferencesActivity() {
         PLAYER_VIEW,
         NEON_COLOR,
         NEON_SPLASH,
+        FULL_PLAYER,
+        NEON_ICONS,
         GOOEY_AVATAR,
         CUSTOM_THEMES,
         SECTION_RADIUS,
-        SEPARATED_HEADERS;
+        SEPARATED_HEADERS,
+        APP_THEME,
+        LIVE_TYPING,
+        LIVE_SEND,
+        LIVE_BREATH,
+        AVATAR_RING,
+        NEON_TABS,
+        NEON_WAVE,
+        HOLO,
+        APPEARANCE,
+        NEON_GLOW,
+        NEON_WIDTH,
+        NEON_SWAP;
 
         val id: Int = ordinal + 1
     }
@@ -78,6 +95,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
             add(LookItem.NEON_SECTIONS, R.string.DeatewNeonSections, ::neonSections)
         }
 
+    private fun themeList(): List<Theme.ThemeInfo> = Theme.themes.filter { it.assetName != null || it.pathToFile == null }
+
+    private var neonPreview: NeonPreviewView? = null
+
     private fun redraw() {
         Theme.applyCommonTheme()
         listView.invalidateViews()
@@ -88,10 +109,28 @@ class DeatewLookActivity : BasePreferencesActivity() {
     private fun colorNames(): Array<CharSequence> = arrayOf(
         getString(R.string.DeatewColorViolet),
         getString(R.string.DeatewColorPink),
-        getString(R.string.DeatewColorGreen)
+        getString(R.string.DeatewColorGreen),
+        getString(R.string.DeatewColorBlue),
+        getString(R.string.DeatewColorRed),
+        getString(R.string.DeatewColorGold),
+        getString(R.string.DeatewColorWhite)
+    )
+
+    private fun glowNames(): Array<CharSequence> = arrayOf(
+        getString(R.string.DeatewGlowOff),
+        getString(R.string.DeatewGlowSoft),
+        getString(R.string.DeatewGlowNormal),
+        getString(R.string.DeatewGlowStrong)
+    )
+
+    private fun widthNames(): Array<CharSequence> = arrayOf(
+        getString(R.string.DeatewWidthThin),
+        getString(R.string.DeatewWidthMedium),
+        getString(R.string.DeatewWidthThick)
     )
 
     override fun createView(context: Context): View {
+        neonPreview = NeonPreviewView(context)
         fabShapeCell = object : FabShapeCell(context) {
             override fun rebuildFragments() = parentLayout.rebuildFragments(0)
         }
@@ -101,14 +140,35 @@ class DeatewLookActivity : BasePreferencesActivity() {
     override fun getTitle(): String = getString(R.string.DeatewLook)
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+        items.add(UItem.asHeader(getString(R.string.DeatewAppTheme)))
+        items.add(uButton(LookItem.APP_THEME, getString(R.string.DeatewAppTheme), value = Theme.getActiveTheme().name, linkAlias = "deatewAppTheme"))
+        items.add(UItem.asShadow(getString(R.string.DeatewAppThemeInfo)))
+        items.add(uButton(LookItem.APPEARANCE, getString(R.string.DeatewMoreLook), linkAlias = "deatewAppearance"))
+        items.add(UItem.asShadow())
         items.add(UItem.asHeader(getString(R.string.Appearance)))
         fabShapeCell?.let { items.add(UItem.asCustom(it)) }
         items.add(uCheck(LookItem.USE_SYSTEM_FONTS, getString(R.string.UseSystemFonts), useSystemFonts))
         md3Styles.fill(items)
+        neonPreview?.let { items.add(UItem.asCustom(it)) }
         neonDesign.fill(items)
         items.add(uButton(LookItem.PLAYER_VIEW, getString(R.string.DeatewPlayerView), linkAlias = "playerView"))
-        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 2)], linkAlias = "neonColor"))
+        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 6)], linkAlias = "neonColor"))
+        items.add(uButton(LookItem.NEON_GLOW, getString(R.string.DeatewNeonGlow), value = glowNames()[neonGlowLevel.coerceIn(0, 3)], linkAlias = "neonGlow"))
+        items.add(uButton(LookItem.NEON_WIDTH, getString(R.string.DeatewNeonWidth), value = widthNames()[neonLineWidth.coerceIn(0, 2)], linkAlias = "neonWidth"))
+        items.add(uCheck(LookItem.NEON_SWAP, getString(R.string.DeatewNeonSwap), neonSwapColors, linkAlias = "neonSwap"))
+        items.add(UItem.asShadow())
+        items.add(UItem.asHeader(getString(R.string.DeatewLiveNeon)))
+        items.add(uCheck(LookItem.LIVE_TYPING, getString(R.string.DeatewLiveTyping), neonPulseOnTyping, linkAlias = "neonLiveTyping"))
+        items.add(uCheck(LookItem.LIVE_SEND, getString(R.string.DeatewLiveSend), neonFlashOnSend, linkAlias = "neonLiveSend"))
+        items.add(uCheck(LookItem.LIVE_BREATH, getString(R.string.DeatewLiveBreath), neonBreathing, linkAlias = "neonBreathing"))
+        items.add(uCheck(LookItem.AVATAR_RING, getString(R.string.DeatewAvatarRing), neonAvatarRing, linkAlias = "neonAvatarRing"))
+        items.add(uCheck(LookItem.NEON_TABS, getString(R.string.DeatewNeonTabs), neonTabs, linkAlias = "neonTabs"))
+        items.add(uCheck(LookItem.NEON_WAVE, getString(R.string.DeatewNeonWave), neonWaveform, linkAlias = "neonWaveform"))
+        items.add(uCheck(LookItem.HOLO, getString(R.string.DeatewHolo), holographicMessages, linkAlias = "holographicMessages"))
+        items.add(UItem.asShadow(getString(R.string.DeatewLiveNeonInfo)))
         items.add(uCheck(LookItem.NEON_SPLASH, getString(R.string.DeatewSplash), neonSplash, linkAlias = "neonSplash"))
+        items.add(uCheck(LookItem.FULL_PLAYER, getString(R.string.DeatewFullPlayer), fullPlayer, linkAlias = "fullPlayer"))
+        items.add(uCheck(LookItem.NEON_ICONS, getString(R.string.DeatewNeonIcons), neonIcons, linkAlias = "neonIcons"))
         items.add(uCheck(LookItem.GOOEY_AVATAR, getString(R.string.GooeyAvatarAnimation), gooeyAvatarAnimation))
         items.add(uCheck(LookItem.CUSTOM_THEMES, getString(R.string.CustomChatThemes), customThemes))
         items.add(UItem.asShadow(getString(R.string.CustomChatThemesInfo)))
@@ -145,10 +205,40 @@ class DeatewLookActivity : BasePreferencesActivity() {
                 parentLayout.rebuildFragments(REBUILD_FLAG_REBUILD_LAST)
             }
             LookItem.PLAYER_VIEW -> presentFragment(DeatewPlayerActivity())
-            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 2)) {
+            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 6)) {
                 neonColor = it
                 redraw()
             }
+            LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
+            LookItem.LIVE_SEND -> toggleBooleanSettingAndRefresh(item) { neonFlashOnSend = it }
+            LookItem.LIVE_BREATH -> toggleBooleanSettingAndRefresh(item) { neonBreathing = it }
+            LookItem.AVATAR_RING -> toggleBooleanSettingAndRefresh(item) { neonAvatarRing = it }
+            LookItem.NEON_TABS -> toggleBooleanSettingAndRefresh(item) { neonTabs = it }
+            LookItem.NEON_WAVE -> toggleBooleanSettingAndRefresh(item) { neonWaveform = it }
+            LookItem.HOLO -> toggleBooleanSettingAndRefresh(item) { holographicMessages = it }
+            LookItem.APP_THEME -> {
+                val themes = themeList()
+                val current = themes.indexOf(Theme.getActiveTheme()).coerceAtLeast(0)
+                showListDialog(item, themes.map { it.name as CharSequence }.toTypedArray(), getString(R.string.DeatewAppTheme), current) {
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themes[it], false, null, -1)
+                    listView.adapter.update(true)
+                }
+            }
+            LookItem.APPEARANCE -> presentFragment(AppearancePreferencesActivity())
+            LookItem.NEON_GLOW -> showListDialog(item, glowNames(), getString(R.string.DeatewNeonGlow), neonGlowLevel.coerceIn(0, 3)) {
+                neonGlowLevel = it
+                redraw()
+            }
+            LookItem.NEON_WIDTH -> showListDialog(item, widthNames(), getString(R.string.DeatewNeonWidth), neonLineWidth.coerceIn(0, 2)) {
+                neonLineWidth = it
+                redraw()
+            }
+            LookItem.NEON_SWAP -> {
+                toggleBooleanSettingAndRefresh(item) { neonSwapColors = it }
+                redraw()
+            }
+            LookItem.FULL_PLAYER -> toggleBooleanSettingAndRefresh(item) { fullPlayer = it }
+            LookItem.NEON_ICONS -> toggleBooleanSettingAndRefresh(item) { neonIcons = it }
             LookItem.NEON_SPLASH -> toggleBooleanSettingAndRefresh(item) { neonSplash = it }
             LookItem.GOOEY_AVATAR -> toggleBooleanSettingAndRefresh(item) { gooeyAvatarAnimation = it }
             LookItem.CUSTOM_THEMES -> toggleBooleanSettingAndRefresh(item) { customThemes = it }

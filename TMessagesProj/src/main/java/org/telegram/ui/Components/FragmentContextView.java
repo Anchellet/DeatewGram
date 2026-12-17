@@ -2776,7 +2776,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         final int swipeSave = currentStyle == STYLE_AUDIO_PLAYER && miniPlayer != null ? miniPlayer.beginSwipeDraw(canvas) : -1;
         super.dispatchDraw(canvas);
 
-        if (currentStyle == STYLE_AUDIO_PLAYER) {
+        if (currentStyle == STYLE_AUDIO_PLAYER && !com.exteragram.messenger.ExteraConfig.getMiniPlayerNeon()) {
             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
             if (miniPlayer != null) {
                 miniPlayer.drawProgress(canvas, playingMessageObject);

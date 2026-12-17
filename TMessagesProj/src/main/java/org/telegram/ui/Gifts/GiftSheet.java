@@ -1559,7 +1559,19 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             }
             canvas.translate(-getWidth() / 2.0f, -getHeight() / 2.0f);
             super.dispatchDraw(canvas);
+            drawNeonFrame(canvas);
             canvas.restore();
+        }
+
+        private final android.graphics.Path neonFrame = new android.graphics.Path();
+
+        private void drawNeonFrame(Canvas canvas) {
+            if (!com.exteragram.messenger.ExteraConfig.getNeonSections() || !org.telegram.ui.ActionBar.Theme.isCurrentThemeNeon()) return;
+            final float inset = AndroidUtilities.dp(4);
+            neonFrame.rewind();
+            neonFrame.addRoundRect(card.getLeft() + inset, card.getTop() + inset, card.getRight() - inset, card.getBottom() - inset,
+                    AndroidUtilities.dp(11), AndroidUtilities.dp(11), android.graphics.Path.Direction.CW);
+            com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, neonFrame, com.exteragram.messenger.utils.ui.NeonDesign.color(true), 200);
         }
 
         private GiftPremiumBottomSheet.GiftTier premiumTier;

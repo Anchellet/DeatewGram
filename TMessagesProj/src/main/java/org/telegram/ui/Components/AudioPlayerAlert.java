@@ -551,6 +551,12 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             public boolean onTouchEvent(MotionEvent event) {
                 int action = event.getAction();
+                if (com.exteragram.messenger.ExteraConfig.getFullPlayer()) {
+                    if (action == MotionEvent.ACTION_UP) {
+                        new DeatewFullPlayer(getContext(), () -> getImageReceiver().getBitmap()).show();
+                    }
+                    return true;
+                }
                 if (action == MotionEvent.ACTION_DOWN) {
                     if (getImageReceiver().getBitmap() != null) {
                         showAlbumCover(true, true);

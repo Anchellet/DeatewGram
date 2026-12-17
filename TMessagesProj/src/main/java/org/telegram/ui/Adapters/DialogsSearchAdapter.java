@@ -480,6 +480,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             if (maxId != 0 && message.id <= maxId) {
                                 continue;
                             }
+                            if (com.exteragram.messenger.menu.DeatewMenu.isHidden(messageObjects.get(a))) {
+                                continue;
+                            }
                             searchForumResultMessages.add(messageObjects.get(a));
                         }
                         searchWas = true;
@@ -653,6 +656,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                                 if (foundDuplicate) {
                                     continue;
                                 }
+                            }
+                            if (com.exteragram.messenger.menu.DeatewMenu.isHidden(msg)) {
+                                continue;
                             }
                             searchResultMessages.add(msg);
                             long dialog_id = MessageObject.getDialogId(message);

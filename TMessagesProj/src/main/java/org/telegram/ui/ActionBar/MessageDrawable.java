@@ -694,10 +694,19 @@ public class MessageDrawable extends Drawable {
         if (neonRim) {
             drawNeonRim(canvas, path);
         }
+        com.exteragram.messenger.utils.ui.HolographicEffect.draw(canvas, path, getBounds());
     }
 
+    private static final Paint neonGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     private void drawNeonRim(Canvas canvas, Path path) {
-        com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), alpha);
+        neonGlow.setStyle(Paint.Style.STROKE);
+        neonGlow.setStrokeWidth(AndroidUtilities.dp(6));
+        neonGlow.setColor(com.exteragram.messenger.utils.ui.NeonDesign.color(isOut));
+        final float live = com.exteragram.messenger.utils.ui.NeonDesign.liveFactor();
+        neonGlow.setAlpha(Math.min(255, (int) (alpha * com.exteragram.messenger.utils.ui.NeonDesign.glowLevel() / 20f * live)));
+        canvas.drawPath(path, neonGlow);
+        com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), Math.min(255, (int) (alpha * live)));
     }
 
     public Path makePath() {

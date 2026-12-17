@@ -1696,6 +1696,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 messageString = formatTopicsNames();
                 String restrictionReason = message != null ? MessagesController.getInstance(message.currentAccount).getRestrictionReason(message.messageOwner.restriction_reason) : null;
                 buttonString = message != null ? getMessageStringFormatted(messageFormatType, restrictionReason, messageNameString, true) : "";
+                if (com.exteragram.messenger.menu.DeatewMenu.isHidden(message)) {
+                    thumbsCount = 0;
+                    messageNameString = null;
+                    buttonString = getString(R.string.DeatewHiddenPreview);
+                }
                 if (applyName && buttonString.length() >= 0 && messageNameString != null) {
                     SpannableStringBuilder spannableStringBuilder = SpannableStringBuilder.valueOf(buttonString);
                     spannableStringBuilder.setSpan(new ForegroundColorSpanThemable(Theme.key_chats_name, resourcesProvider), 0, Math.min(spannableStringBuilder.length(), messageNameString.length() + 1), 0);
@@ -1789,6 +1794,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     if (clearingDialog) {
                         currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
                         messageString = getString(R.string.HistoryCleared);
+                    } else if (com.exteragram.messenger.menu.DeatewMenu.isHidden(message)) {
+                        currentMessagePaint = Theme.dialogs_messagePrintingPaint[paintIndex];
+                        messageString = getString(R.string.DeatewHiddenPreview);
                     } else if (message == null) {
                         if (currentDialogCommunityId != 0) {
                             messageString = formatCommunityDialogNames();
@@ -5398,6 +5406,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 timerDrawable.draw(canvas);
                 canvas.restore();
                 canvas.restore();
+            }
+            if (ExteraConfig.getNeonAvatarRing() && Theme.isCurrentThemeNeon()) {
+                final boolean ringOnline = user != null && !MessagesController.isSupportUser(user) && !user.bot && isOnline();
+                final boolean ringUnread = (unreadCount != 0 || markUnread) && !dialogMuted;
+                if (ringOnline || ringUnread) {
+                    com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, avatarImage.getCenterX(), avatarImage.getCenterY(),
+                            avatarImage.getImageWidth() / 2f + dp(2.5f), com.exteragram.messenger.utils.ui.NeonDesign.color(ringOnline), 230);
+                }
             }
             if (user != null && !MessagesController.isSupportUser(user) && !user.bot) {
                 boolean isOnline = isOnline();

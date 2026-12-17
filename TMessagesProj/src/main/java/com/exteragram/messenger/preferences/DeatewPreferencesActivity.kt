@@ -18,6 +18,7 @@ import android.content.Context
 import android.view.View
 import com.exteragram.messenger.ghostMode
 import com.exteragram.messenger.plugins.PluginsController
+import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
 import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
 import com.exteragram.messenger.preferences.components.DeatewHeaderCell
 import org.telegram.messenger.LocaleController.getString
@@ -32,9 +33,14 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
     /** A new section is its own screen plus one entry here. */
     enum class Section(val title: Int, val icon: Int, val alias: String, val screen: () -> BasePreferencesActivity) {
         AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", ::DeatewAyuActivity),
+        MENU(R.string.DeatewMenuSection, R.drawable.msg_list, "deatewMenu", ::DeatewMenuActivity),
+        STATS(R.string.DeatewStats, R.drawable.msg_stats, "deatewStats", ::DeatewStatsActivity),
+        CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", ::ChatsPreferencesActivity),
         LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", ::DeatewLookActivity),
         GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", ::DeatewGeneralActivity),
         CONTROL(R.string.DeatewControlCenter, R.drawable.msg_settings, "deatewControlCenter", ::DeatewControlCenterActivity),
+        APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", ::GeneralPreferencesActivity),
+        OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", ::OtherPreferencesActivity),
         PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", ::DeatewPluginsSectionActivity);
 
         val id: Int = ordinal + 1
@@ -42,6 +48,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
 
     private var header: DeatewHeaderCell? = null
     private val basedOnId = Section.entries.size + 1
+    private val channelId = basedOnId + 1
 
     override fun getTitle(): String = "DeatewGram"
 
@@ -74,11 +81,16 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
             }
         }
         items.add(UItem.asShadow())
+        items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
-        items.add(UItem.asShadow())
+        items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+        if (item.id == channelId) {
+            messagesController.openByUserName("DeatewGram", this, 1)
+            return
+        }
         if (item.id == basedOnId) {
             Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
             return

@@ -705,6 +705,9 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = new MessageObject(currentAccount, res.messages.get(i), false, true);
                         messageObject.setQuery(finalQuery);
+                        if (com.exteragram.messenger.menu.DeatewMenu.isHidden(messageObject)) {
+                            continue;
+                        }
                         messageObjects.add(messageObject);
                     }
                 }

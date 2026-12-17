@@ -34,16 +34,6 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Apply DeatewGram patch
-        run: |
-          # a phone may rename a re-downloaded file to "..._beta (2).patch"; fail instead of skipping it
-          BAD=$(ls deatewgram_*.patch | grep -vE '^deatewgram_v[0-9]+(_all)?(_beta)?\.patch$' || true)
-          if [ -n "$BAD" ]; then
-            echo "::error::Rename these patch files: $BAD"
-            exit 1
-          fi
-          ls deatewgram_v*_beta.patch | grep -vE '^deatewgram_v21_beta\.patch$' | sort -V | while read -r p; do git apply --verbose --recount "$p" || exit 1; done
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
