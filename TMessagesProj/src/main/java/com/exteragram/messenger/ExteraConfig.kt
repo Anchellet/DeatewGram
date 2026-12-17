@@ -220,6 +220,8 @@ var hidePhoneNumber by BooleanPref(false)
 var preferIpv6 by BooleanPref(false)
 // 0 = default, 1 = Cloudflare, 2 = system
 var dnsResolver by IntegerPref(0)
+// 0 = custom, 1 = lightweight, 2 = balanced, 3 = full
+var deatewControlProfile by IntegerPref(0)
 var neonSwitches by BooleanPref(false)
 var neonSections by BooleanPref(false)
 // 0 = square, 1 = circle, 2 = vinyl

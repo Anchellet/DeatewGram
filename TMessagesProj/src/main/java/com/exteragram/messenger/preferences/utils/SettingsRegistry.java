@@ -69,6 +69,7 @@ public class SettingsRegistry {
             Map.entry(DeatewAyuActivity.class, R.drawable.ic_ghost),
             Map.entry(DeatewLookActivity.class, R.drawable.msg_theme),
             Map.entry(DeatewGeneralActivity.class, R.drawable.msg_media),
+            Map.entry(com.exteragram.messenger.preferences.DeatewControlCenterActivity.class, R.drawable.msg_settings),
             Map.entry(GeneralPreferencesActivity.class, R.drawable.msg_media),
             Map.entry(AppearancePreferencesActivity.class, R.drawable.msg_theme),
             Map.entry(ChatsPreferencesActivity.class, R.drawable.msg_discussion),

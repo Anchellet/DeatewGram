@@ -34,6 +34,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
         AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", ::DeatewAyuActivity),
         LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", ::DeatewLookActivity),
         GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", ::DeatewGeneralActivity),
+        CONTROL(R.string.DeatewControlCenter, R.drawable.msg_settings, "deatewControlCenter", ::DeatewControlCenterActivity),
         PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", ::DeatewPluginsSectionActivity);
 
         val id: Int = ordinal + 1
