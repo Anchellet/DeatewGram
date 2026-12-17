@@ -99,6 +99,8 @@ jobs:
           restore-keys: ccache-
 
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj:assembleFullArm64Debug -PAPP_PACKAGE="$BETA_PACKAGE" --stacktrace
