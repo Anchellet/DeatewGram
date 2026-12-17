@@ -67,7 +67,8 @@ class DeatewLookActivity : BasePreferencesActivity() {
         APPEARANCE,
         NEON_GLOW,
         NEON_WIDTH,
-        NEON_SWAP;
+        NEON_SWAP,
+        THEME_SCHEDULE;
 
         val id: Int = ordinal + 1
     }
@@ -129,6 +130,12 @@ class DeatewLookActivity : BasePreferencesActivity() {
         getString(R.string.DeatewWidthThick)
     )
 
+    private fun scheduleNames(): Array<CharSequence> = arrayOf(
+        getString(R.string.DeatewScheduleOff),
+        getString(R.string.DeatewScheduleEvening),
+        getString(R.string.DeatewScheduleLate)
+    )
+
     override fun createView(context: Context): View {
         neonPreview = NeonPreviewView(context)
         fabShapeCell = object : FabShapeCell(context) {
@@ -142,6 +149,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader(getString(R.string.DeatewAppTheme)))
         items.add(uButton(LookItem.APP_THEME, getString(R.string.DeatewAppTheme), value = Theme.getActiveTheme().name, linkAlias = "deatewAppTheme"))
+        items.add(uButton(LookItem.THEME_SCHEDULE, getString(R.string.DeatewThemeSchedule), value = scheduleNames()[themeSchedule.coerceIn(0, 2)], subtext = getString(R.string.DeatewThemeScheduleInfo), linkAlias = "deatewThemeSchedule"))
         items.add(UItem.asShadow(getString(R.string.DeatewAppThemeInfo)))
         items.add(uButton(LookItem.APPEARANCE, getString(R.string.DeatewMoreLook), linkAlias = "deatewAppearance"))
         items.add(UItem.asShadow())
@@ -223,6 +231,17 @@ class DeatewLookActivity : BasePreferencesActivity() {
                     NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needSetDayNightTheme, themes[it], false, null, -1)
                     listView.adapter.update(true)
                 }
+            }
+            LookItem.THEME_SCHEDULE -> showListDialog(item, scheduleNames(), getString(R.string.DeatewThemeSchedule), themeSchedule.coerceIn(0, 2)) {
+                themeSchedule = it
+                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                val night = when (it) {
+                    1 -> hour >= 20 || hour < 7
+                    2 -> hour >= 22 || hour < 8
+                    else -> Theme.isCurrentThemeNight()
+                }
+                if (it != 0) Theme.applyDayNightThemeMaybe(night)
+                listView.adapter.update(true)
             }
             LookItem.APPEARANCE -> presentFragment(AppearancePreferencesActivity())
             LookItem.NEON_GLOW -> showListDialog(item, glowNames(), getString(R.string.DeatewNeonGlow), neonGlowLevel.coerceIn(0, 3)) {

@@ -52,6 +52,8 @@ import org.telegram.messenger.BuildVars
 import org.telegram.messenger.FileLog
 import org.telegram.messenger.SharedConfig
 import org.telegram.ui.web.SearchEngine
+import org.telegram.ui.ActionBar.Theme
+import java.util.Calendar
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -222,6 +224,8 @@ var preferIpv6 by BooleanPref(false)
 var dnsResolver by IntegerPref(0)
 // 0 = custom, 1 = lightweight, 2 = balanced, 3 = full
 var deatewControlProfile by IntegerPref(0)
+// 0 = off, 1 = night 20:00-07:00, 2 = night 22:00-08:00
+var themeSchedule by IntegerPref(0)
 var neonSwitches by BooleanPref(false)
 var neonSections by BooleanPref(false)
 // 0 = square, 1 = circle, 2 = vinyl
@@ -581,6 +585,16 @@ fun loadConfig() {
         migrateInlineResults()
 
         TranslatorUtils.ensureTargetLanguageCompatibleWithProvider()
+
+        if (themeSchedule != 0) {
+            val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+            val night = when (themeSchedule) {
+                1 -> hour >= 20 || hour < 7
+                2 -> hour >= 22 || hour < 8
+                else -> false
+            }
+            Theme.applyDayNightThemeMaybe(night)
+        }
 
         configLoaded = true
     }

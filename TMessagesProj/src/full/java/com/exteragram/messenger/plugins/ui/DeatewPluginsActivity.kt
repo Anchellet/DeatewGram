@@ -51,7 +51,8 @@ class DeatewPluginsActivity : BasePreferencesActivity(),
         COMPAT_MODE,
         SAFE_MODE,
         UNSAFE_MODE,
-        SDK;
+        SDK,
+        JOURNAL;
 
         val id: Int = ordinal + 1
     }
@@ -121,6 +122,23 @@ class DeatewPluginsActivity : BasePreferencesActivity(),
             ).setEnabled(sdkStatus == 0 || sdkStatus == 2 || sdkStatus == 5)
         )
         items.add(UItem.asShadow(getString(R.string.DeatewSdkInfo)))
+
+        items.add(UItem.asHeader(getString(R.string.DeatewPluginJournal)))
+        val plugins = PluginsController.getInstance().plugins.values.sortedBy { it.getName().lowercase() }
+        if (plugins.isEmpty()) {
+            items.add(uButton(Item.JOURNAL, getString(R.string.DeatewPluginJournalEmpty), icon = R.drawable.msg_schedule, searchable = false))
+        } else {
+            plugins.forEachIndexed { index, plugin ->
+                val status = when {
+                    plugin.hasError() -> getString(R.string.DeatewPluginStatusError)
+                    plugin.isNotResponding -> getString(R.string.DeatewPluginStatusFrozen)
+                    plugin.isEnabled() -> getString(R.string.DeatewPluginStatusActive)
+                    else -> getString(R.string.DeatewPluginStatusDisabled)
+                }
+                items.add(uButton(1000 + index, plugin.getName(), R.drawable.msg_plugins, value = status, searchable = false))
+            }
+        }
+        items.add(UItem.asShadow(getString(R.string.DeatewPluginJournalInfo)))
     }
 
     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {

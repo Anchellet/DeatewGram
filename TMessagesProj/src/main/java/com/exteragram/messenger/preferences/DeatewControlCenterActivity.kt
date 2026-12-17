@@ -29,6 +29,7 @@ import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
 import org.telegram.ui.ActionBar.Theme
+import org.telegram.ui.CacheControlActivity
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
 import java.io.File
@@ -49,7 +50,8 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
         FREEZE_MONITOR,
         MEMORY,
         CACHE,
-        CACHE_CLEAR
+        CACHE_CLEAR,
+        MEDIA_MANAGER
     }
 
     private fun profileNames(): Array<CharSequence> = arrayOf(
@@ -144,6 +146,7 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
 
         items.add(UItem.asHeader(getString(R.string.DeatewBackupAndDiagnostics)))
         items.add(uButton(ControlItem.BACKUP_EXPORT, getString(R.string.ExportSettings), R.drawable.msg_share, subtext = getString(R.string.DeatewBackupExportInfo), linkAlias = "exportSettings"))
+        items.add(uButton(ControlItem.MEDIA_MANAGER, getString(R.string.DeatewMediaManager), R.drawable.msg_media, subtext = getString(R.string.DeatewMediaManagerInfo), linkAlias = "deatewMediaManager"))
         items.add(uButton(ControlItem.MEMORY, getString(R.string.DeatewMemoryUsage), value = memoryUsage(), linkAlias = "deatewMemoryUsage"))
         items.add(uButton(ControlItem.CACHE, getString(R.string.DeatewCacheSize), value = AndroidUtilities.formatFileSize(cacheSize()), linkAlias = "deatewCacheSize"))
         items.add(uButton(ControlItem.CACHE_CLEAR, getString(R.string.DeatewClearCache), R.drawable.msg_delete, red = true, linkAlias = "deatewClearCache"))
@@ -193,6 +196,7 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
             ControlItem.ARCHIVE_ON_PULL -> toggleBooleanSettingAndRefresh(item) { archiveOnPull = it }
             ControlItem.DISABLE_UNARCHIVE_SWIPE -> toggleBooleanSettingAndRefresh(item) { disableUnarchiveSwipe = it }
             ControlItem.BACKUP_EXPORT -> PreferencesUtils.getInstance().exportSettings(this)
+            ControlItem.MEDIA_MANAGER -> presentFragment(CacheControlActivity())
             ControlItem.HEAP_MONITOR -> toggleBooleanSettingAndRefresh(item) { HeapMonitor.setEnabled(it) }
             ControlItem.LOAD_MONITOR -> toggleBooleanSettingAndRefresh(item) { LoadMonitor.setEnabled(it) }
             ControlItem.FREEZE_MONITOR -> toggleBooleanSettingAndRefresh(item) { FreezeMonitor.setEnabled(it) }
