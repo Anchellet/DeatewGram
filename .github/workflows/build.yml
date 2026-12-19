@@ -34,6 +34,26 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
+      # Applies deatewgram_v*_beta.patch files in version order. A patch that is already in the tree
+      # is skipped. An older patch that fits neither way is only a warning (it is history); the newest
+      # patch must apply or be already applied, otherwise the build stops here.
+      - name: Apply DeatewGram patches
+        run: |
+          patches=$(ls deatewgram_v*_beta.patch 2>/dev/null | sort -V || true)
+          if [ -z "$patches" ]; then echo "no patch files, building the tree as is"; exit 0; fi
+          last=$(echo "$patches" | tail -n 1)
+          for p in $patches; do
+            if git apply --check "$p" 2>/dev/null; then
+              echo "applying $p"; git apply --verbose "$p"
+            elif git apply --check -R "$p" 2>/dev/null; then
+              echo "skip $p (already applied)"
+            elif [ "$p" = "$last" ]; then
+              echo "::error::$p does not apply to this tree"; exit 1
+            else
+              echo "::warning::skip $p (does not apply, treated as history)"
+            fi
+          done
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
