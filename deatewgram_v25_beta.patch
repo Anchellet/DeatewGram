@@ -1,0 +1,22 @@
+diff --git a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
+index 89ab0e8b..94067096 100644
+--- a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
++++ b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
+@@ -131,7 +131,7 @@ class DeatewPluginsActivity : BasePreferencesActivity(),
+             plugins.forEachIndexed { index, plugin ->
+                 val status = when {
+                     plugin.hasError() -> getString(R.string.DeatewPluginStatusError)
+-                    plugin.isNotResponding -> getString(R.string.DeatewPluginStatusFrozen)
++                    plugin.isNotResponding() -> getString(R.string.DeatewPluginStatusFrozen)
+                     plugin.isEnabled() -> getString(R.string.DeatewPluginStatusActive)
+                     else -> getString(R.string.DeatewPluginStatusDisabled)
+                 }
+@@ -193,6 +193,8 @@ class DeatewPluginsActivity : BasePreferencesActivity(),
+             }
+ 
+             Item.SDK -> PythonPluginsEngine.Updater.checkUpdates(true, this)
++
++            Item.JOURNAL -> Unit // the journal rows are informational
+         }
+     }
+ }
