@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
+index e944231e..89ab0e8b 100644
+--- a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
++++ b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/DeatewPluginsActivity.kt
+@@ -126,7 +126,7 @@ class DeatewPluginsActivity : BasePreferencesActivity(),
+         items.add(UItem.asHeader(getString(R.string.DeatewPluginJournal)))
+         val plugins = PluginsController.getInstance().plugins.values.sortedBy { it.getName().lowercase() }
+         if (plugins.isEmpty()) {
+-            items.add(uButton(Item.JOURNAL, getString(R.string.DeatewPluginJournalEmpty), icon = R.drawable.msg_schedule, searchable = false))
++            items.add(uButton(Item.JOURNAL, getString(R.string.DeatewPluginJournalEmpty), icon = R.drawable.msg_recent, searchable = false))
+         } else {
+             plugins.forEachIndexed { index, plugin ->
+                 val status = when {
