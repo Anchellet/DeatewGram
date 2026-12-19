@@ -1,0 +1,1406 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+index 1cb3aac8..0804a269 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+@@ -15,6 +15,7 @@ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.MediaController;
+ import org.telegram.messenger.MessageObject;
++import org.telegram.messenger.MessagesController;
+ import org.telegram.messenger.MessagesStorage;
+ import org.telegram.messenger.NotificationCenter;
+ import org.telegram.messenger.UserConfig;
+@@ -297,9 +298,22 @@ public class GhostStore {
+         return account + ":" + dialogId;
+     }
+ 
++    /** True when the dialog is a bot: bots "type" automatically and are not people, so they are never logged. */
++    public static boolean isBot(int account, long dialogId) {
++        if (dialogId <= 0) {
++            return false;
++        }
++        try {
++            TLRPC.User user = MessagesController.getInstance(account).getUser(dialogId);
++            return user != null && user.bot;
++        } catch (Throwable e) {
++            return false;
++        }
++    }
++
+     /** Incoming "typing..." from a private chat (dialogId == user id). */
+     public static void typingEvent(int account, long dialogId, TLRPC.SendMessageAction action) {
+-        if (dialogId <= 0 || !GhostMode.keepTyping()) {
++        if (dialogId <= 0 || !GhostMode.keepTyping() || isBot(account, dialogId)) {
+             return;
+         }
+         final long now = System.currentTimeMillis();
+@@ -367,6 +381,9 @@ public class GhostStore {
+     private static void finishTyping(TypingSession s) {
+         final int account = s.account;
+         final long dialogId = s.dialogId;
++        if (isBot(account, dialogId)) {
++            return; // the user may have been unknown when the typing started
++        }
+         final long start = s.start;
+         final long duration = Math.max(0, s.last - s.start);
+         io.execute(() -> {
+@@ -395,6 +412,9 @@ public class GhostStore {
+                 e.dialogId = c.getLong(0);
+                 e.time = c.getLong(1);
+                 e.duration = c.getLong(2);
++                if (isBot(account, e.dialogId)) {
++                    continue; // bots recorded by earlier versions are hidden, not shown as people
++                }
+                 result.add(e);
+             }
+             c.close();
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+index 507656bd..669356de 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+@@ -19,6 +19,9 @@ import android.view.View
+ import com.exteragram.messenger.*
+ import com.exteragram.messenger.backup.PreferencesUtils
+ import com.exteragram.messenger.debug.FreezeMonitor
++import com.exteragram.messenger.ghost.GhostStore
++import com.exteragram.messenger.plugins.PluginsController
++import com.exteragram.messenger.stats.DeatewStats
+ import com.exteragram.messenger.debug.HeapMonitor
+ import com.exteragram.messenger.debug.LoadMonitor
+ import com.exteragram.messenger.debug.freezeMonitorEnabled
+@@ -28,6 +31,7 @@ import com.exteragram.messenger.utils.addIf
+ import org.telegram.messenger.AndroidUtilities
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
++import org.telegram.ui.ActionBar.AlertDialog
+ import org.telegram.ui.ActionBar.Theme
+ import org.telegram.ui.CacheControlActivity
+ import org.telegram.ui.Components.UItem
+@@ -39,19 +43,28 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+ 
+     enum class ControlItem {
+         PROFILE,
++        GHOST_MODE,
++        GO_AYU,
++        GO_TYPING_LOG,
++        GO_MENU,
++        GO_STATS,
++        GO_PLUGINS,
+         DATA_SAVER,
+-        GOOEY_AVATAR,
+-        HIDE_ARCHIVE,
+-        ARCHIVE_ON_PULL,
+-        DISABLE_UNARCHIVE_SWIPE,
+-        BACKUP_EXPORT,
+         HEAP_MONITOR,
+         LOAD_MONITOR,
+         FREEZE_MONITOR,
++        MEDIA_MANAGER,
+         MEMORY,
+         CACHE,
+         CACHE_CLEAR,
+-        MEDIA_MANAGER
++        CLEAR_TYPING_LOG,
++        RESET_STATS,
++        BACKUP_EXPORT,
++        TRACKED_CHATS,
++        TYPING_ENTRIES,
++        BUILD;
++
++        val id: Int = ordinal + 1
+     }
+ 
+     private fun profileNames(): Array<CharSequence> = arrayOf(
+@@ -123,34 +136,45 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         items.add(uButton(
+             ControlItem.PROFILE,
+             getString(R.string.DeatewActiveProfile),
+-            R.drawable.msg_settings,
++            R.drawable.msg_customize,
+             value = profiles[deatewControlProfile.coerceIn(0, 3)],
+             subtext = getString(R.string.DeatewProfilesInfo),
+             linkAlias = "deatewControlProfile"
+         ))
+         items.add(UItem.asShadow())
+ 
++        // shortcuts only: the settings themselves stay in their own sections, so they are not searchable here
++        items.add(UItem.asHeader(getString(R.string.DeatewQuickAccess)))
++        items.add(uCheck(ControlItem.GHOST_MODE, getString(R.string.DeatewQuickGhost), ghostMode, searchable = false))
++        items.add(uButton(ControlItem.GO_AYU, getString(R.string.DeatewAyu), R.drawable.ic_ghost, searchable = false))
++        items.add(uButton(ControlItem.GO_TYPING_LOG, getString(R.string.GhostTypingLog), R.drawable.msg_recent, searchable = false))
++        items.add(uButton(ControlItem.GO_MENU, getString(R.string.DeatewMenuSection), R.drawable.msg_list, searchable = false))
++        items.add(uButton(ControlItem.GO_STATS, getString(R.string.DeatewStats), R.drawable.msg_stats, searchable = false))
++        items.addIf(PluginsController.isPluginEngineSupported(), uButton(ControlItem.GO_PLUGINS, getString(R.string.DeatewPlugins), R.drawable.msg_plugins, searchable = false))
++        items.add(UItem.asShadow())
++
+         items.add(UItem.asHeader(getString(R.string.DeatewPerformance)))
+         items.add(uCheck(ControlItem.DATA_SAVER, getString(R.string.DeatewDataSaver), downloadSpeedBoost == 0 && !uploadSpeedBoost, getString(R.string.DeatewDataSaverInfo), linkAlias = "deatewDataSaver"))
+-        items.add(uCheck(ControlItem.GOOEY_AVATAR, getString(R.string.GooeyAvatarAnimation), gooeyAvatarAnimation, linkAlias = "gooeyAvatarAnimation"))
+         items.add(uCheck(ControlItem.HEAP_MONITOR, getString(R.string.DeatewHeapMonitor), heapMonitorEnabled, getString(R.string.DeatewHeapMonitorInfo), linkAlias = "heapMonitorEnabled"))
+         items.add(uCheck(ControlItem.LOAD_MONITOR, getString(R.string.DeatewLoadMonitor), loadMonitorEnabled, getString(R.string.DeatewLoadMonitorInfo), linkAlias = "loadMonitorEnabled"))
+         items.add(uCheck(ControlItem.FREEZE_MONITOR, getString(R.string.DeatewFreezeMonitor), freezeMonitorEnabled, getString(R.string.DeatewFreezeMonitorInfo), linkAlias = "freezeMonitorEnabled"))
+         items.add(UItem.asShadow())
+ 
+-        items.add(UItem.asHeader(getString(R.string.MainTabsChats)))
+-        items.add(uCheck(ControlItem.HIDE_ARCHIVE, getString(R.string.HideArchiveFolder), hideArchiveFolder, linkAlias = "hideArchiveFolder"))
+-        items.addIf(!hideArchiveFolder, uCheck(ControlItem.ARCHIVE_ON_PULL, getString(R.string.ArchiveOnPull), archiveOnPull, linkAlias = "archiveOnPull"))
+-        items.add(uCheck(ControlItem.DISABLE_UNARCHIVE_SWIPE, getString(R.string.DisableUnarchiveSwipe), disableUnarchiveSwipe, getString(R.string.DisableUnarchiveSwipeInfo), linkAlias = "disableUnarchiveSwipe"))
+-        items.add(UItem.asShadow())
+-
+-        items.add(UItem.asHeader(getString(R.string.DeatewBackupAndDiagnostics)))
+-        items.add(uButton(ControlItem.BACKUP_EXPORT, getString(R.string.ExportSettings), R.drawable.msg_share, subtext = getString(R.string.DeatewBackupExportInfo), linkAlias = "exportSettings"))
++        items.add(UItem.asHeader(getString(R.string.DeatewDataTools)))
+         items.add(uButton(ControlItem.MEDIA_MANAGER, getString(R.string.DeatewMediaManager), R.drawable.msg_media, subtext = getString(R.string.DeatewMediaManagerInfo), linkAlias = "deatewMediaManager"))
+         items.add(uButton(ControlItem.MEMORY, getString(R.string.DeatewMemoryUsage), value = memoryUsage(), linkAlias = "deatewMemoryUsage"))
+         items.add(uButton(ControlItem.CACHE, getString(R.string.DeatewCacheSize), value = AndroidUtilities.formatFileSize(cacheSize()), linkAlias = "deatewCacheSize"))
+         items.add(uButton(ControlItem.CACHE_CLEAR, getString(R.string.DeatewClearCache), R.drawable.msg_delete, red = true, linkAlias = "deatewClearCache"))
++        items.add(uButton(ControlItem.CLEAR_TYPING_LOG, getString(R.string.GhostTypingLogClear), R.drawable.msg_clear, red = true, linkAlias = "deatewClearTypingLog"))
++        items.add(uButton(ControlItem.RESET_STATS, getString(R.string.DeatewStatsReset), R.drawable.msg_reset, red = true, linkAlias = "deatewResetStats"))
+         items.add(UItem.asShadow(getString(R.string.DeatewDiagnosticsInfo)))
++
++        items.add(UItem.asHeader(getString(R.string.DeatewBackupAndDiagnostics)))
++        items.add(uButton(ControlItem.BACKUP_EXPORT, getString(R.string.ExportSettings), R.drawable.msg_share, subtext = getString(R.string.DeatewBackupExportInfo), linkAlias = "exportSettings"))
++        items.add(uButton(ControlItem.TRACKED_CHATS, getString(R.string.DeatewTrackedChats), value = DeatewStats.list(currentAccount).size.toString(), searchable = false))
++        items.add(uButton(ControlItem.TYPING_ENTRIES, getString(R.string.DeatewTypingEntries), value = GhostStore.getTypingLog(currentAccount, 5000).size.toString(), searchable = false))
++        items.add(uButton(ControlItem.BUILD, getString(R.string.DeatewBuild), value = org.telegram.messenger.BuildConfig.DEATEW_BUILD.toString(), searchable = false))
++        items.add(UItem.asShadow())
+     }
+ 
+     private fun memoryUsage(): String {
+@@ -178,33 +202,47 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         if (item.id <= 0 || item.id > ControlItem.entries.size) return
+         when (ControlItem.entries[item.id - 1]) {
+             ControlItem.PROFILE -> showListDialog(item, profileNames(), getString(R.string.DeatewActiveProfile), deatewControlProfile.coerceIn(0, 3)) { applyProfile(it) }
++            ControlItem.GHOST_MODE -> toggleBooleanSettingAndRefresh(item) { ghostMode = it }
++            ControlItem.GO_AYU -> presentFragment(DeatewAyuActivity())
++            ControlItem.GO_TYPING_LOG -> presentFragment(DeatewTypingLogActivity())
++            ControlItem.GO_MENU -> presentFragment(DeatewMenuActivity())
++            ControlItem.GO_STATS -> presentFragment(DeatewStatsActivity())
++            ControlItem.GO_PLUGINS -> presentFragment(DeatewPluginsSectionActivity())
+             ControlItem.DATA_SAVER -> toggleBooleanSettingAndRefresh(item) { enabled ->
+                 downloadSpeedBoost = if (enabled) 0 else 1
+                 uploadSpeedBoost = !enabled
+                 deatewControlProfile = 0
+                 parentLayout?.rebuildFragments(0)
+             }
+-            ControlItem.GOOEY_AVATAR -> toggleBooleanSettingAndRefresh(item) {
+-                gooeyAvatarAnimation = it
+-                deatewControlProfile = 0
+-                parentLayout?.rebuildFragments(0)
+-            }
+-            ControlItem.HIDE_ARCHIVE -> toggleBooleanSettingAndRefresh(item) {
+-                hideArchiveFolder = it
+-                org.telegram.messenger.MessagesController.getInstance(currentAccount).checkArchiveFolder()
+-            }
+-            ControlItem.ARCHIVE_ON_PULL -> toggleBooleanSettingAndRefresh(item) { archiveOnPull = it }
+-            ControlItem.DISABLE_UNARCHIVE_SWIPE -> toggleBooleanSettingAndRefresh(item) { disableUnarchiveSwipe = it }
+             ControlItem.BACKUP_EXPORT -> PreferencesUtils.getInstance().exportSettings(this)
+             ControlItem.MEDIA_MANAGER -> presentFragment(CacheControlActivity())
+             ControlItem.HEAP_MONITOR -> toggleBooleanSettingAndRefresh(item) { HeapMonitor.setEnabled(it) }
+             ControlItem.LOAD_MONITOR -> toggleBooleanSettingAndRefresh(item) { LoadMonitor.setEnabled(it) }
+             ControlItem.FREEZE_MONITOR -> toggleBooleanSettingAndRefresh(item) { FreezeMonitor.setEnabled(it) }
+-            ControlItem.MEMORY, ControlItem.CACHE -> listView.adapter.update(true)
++            ControlItem.MEMORY, ControlItem.CACHE, ControlItem.TRACKED_CHATS, ControlItem.TYPING_ENTRIES, ControlItem.BUILD -> listView.adapter.update(true)
+             ControlItem.CACHE_CLEAR -> clearCache()
++            ControlItem.CLEAR_TYPING_LOG -> confirm(R.string.GhostTypingLogClear, R.string.GhostTypingLogClearConfirm) {
++                GhostStore.clearTypingLog(currentAccount)
++            }
++            ControlItem.RESET_STATS -> confirm(R.string.DeatewStatsReset, R.string.DeatewStatsResetConfirm) {
++                DeatewStats.reset()
++            }
+         }
+     }
+ 
++    private fun confirm(title: Int, message: Int, action: () -> Unit) {
++        val activity = parentActivity ?: return
++        AlertDialog.Builder(activity)
++            .setTitle(getString(title))
++            .setMessage(getString(message))
++            .setPositiveButton(getString(R.string.OK)) { _, _ ->
++                action()
++                listView.adapter.update(true)
++            }
++            .setNegativeButton(getString(R.string.Cancel), null)
++            .show()
++    }
++
+     private fun clearCache() {
+         val dir = parentActivity?.cacheDir ?: return
+         dir.listFiles()?.forEach { file ->
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPersonStatsActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPersonStatsActivity.kt
+new file mode 100644
+index 00000000..fee1546f
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPersonStatsActivity.kt
+@@ -0,0 +1,157 @@
++/*
++
++ Statistics of one person: chat activity (counters kept by DeatewStats)
++ and typing without sending (typing log). Opened from the statistics list
++ and from the "Who typed to you" log.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.os.Bundle
++import android.view.View
++import com.exteragram.messenger.ghost.GhostStore
++import com.exteragram.messenger.preferences.components.StatBalanceView
++import com.exteragram.messenger.preferences.components.StatColors
++import com.exteragram.messenger.preferences.components.StatGridView
++import com.exteragram.messenger.preferences.components.StatHeaderView
++import com.exteragram.messenger.preferences.components.StatHourChartView
++import com.exteragram.messenger.stats.DeatewStats
++import org.telegram.messenger.LocaleController
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.ui.ActionBar.Theme
++import org.telegram.ui.ChatActivity
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++import java.util.ArrayList
++import java.util.Calendar
++
++class DeatewPersonStatsActivity(private val dialogId: Long) : BasePreferencesActivity() {
++
++    private companion object {
++        const val ID_OPEN_CHAT = 1
++    }
++
++    private class Block(val header: String?, val view: View, val heightDp: Int)
++
++    private var blocks: List<Block>? = null
++    private var headerView: View? = null
++    private var hasData = false
++
++    private fun nameOf(): String {
++        if (dialogId > 0) {
++            val user = messagesController.getUser(dialogId)
++            if (user != null) return UserObject.getUserName(user)
++        } else {
++            val chat = messagesController.getChat(-dialogId)
++            if (chat != null) return chat.title ?: dialogId.toString()
++        }
++        return dialogId.toString()
++    }
++
++    override fun getTitle(): String = getString(R.string.DeatewStats)
++
++    private fun colors() = StatColors(
++        card = getThemedColor(Theme.key_windowBackgroundGray),
++        value = getThemedColor(Theme.key_windowBackgroundWhiteBlackText),
++        label = getThemedColor(Theme.key_windowBackgroundWhiteGrayText2),
++        accent = getThemedColor(Theme.key_featuredStickers_addButton),
++        second = getThemedColor(Theme.key_windowBackgroundWhiteGreenText),
++        muted = getThemedColor(Theme.key_divider),
++    )
++
++    private fun replyTime(seconds: Long): String = when {
++        seconds <= 0 -> "—"
++        seconds < 60 -> LocaleController.formatPluralString("Seconds", seconds.toInt())
++        seconds < 3600 -> LocaleController.formatPluralString("Minutes", (seconds / 60).toInt())
++        else -> LocaleController.formatPluralString("Hours", (seconds / 3600).toInt())
++    }
++
++    private fun typingTime(ms: Long): String {
++        val sec = (ms / 1000).toInt()
++        return when {
++            sec < 1 -> "—"
++            sec < 60 -> LocaleController.formatPluralString("Seconds", sec)
++            sec < 3600 -> LocaleController.formatPluralString("Minutes", sec / 60)
++            else -> LocaleController.formatPluralString("Hours", sec / 3600)
++        }
++    }
++
++    /** Built once: the counters do not change while the screen is open. */
++    private fun build(): List<Block> {
++        val ctx = context
++        val colors = colors()
++        val result = ArrayList<Block>()
++
++        val user = if (dialogId > 0) messagesController.getUser(dialogId) else null
++        val name = nameOf()
++        val subtitle = user?.username?.takeIf { it.isNotEmpty() }?.let { "@$it" } ?: "ID $dialogId"
++        headerView = StatHeaderView(ctx, currentAccount, user, dialogId, name, subtitle, colors)
++
++        // chat activity
++        val s = DeatewStats.get(currentAccount, dialogId)
++        val incoming = s[24]
++        val outgoing = s[25]
++        if (incoming + outgoing > 0) {
++            hasData = true
++            val hours = LongArray(24) { s[it] }
++            val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
++            val average = if (s[27] > 0) s[26] / s[27] else 0L
++            val cells = listOf(
++                (incoming + outgoing).toString() to getString(R.string.DeatewStatTotal),
++                String.format("%02d:00", peak) to getString(R.string.DeatewStatPeak),
++                replyTime(average) to getString(R.string.DeatewStatReply),
++            )
++            result.add(Block(getString(R.string.DeatewStatChatSection), StatGridView(ctx, cells, colors), StatGridView.heightDp(cells.size)))
++            result.add(Block(getString(R.string.DeatewStatBalance), StatBalanceView(ctx, incoming, outgoing, getString(R.string.DeatewStatIncoming), getString(R.string.DeatewStatOutgoing), colors), StatBalanceView.HEIGHT_DP))
++            result.add(Block(getString(R.string.DeatewStatByHour), StatHourChartView(ctx, hours, colors), StatHourChartView.HEIGHT_DP))
++        }
++
++        // typing without sending
++        val typed = GhostStore.getTypingLog(currentAccount, 5000).filter { it.dialogId == dialogId }
++        if (typed.isNotEmpty()) {
++            hasData = true
++            val hours = LongArray(24)
++            val calendar = Calendar.getInstance()
++            typed.forEach {
++                calendar.timeInMillis = it.time
++                hours[calendar.get(Calendar.HOUR_OF_DAY)]++
++            }
++            val last = typed.maxByOrNull { it.time }!!
++            val lastText = LocaleController.formatDateChat(last.time / 1000, true) + ", " + LocaleController.getInstance().formatterDay.format(last.time)
++            val cells = listOf(
++                typed.size.toString() to getString(R.string.DeatewStatTyped),
++                typingTime(typed.sumOf { it.duration }) to getString(R.string.DeatewStatTypedTime),
++                lastText to getString(R.string.DeatewStatLastTyped),
++            )
++            result.add(Block(getString(R.string.DeatewStatTypingSection), StatGridView(ctx, cells, colors), StatGridView.heightDp(cells.size)))
++            result.add(Block(getString(R.string.DeatewStatTypingByHour), StatHourChartView(ctx, hours, colors), StatHourChartView.HEIGHT_DP))
++        }
++        return result
++    }
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        val list = blocks ?: build().also { blocks = it }
++        headerView?.let { items.add(UItem.asCustom(it, StatHeaderView.HEIGHT_DP)) }
++        items.add(UItem.asShadow())
++        if (!hasData) {
++            items.add(UItem.asShadow(getString(R.string.DeatewStatNoChatData)))
++        }
++        list.forEach { block ->
++            block.header?.let { items.add(UItem.asHeader(it)) }
++            items.add(UItem.asCustom(block.view, block.heightDp))
++            items.add(UItem.asShadow())
++        }
++        items.add(uButton(ID_OPEN_CHAT, getString(R.string.DeatewStatOpenChat), R.drawable.msg_discussion, searchable = false))
++        items.add(UItem.asShadow())
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        if (item.id != ID_OPEN_CHAT) return
++        val args = Bundle()
++        if (dialogId > 0) args.putLong("user_id", dialogId) else args.putLong("chat_id", -dialogId)
++        presentFragment(ChatActivity(args))
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 211402c7..9c47aa55 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -16,48 +16,118 @@ package com.exteragram.messenger.preferences
+ 
+ import android.content.Context
+ import android.view.View
++import android.widget.EditText
+ import com.exteragram.messenger.ghostMode
+ import com.exteragram.messenger.plugins.PluginsController
+ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+ import com.exteragram.messenger.preferences.components.DeatewHeaderCell
++import com.exteragram.messenger.preferences.utils.SettingsRegistry
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+ import org.telegram.messenger.browser.Browser
++import org.telegram.ui.ActionBar.ActionBarMenuItem
++import org.telegram.ui.ActionBar.BaseFragment
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ import java.util.ArrayList
++import java.util.Locale
+ 
+ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
++    /** Sections are shown under these headings, in this order. */
++    enum class Group(val title: Int) {
++        PRIVACY(R.string.DeatewGroupPrivacy),
++        CHATS(R.string.DeatewGroupChats),
++        LOOK(R.string.DeatewGroupLook),
++        SYSTEM(R.string.DeatewGroupSystem),
++    }
++
+     /** A new section is its own screen plus one entry here. */
+-    enum class Section(val title: Int, val icon: Int, val alias: String, val screen: () -> BasePreferencesActivity) {
+-        AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", ::DeatewAyuActivity),
+-        MENU(R.string.DeatewMenuSection, R.drawable.msg_list, "deatewMenu", ::DeatewMenuActivity),
+-        STATS(R.string.DeatewStats, R.drawable.msg_stats, "deatewStats", ::DeatewStatsActivity),
+-        CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", ::ChatsPreferencesActivity),
+-        LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", ::DeatewLookActivity),
+-        GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", ::DeatewGeneralActivity),
+-        CONTROL(R.string.DeatewControlCenter, R.drawable.msg_settings, "deatewControlCenter", ::DeatewControlCenterActivity),
+-        APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", ::GeneralPreferencesActivity),
+-        OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", ::OtherPreferencesActivity),
+-        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", ::DeatewPluginsSectionActivity);
++    enum class Section(val title: Int, val icon: Int, val alias: String, val group: Group, val screen: () -> BasePreferencesActivity) {
++        AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", Group.PRIVACY, ::DeatewAyuActivity),
++        CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", Group.CHATS, ::ChatsPreferencesActivity),
++        STATS(R.string.DeatewStats, R.drawable.msg_stats, "deatewStats", Group.CHATS, ::DeatewStatsActivity),
++        LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", Group.LOOK, ::DeatewLookActivity),
++        GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", Group.SYSTEM, ::DeatewGeneralActivity),
++        CONTROL(R.string.DeatewControlCenter, R.drawable.msg_customize, "deatewControlCenter", Group.SYSTEM, ::DeatewControlCenterActivity),
++        APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", Group.SYSTEM, ::GeneralPreferencesActivity),
++        OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", Group.SYSTEM, ::OtherPreferencesActivity),
++        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", Group.SYSTEM, ::DeatewPluginsSectionActivity);
+ 
+         val id: Int = ordinal + 1
+     }
+ 
++    private class Hit(val title: String, val where: String, val icon: Int, val open: () -> Unit)
++
++    private companion object {
++        const val SEARCH_BASE = 1000
++        const val MAX_HITS = 60
++
++        /** Screens whose settings are searched from the DeatewGram search. */
++        val SEARCH_CLASSES: Set<Class<out BaseFragment>> = setOf(
++            DeatewAyuActivity::class.java,
++            DeatewMenuActivity::class.java,
++            DeatewStatsActivity::class.java,
++            ChatsPreferencesActivity::class.java,
++            DeatewLookActivity::class.java,
++            DeatewPlayerActivity::class.java,
++            DeatewGeneralActivity::class.java,
++            DeatewControlCenterActivity::class.java,
++            GeneralPreferencesActivity::class.java,
++            OtherPreferencesActivity::class.java,
++            DeatewPluginsSectionActivity::class.java,
++        )
++    }
++
+     private var header: DeatewHeaderCell? = null
+     private val basedOnId = Section.entries.size + 1
+     private val channelId = basedOnId + 1
+ 
++    private var pluginsItem: ActionBarMenuItem? = null
++    private var searching = false
++    private var query = ""
++    private var hits: List<Hit> = emptyList()
++
+     override fun getTitle(): String = "DeatewGram"
+ 
++    private fun isVisible(section: Section) = section != Section.PLUGINS || PluginsController.isPluginEngineSupported()
++
+     override fun createView(context: Context): View {
+         header = DeatewHeaderCell(context)
+         val view = super.createView(context)
++        val menu = actionBar.createMenu()
++
++        // search over the settings of DeatewGram only
++        menu.addItem(0, R.drawable.outline_header_search)
++            .setIsSearchField(true)
++            .setActionBarMenuItemSearchListener(object : ActionBarMenuItem.ActionBarMenuItemSearchListener() {
++                override fun onSearchExpand() {
++                    searching = true
++                    pluginsItem?.visibility = View.GONE
++                }
++
++                override fun onSearchCollapse() {
++                    searching = false
++                    query = ""
++                    hits = emptyList()
++                    pluginsItem?.visibility = View.VISIBLE
++                    listView.adapter?.update(true)
++                }
++
++                override fun onTextChanged(editText: EditText) {
++                    query = editText.text.toString().trim()
++                    hits = if (query.isEmpty()) emptyList() else findHits(query)
++                    listView.adapter?.update(true)
++                }
++            }).apply {
++                setSearchPaddingStart(7)
++                setSearchFieldHint(getString(R.string.DeatewSearchHint))
++            }
++
+         if (PluginsController.isPluginEngineSupported()) {
+             // top-right shortcut to the plugin engine settings
+-            actionBar.createMenu().addItem(0, R.drawable.msg_plugins).apply {
++            pluginsItem = menu.addItem(0, R.drawable.msg_plugins).apply {
+                 contentDescription = getString(R.string.DeatewPluginsEngine)
+                 setOnClickListener { presentFragment(DeatewPluginsActivity()) }
+             }
+@@ -70,23 +140,58 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         listView?.adapter?.update(false) // the ghost status may have changed on a sub-screen
+     }
+ 
++    private fun findHits(text: String): List<Hit> {
++        val q = text.lowercase(Locale.getDefault())
++        val result = ArrayList<Hit>()
++        Section.entries.filter(::isVisible).forEach { section ->
++            val title = getString(section.title)
++            if (title.lowercase(Locale.getDefault()).contains(q)) {
++                result.add(Hit(title, getString(section.group.title), section.icon) { presentFragment(section.screen()) })
++            }
++        }
++        val registry = SettingsRegistry.getInstance()
++        registry.find(text, SEARCH_CLASSES).forEach { found ->
++            result.add(Hit(found.title(), found.screen() ?: "", found.icon().takeIf { it != 0 } ?: R.drawable.msg_settings) {
++                registry.open(found.fragmentClass(), found.itemId())
++            })
++        }
++        return result.distinctBy { it.title + "|" + it.where }.take(MAX_HITS)
++    }
++
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        if (searching && query.isNotEmpty()) {
++            if (hits.isEmpty()) {
++                items.add(UItem.asShadow(getString(R.string.DeatewSearchEmpty) + "\n" + getString(R.string.DeatewSearchEmptyInfo)))
++            } else {
++                hits.forEachIndexed { index, hit ->
++                    items.add(uButton(SEARCH_BASE + index, hit.title, hit.icon, value = hit.where, searchable = false))
++                }
++                items.add(UItem.asShadow())
++            }
++            return
++        }
++
+         header?.let {
+             it.setActive(ghostMode)
+             items.add(UItem.asCustomShadow(it, DeatewHeaderCell.HEIGHT_DP))
+         }
+-        Section.entries.forEach {
+-            if (it != Section.PLUGINS || PluginsController.isPluginEngineSupported()) {
+-                items.add(uButton(it.id, getString(it.title), it.icon, linkAlias = it.alias))
+-            }
++        Group.entries.forEach { group ->
++            val sections = Section.entries.filter { it.group == group && isVisible(it) }
++            if (sections.isEmpty()) return@forEach
++            items.add(UItem.asHeader(getString(group.title)))
++            sections.forEach { items.add(uButton(it.id, getString(it.title), it.icon, linkAlias = it.alias)) }
++            items.add(UItem.asShadow())
+         }
+-        items.add(UItem.asShadow())
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        if (item.id >= SEARCH_BASE) {
++            hits.getOrNull(item.id - SEARCH_BASE)?.let { it.open() }
++            return
++        }
+         if (item.id == channelId) {
+             messagesController.openByUserName("DeatewGram", this, 1)
+             return
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt
+index 9d9df73f..6d9b2030 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewStatsActivity.kt
+@@ -4,7 +4,6 @@ import android.view.View
+ import com.exteragram.messenger.*
+ import com.exteragram.messenger.stats.DeatewStats
+ import java.util.ArrayList
+-import org.telegram.messenger.LocaleController
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+ import org.telegram.messenger.UserObject
+@@ -27,6 +26,10 @@ class DeatewStatsActivity : BasePreferencesActivity() {
+     override fun getTitle(): String = getString(R.string.DeatewStats)
+ 
+     private fun nameOf(dialogId: Long): String {
++        if (dialogId < 0) {
++            // groups and channels are stored with a negative id
++            return messagesController.getChat(-dialogId)?.title ?: dialogId.toString()
++        }
+         val user = messagesController.getUser(dialogId)
+         return if (user != null) UserObject.getUserName(user) else dialogId.toString()
+     }
+@@ -52,31 +55,6 @@ class DeatewStatsActivity : BasePreferencesActivity() {
+         }
+     }
+ 
+-    private fun replyTime(seconds: Long): String = when {
+-        seconds <= 0 -> "—"
+-        seconds < 60 -> LocaleController.formatPluralString("Seconds", seconds.toInt())
+-        else -> LocaleController.formatPluralString("Minutes", (seconds / 60).toInt())
+-    }
+-
+-    private fun showDetails(dialogId: Long) {
+-        val activity = parentActivity ?: return
+-        val s = DeatewStats.get(currentAccount, dialogId)
+-        val max = (0..23).maxOf { s[it] }.coerceAtLeast(1)
+-        val bars = "▁▂▃▄▅▆▇█"
+-        val spark = (0..23).joinToString("") { bars[(s[it] * 7 / max).toInt()].toString() }
+-        val peak = (0..23).maxByOrNull { s[it] } ?: 0
+-        val average = if (s[27] > 0) s[26] / s[27] else 0L
+-        val text = String.format(
+-            getString(R.string.DeatewStatsDetail),
+-            s[24], s[25], String.format("%02d:00", peak), replyTime(average), spark
+-        )
+-        AlertDialog.Builder(activity)
+-            .setTitle(nameOf(dialogId))
+-            .setMessage(text)
+-            .setPositiveButton(getString(R.string.OK), null)
+-            .show()
+-    }
+-
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+         when (item.id) {
+             ID_ENABLED -> toggleBooleanSettingAndRefresh(item) { deatewStatsEnabled = it }
+@@ -93,7 +71,7 @@ class DeatewStatsActivity : BasePreferencesActivity() {
+                     .setNegativeButton(getString(R.string.Cancel), null)
+                     .show()
+             }
+-            else -> rows[item.id]?.let { showDetails(it) }
++            else -> rows[item.id]?.let { presentFragment(DeatewPersonStatsActivity(it)) }
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt
+index c734862c..281d79e1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingLogActivity.kt
+@@ -6,7 +6,6 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
+-import android.os.Bundle
+ import android.view.View
+ import com.exteragram.messenger.ghost.GhostStore
+ import java.util.ArrayList
+@@ -16,7 +15,6 @@ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+ import org.telegram.messenger.UserObject
+ import org.telegram.ui.ActionBar.AlertDialog
+-import org.telegram.ui.ChatActivity
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ 
+@@ -69,6 +67,7 @@ class DeatewTypingLogActivity : BasePreferencesActivity() {
+         items.add(UItem.asButton(ID_STATS, getString(R.string.DeatewTypingTotal), log.size.toString()))
+         items.add(UItem.asButton(ID_STATS + 1, getString(R.string.DeatewTypingToday), today.toString()))
+         if (top != null) {
++            rowDialogs[ID_STATS + 2] = top.key
+             items.add(UItem.asButton(ID_STATS + 2, getString(R.string.DeatewTypingTop), "${nameOf(top.key)} (${top.value})"))
+         }
+         items.add(UItem.asShadow(getString(R.string.GhostTypingNote)))
+@@ -105,6 +104,6 @@ class DeatewTypingLogActivity : BasePreferencesActivity() {
+             return
+         }
+         val dialogId = rowDialogs[item.id] ?: return
+-        presentFragment(ChatActivity(Bundle().apply { putLong("user_id", dialogId) }))
++        presentFragment(DeatewPersonStatsActivity(dialogId))
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
+index 0fd3d178..4919cc2b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/OtherPreferencesActivity.kt
+@@ -163,7 +163,6 @@ class OtherPreferencesActivity : BasePreferencesActivity(), NotificationCenter.N
+         items.add(UItem.asShadow(getString(R.string.AnalyticsInfo)))
+ 
+         items.add(uButton(OtherItem.EXPORT_DATA, getString(R.string.ExportData), R.drawable.msg_archive, linkAlias = "exportData"))
+-        items.add(uButton(OtherItem.EXPORT_SETTINGS, getString(R.string.ExportSettings), R.drawable.msg_settings, linkAlias = "exportSettings"))
+         items.add(uButton(OtherItem.RESET_SETTINGS, getString(R.string.ResetSettings), R.drawable.msg_reset, linkAlias = "resetSettings"))
+         items.add(uButton(OtherItem.DELETE_ACCOUNT, getString(R.string.DeleteAccount), R.drawable.msg_clearcache, red = true, linkAlias = "deleteAccount"))
+         items.add(UItem.asShadow())
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
+index 87ceb988..85aa430b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
+@@ -25,6 +25,7 @@ import com.exteragram.messenger.ai.AiController
+ import com.exteragram.messenger.ai.ui.activities.AiPreferencesActivity
+ import com.exteragram.messenger.camera.CameraXSession
+ import com.exteragram.messenger.preferences.BasePreferencesActivity
++import com.exteragram.messenger.preferences.DeatewMenuActivity
+ import com.exteragram.messenger.preferences.SwitchGroup
+ import com.exteragram.messenger.preferences.chats.components.DoubleTapCell
+ import com.exteragram.messenger.preferences.chats.components.MessagesPreviewCell
+@@ -138,7 +139,8 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
+         PAUSE_ON_MINIMIZE_VIDEO,
+         PAUSE_ON_MINIMIZE_VOICE,
+         PAUSE_ON_MINIMIZE_ROUND,
+-        SHOW_FORWARDS_COUNT;
++        SHOW_FORWARDS_COUNT,
++        DEATEW_MENU;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -388,6 +390,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
+         items.add(uCheck(ChatsItem.SHOW_FORWARDS_COUNT, getString(R.string.ShowForwardsCount), showForwardsCount, linkAlias = "showForwardsCount"))
+         items.add(uCheck(ChatsItem.HIDE_SHARE_BUTTON, LocaleController.formatString(R.string.HideShareButton, getString(R.string.ShareFile)), hideShareButton, linkAlias = "hideShareButton"))
+         items.add(uCheck(ChatsItem.SHOW_RESULTS_BEFORE_VOTING, getString(R.string.ShowPollResultsBeforeVoting), showResultsBeforeVoting, getString(R.string.ShowPollResultsBeforeVotingHint), linkAlias = "showResultsBeforeVoting"))
++        items.add(uButton(ChatsItem.DEATEW_MENU, getString(R.string.DeatewMenuSection), R.drawable.msg_list, subtext = getString(R.string.DeatewMenuEntryInfo), linkAlias = "deatewMenu"))
+         messageMenu.fill(items)
+         items.add(uCheck(ChatsItem.GROUP_MESSAGE_MENU, getString(R.string.GroupMessageMenu), groupMessageMenu, linkAlias = "groupMessageMenu"))
+         items.add(UItem.asShadow(getString(R.string.GroupMessageMenuInfo)))
+@@ -437,6 +440,7 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
+                 }
+             ChatsItem.REPLY_ELEMENTS, ChatsItem.REPLY_COLORS, ChatsItem.REPLY_EMOJI, ChatsItem.REPLY_BACKGROUND -> replyElements.onClick(item)
+             ChatsItem.AI -> presentFragment(AiPreferencesActivity())
++            ChatsItem.DEATEW_MENU -> presentFragment(DeatewMenuActivity())
+             ChatsItem.INLINE_MATH_RESULT -> presentFragment(InlineResultsPreferencesActivity())
+             ChatsItem.CHAT_SETTINGS -> presentFragment(ThemeActivity(ThemeActivity.THEME_TYPE_BASIC))
+             ChatsItem.UNLIMITED_RECENT_STICKERS ->
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewStatViews.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewStatViews.kt
+new file mode 100644
+index 00000000..7c3300f7
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewStatViews.kt
+@@ -0,0 +1,316 @@
++/*
++
++ Views of the per-person statistics screen: cards with numbers,
++ an incoming/outgoing bar and a 24-hour activity chart.
++
++*/
++
++package com.exteragram.messenger.preferences.components
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.RectF
++import android.view.Gravity
++import android.view.MotionEvent
++import android.view.View
++import android.widget.FrameLayout
++import android.widget.TextView
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.messenger.AndroidUtilities.dp
++import org.telegram.tgnet.TLRPC
++import org.telegram.ui.Components.AvatarDrawable
++import org.telegram.ui.Components.BackupImageView
++import org.telegram.ui.Components.LayoutHelper
++import kotlin.math.ceil
++import kotlin.math.max
++import kotlin.math.min
++
++/** Colors are resolved by the screen from the current theme. */
++class StatColors(
++    val card: Int,
++    val value: Int,
++    val label: Int,
++    val accent: Int,
++    val second: Int,
++    val muted: Int,
++)
++
++/** Avatar, name and a short line under it. */
++class StatHeaderView(
++    context: Context,
++    account: Int,
++    user: TLRPC.User?,
++    dialogId: Long,
++    name: String,
++    subtitle: String,
++    colors: StatColors,
++) : FrameLayout(context) {
++
++    companion object {
++        const val HEIGHT_DP = 150
++    }
++
++    init {
++        val avatar = BackupImageView(context)
++        avatar.setRoundRadius(dp(36f))
++        val drawable = AvatarDrawable()
++        if (user != null) {
++            drawable.setInfo(account, user)
++            avatar.setForUserOrChat(user, drawable)
++        } else {
++            drawable.setInfo(dialogId, name, null)
++            avatar.setImageDrawable(drawable)
++        }
++        addView(avatar, LayoutHelper.createFrame(72, 72f, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0f, 14f, 0f, 0f))
++
++        val nameView = TextView(context).apply {
++            text = name
++            setTextColor(colors.value)
++            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)
++            typeface = AndroidUtilities.bold()
++            gravity = Gravity.CENTER
++            maxLines = 1
++            ellipsize = android.text.TextUtils.TruncateAt.END
++        }
++        addView(nameView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.TOP, 24f, 94f, 24f, 0f))
++
++        val subtitleView = TextView(context).apply {
++            text = subtitle
++            setTextColor(colors.label)
++            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f)
++            gravity = Gravity.CENTER
++            maxLines = 1
++            ellipsize = android.text.TextUtils.TruncateAt.END
++        }
++        addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT.toFloat(), Gravity.TOP, 24f, 122f, 24f, 0f))
++    }
++}
++
++/** Rounded cards with a big value and a small caption, two per row. */
++class StatGridView(
++    context: Context,
++    private val cells: List<Pair<String, String>>, // value to caption
++    private val colors: StatColors,
++) : View(context) {
++
++    companion object {
++        private const val CARD_DP = 72
++        private const val GAP_DP = 8
++        private const val PAD_DP = 16
++        private const val VERTICAL_PAD_DP = 8
++
++        fun heightDp(count: Int): Int {
++            val rows = ceil(count / 2.0).toInt().coerceAtLeast(1)
++            return VERTICAL_PAD_DP * 2 + rows * CARD_DP + (rows - 1) * GAP_DP
++        }
++    }
++
++    private val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.card }
++    private val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.value
++        textSize = dp(22f).toFloat()
++        typeface = AndroidUtilities.bold()
++        textAlign = Paint.Align.LEFT
++    }
++    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.label
++        textSize = dp(13f).toFloat()
++        textAlign = Paint.Align.LEFT
++    }
++    private val rect = RectF()
++
++    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(heightDp(cells.size).toFloat()))
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        val pad = dp(PAD_DP.toFloat()).toFloat()
++        val gap = dp(GAP_DP.toFloat()).toFloat()
++        val cardH = dp(CARD_DP.toFloat()).toFloat()
++        val colW = (width - pad * 2 - gap) / 2f
++        val radius = dp(14f).toFloat()
++        cells.forEachIndexed { index, (value, caption) ->
++            val row = index / 2
++            val column = index % 2
++            val last = index == cells.lastIndex
++            val wide = last && cells.size % 2 == 1
++            val left = pad + column * (colW + gap)
++            val top = dp(VERTICAL_PAD_DP.toFloat()) + row * (cardH + gap)
++            val right = if (wide) width - pad else left + colW
++            rect.set(if (wide) pad else left, top, right, top + cardH)
++            canvas.drawRoundRect(rect, radius, radius, cardPaint)
++            val textLeft = rect.left + dp(14f)
++            canvas.drawText(fit(value, valuePaint, rect.width() - dp(28f)), textLeft, rect.top + dp(32f), valuePaint)
++            canvas.drawText(fit(caption, labelPaint, rect.width() - dp(28f)), textLeft, rect.top + dp(54f), labelPaint)
++        }
++    }
++
++    private fun fit(text: String, paint: Paint, maxWidth: Float): String {
++        if (paint.measureText(text) <= maxWidth) return text
++        var end = text.length
++        while (end > 1 && paint.measureText(text, 0, end) + paint.measureText("…") > maxWidth) end--
++        return text.substring(0, end) + "…"
++    }
++}
++
++/** One bar split in two parts: incoming and outgoing. */
++class StatBalanceView(
++    context: Context,
++    private val incoming: Long,
++    private val outgoing: Long,
++    private val incomingLabel: String,
++    private val outgoingLabel: String,
++    private val colors: StatColors,
++) : View(context) {
++
++    companion object {
++        const val HEIGHT_DP = 78
++    }
++
++    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.value
++        textSize = dp(14f).toFloat()
++        typeface = AndroidUtilities.bold()
++    }
++    private val captionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.label
++        textSize = dp(12f).toFloat()
++    }
++    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val rect = RectF()
++
++    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(HEIGHT_DP.toFloat()))
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        val pad = dp(16f).toFloat()
++        val total = (incoming + outgoing).coerceAtLeast(1)
++        val inPercent = Math.round(incoming * 100f / total)
++        val outPercent = if (incoming + outgoing == 0L) 0 else 100 - inPercent
++
++        labelPaint.textAlign = Paint.Align.LEFT
++        captionPaint.textAlign = Paint.Align.LEFT
++        canvas.drawText("$incoming · $inPercent%", pad, dp(22f).toFloat(), labelPaint)
++        canvas.drawText(incomingLabel, pad, dp(40f).toFloat(), captionPaint)
++        labelPaint.textAlign = Paint.Align.RIGHT
++        captionPaint.textAlign = Paint.Align.RIGHT
++        canvas.drawText("$outgoing · $outPercent%", width - pad, dp(22f).toFloat(), labelPaint)
++        canvas.drawText(outgoingLabel, width - pad, dp(40f).toFloat(), captionPaint)
++
++        val barTop = dp(52f).toFloat()
++        val barHeight = dp(12f).toFloat()
++        val barWidth = width - pad * 2
++        val radius = barHeight / 2f
++        barPaint.color = colors.card
++        rect.set(pad, barTop, pad + barWidth, barTop + barHeight)
++        canvas.drawRoundRect(rect, radius, radius, barPaint)
++        if (incoming + outgoing > 0) {
++            val split = barWidth * incoming / total.toFloat()
++            val gap = dp(2f).toFloat()
++            if (incoming > 0) {
++                barPaint.color = colors.accent
++                rect.set(pad, barTop, pad + max(split - if (outgoing > 0) gap / 2 else 0f, barHeight), barTop + barHeight)
++                canvas.drawRoundRect(rect, radius, radius, barPaint)
++            }
++            if (outgoing > 0) {
++                barPaint.color = colors.second
++                rect.set(pad + min(split + if (incoming > 0) gap / 2 else 0f, barWidth - barHeight), barTop, pad + barWidth, barTop + barHeight)
++                canvas.drawRoundRect(rect, radius, radius, barPaint)
++            }
++        }
++    }
++}
++
++/** 24 bars, one per hour of the day. Touch a bar to see its value. */
++class StatHourChartView(
++    context: Context,
++    private val values: LongArray, // 24 values
++    private val colors: StatColors,
++) : View(context) {
++
++    companion object {
++        const val HEIGHT_DP = 190
++    }
++
++    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
++    private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.value
++        textSize = dp(14f).toFloat()
++        typeface = AndroidUtilities.bold()
++    }
++    private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.label
++        textSize = dp(11f).toFloat()
++        textAlign = Paint.Align.CENTER
++    }
++    private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = colors.muted
++        strokeWidth = dp(1f).toFloat()
++    }
++    private val rect = RectF()
++    private var selected = -1
++
++    private val peak: Int = (0 until 24).maxByOrNull { values[it] } ?: 0
++    private val maxValue: Long = values.maxOrNull()?.coerceAtLeast(1) ?: 1
++
++    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(HEIGHT_DP.toFloat()))
++    }
++
++    private fun chartLeft() = dp(16f).toFloat()
++    private fun chartRight() = width - dp(16f).toFloat()
++    private fun chartTop() = dp(44f).toFloat()
++    private fun chartBottom() = height - dp(30f).toFloat()
++
++    override fun onDraw(canvas: Canvas) {
++        val index = if (selected in 0..23) selected else peak
++        val shown = values[index]
++        titlePaint.textAlign = Paint.Align.LEFT
++        val prefix = String.format("%02d:00", index)
++        canvas.drawText("$prefix  ·  $shown", chartLeft(), dp(24f).toFloat(), titlePaint)
++
++        val left = chartLeft()
++        val right = chartRight()
++        val top = chartTop()
++        val bottom = chartBottom()
++        canvas.drawLine(left, bottom, right, bottom, linePaint)
++
++        val slot = (right - left) / 24f
++        val barWidth = slot * 0.62f
++        val radius = barWidth / 2f
++        val minHeight = dp(3f).toFloat()
++        for (hour in 0 until 24) {
++            val barHeight = max(minHeight, (bottom - top) * values[hour] / maxValue.toFloat())
++            val cx = left + slot * hour + slot / 2f
++            rect.set(cx - barWidth / 2f, bottom - barHeight, cx + barWidth / 2f, bottom)
++            barPaint.color = when {
++                values[hour] == 0L -> colors.muted
++                hour == index -> colors.accent
++                else -> (colors.accent and 0x00FFFFFF) or (0x88 shl 24)
++            }
++            canvas.drawRoundRect(rect, radius, radius, barPaint)
++        }
++
++        for (hour in intArrayOf(0, 6, 12, 18, 23)) {
++            val cx = left + slot * hour + slot / 2f
++            canvas.drawText(hour.toString(), cx, height - dp(10f).toFloat(), axisPaint)
++        }
++    }
++
++    override fun onTouchEvent(event: MotionEvent): Boolean {
++        when (event.actionMasked) {
++            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
++                val slot = (chartRight() - chartLeft()) / 24f
++                val hour = ((event.x - chartLeft()) / slot).toInt().coerceIn(0, 23)
++                if (hour != selected) {
++                    selected = hour
++                    invalidate()
++                }
++                return true
++            }
++        }
++        return super.onTouchEvent(event)
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/utils/SettingsRegistry.java b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/utils/SettingsRegistry.java
+index 8aee3c80..356cd51e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/utils/SettingsRegistry.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/utils/SettingsRegistry.java
+@@ -27,6 +27,10 @@ import com.exteragram.messenger.preferences.DeatewPreferencesActivity;
+ import com.exteragram.messenger.preferences.DeatewAyuActivity;
+ import com.exteragram.messenger.preferences.DeatewLookActivity;
+ import com.exteragram.messenger.preferences.DeatewGeneralActivity;
++import com.exteragram.messenger.preferences.DeatewMenuActivity;
++import com.exteragram.messenger.preferences.DeatewPlayerActivity;
++import com.exteragram.messenger.preferences.DeatewPluginsSectionActivity;
++import com.exteragram.messenger.preferences.DeatewStatsActivity;
+ import com.exteragram.messenger.preferences.GeneralPreferencesActivity;
+ import com.exteragram.messenger.preferences.MainPreferencesActivity;
+ import com.exteragram.messenger.preferences.OtherPreferencesActivity;
+@@ -47,7 +51,10 @@ import org.telegram.ui.Components.UItem;
+ import org.telegram.ui.LaunchActivity;
+ import org.telegram.ui.ProfileActivity.SearchAdapter;
+ 
++import java.util.ArrayList;
++import java.util.Collection;
+ import java.util.List;
++import java.util.Locale;
+ import java.util.Map;
+ import java.util.Objects;
+ import java.util.concurrent.ConcurrentHashMap;
+@@ -67,9 +74,13 @@ public class SettingsRegistry {
+             Map.entry(MainPreferencesActivity.class, R.drawable.extera_outline),
+             Map.entry(DeatewPreferencesActivity.class, R.drawable.ic_ghost),
+             Map.entry(DeatewAyuActivity.class, R.drawable.ic_ghost),
++            Map.entry(DeatewMenuActivity.class, R.drawable.msg_list),
++            Map.entry(DeatewStatsActivity.class, R.drawable.msg_stats),
++            Map.entry(DeatewPlayerActivity.class, R.drawable.msg_media),
++            Map.entry(DeatewPluginsSectionActivity.class, R.drawable.msg_plugins),
+             Map.entry(DeatewLookActivity.class, R.drawable.msg_theme),
+             Map.entry(DeatewGeneralActivity.class, R.drawable.msg_media),
+-            Map.entry(com.exteragram.messenger.preferences.DeatewControlCenterActivity.class, R.drawable.msg_settings),
++            Map.entry(com.exteragram.messenger.preferences.DeatewControlCenterActivity.class, R.drawable.msg_customize),
+             Map.entry(GeneralPreferencesActivity.class, R.drawable.msg_media),
+             Map.entry(AppearancePreferencesActivity.class, R.drawable.msg_theme),
+             Map.entry(ChatsPreferencesActivity.class, R.drawable.msg_discussion),
+@@ -237,6 +248,45 @@ public class SettingsRegistry {
+         return "https://t.me/" + deeplinkPrefix + "?" + deeplinkSettingQueryKey + "=" + alias;
+     }
+ 
++    /** One found setting, used by the search inside DeatewGram. */
++    public record SearchHit(String title, String screen, int icon,
++                            Class<? extends BaseFragment> fragmentClass, int itemId) {
++    }
++
++    /** Finds indexed settings of the given screens whose title (or screen name) contains the query. */
++    public List<SearchHit> find(String query, Collection<Class<? extends BaseFragment>> classes) {
++        final String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
++        final ArrayList<SearchHit> result = new ArrayList<>();
++        if (q.isEmpty()) {
++            return result;
++        }
++        createEntriesIfNeeded(); // builds every settings screen once, which registers their items
++        for (Entry e : preparedEntries.values()) {
++            if (e.title() == null || !classes.contains(e.fragmentClass())) {
++                continue;
++            }
++            final String title = e.title().toLowerCase(Locale.ROOT);
++            final String screen = e.subtext() == null ? "" : e.subtext().toLowerCase(Locale.ROOT);
++            if (title.contains(q) || screen.contains(q)) {
++                result.add(new SearchHit(e.title(), e.subtext(), e.icon(), e.fragmentClass(), e.itemId()));
++            }
++        }
++        result.sort((a, b) -> {
++            final boolean as = a.title().toLowerCase(Locale.ROOT).startsWith(q);
++            final boolean bs = b.title().toLowerCase(Locale.ROOT).startsWith(q);
++            if (as != bs) {
++                return as ? -1 : 1;
++            }
++            return a.title().compareToIgnoreCase(b.title());
++        });
++        return result;
++    }
++
++    /** Opens the screen and scrolls to the item. */
++    public void open(Class<? extends BaseFragment> fragmentClass, int itemId) {
++        openActivity(fragmentClass, itemId);
++    }
++
+     public SearchAdapter.SearchResult[] getSearchResults(SearchAdapter searchAdapter) {
+         createEntriesIfNeeded();
+         return preparedEntries.values().stream()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+index 11dbd6f9..cf518c0c 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+@@ -4,6 +4,7 @@ import android.content.Context;
+ import android.content.SharedPreferences;
+ 
+ import com.exteragram.messenger.ExteraConfig;
++import com.exteragram.messenger.ghost.GhostStore;
+ 
+ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.MessageObject;
+@@ -74,6 +75,9 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+                 try {
+                     Entry entry = new Entry();
+                     entry.dialogId = Long.parseLong(e.getKey().substring(prefix.length()));
++                    if (GhostStore.isBot(account, entry.dialogId)) {
++                        continue; // bots recorded by earlier versions are hidden
++                    }
+                     entry.data = parse((String) e.getValue());
+                     result.add(entry);
+                 } catch (NumberFormatException ignored) {
+@@ -101,6 +105,9 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+         if (ExteraConfig.getDeatewStatsPrivateOnly() && dialogId <= 0) {
+             return;
+         }
++        if (GhostStore.isBot(account, dialogId)) {
++            return; // only people are counted
++        }
+         if (args.length > 2 && args[2] instanceof Boolean && (Boolean) args[2]) {
+             return;
+         }
+diff --git a/TMessagesProj/src/main/res/drawable/deatew_splash_blank.xml b/TMessagesProj/src/main/res/drawable/deatew_splash_blank.xml
+new file mode 100644
+index 00000000..d528eac8
+--- /dev/null
++++ b/TMessagesProj/src/main/res/drawable/deatew_splash_blank.xml
+@@ -0,0 +1,11 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Empty icon for the system splash screen (Android 12+): the only logo shown at launch is the neon "d" -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <path
++        android:fillColor="#00000000"
++        android:pathData="M0,0h108v108h-108z" />
++</vector>
+diff --git a/TMessagesProj/src/main/res/values-night-v31/styles.xml b/TMessagesProj/src/main/res/values-night-v31/styles.xml
+index 6cfa98c3..2c7d784a 100644
+--- a/TMessagesProj/src/main/res/values-night-v31/styles.xml
++++ b/TMessagesProj/src/main/res/values-night-v31/styles.xml
+@@ -19,17 +19,17 @@
+ 
+     <style name="Theme.TMessages.Start" parent="@android:style/Theme.Material">
+         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
+-        <item name="android:colorBackground">@android:color/system_neutral1_900</item>
+-        <item name="android:windowBackground">@android:color/system_neutral1_900</item>
++        <item name="android:colorBackground">#FF07060A</item>
++        <item name="android:windowBackground">#FF07060A</item>
+         <item name="android:windowContentOverlay">@null</item>
+         <item name="android:colorPrimaryDark">#426482</item>
+         <item name="android:colorPrimary">#527da3</item>
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/etg_splash</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/deatew_splash_blank</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">@android:color/system_neutral1_900</item>
++        <item name="android:windowSplashScreenBackground">#FF07060A</item>
+     </style>
+ 
+ </resources>
+\ No newline at end of file
+diff --git a/TMessagesProj/src/main/res/values-night/styles.xml b/TMessagesProj/src/main/res/values-night/styles.xml
+index 2ba64abb..092c8907 100644
+--- a/TMessagesProj/src/main/res/values-night/styles.xml
++++ b/TMessagesProj/src/main/res/values-night/styles.xml
+@@ -15,16 +15,16 @@
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowNoTitle">true</item>
+         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
+-        <item name="android:colorBackground">#1f2732</item>
+-        <item name="android:windowBackground">#1f2732</item>
++        <item name="android:colorBackground">#FF07060A</item>
++        <item name="android:windowBackground">#FF07060A</item>
+         <item name="android:windowContentOverlay">@null</item>
+         <item name="android:colorPrimaryDark">#1c242e</item>
+         <item name="android:colorPrimary">#232d3a</item>
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/etg_splash</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/deatew_splash_blank</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">#1f2732</item>
++        <item name="android:windowSplashScreenBackground">#FF07060A</item>
+     </style>
+ 
+     <style name="ActionBar.Transparent.TMessages.Start" parent="android:style/Widget.Material.Light.ActionBar">
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index c673975c..0a3faf1e 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -512,7 +512,7 @@
+     <string name="GhostSaveInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Прежние версии изменённых сообщений доступны в меню сообщения. Одноразовые фото и видео копируются в галерею, когда вы их открываете. Секретные чаты не затрагиваются.</string>
+     <string name="GhostSaveTyping">Записывать, кто вам печатал</string>
+     <string name="GhostTypingInfo">Набор текста записывается, только если сообщение так и не пришло. Сам текст узнать нельзя: только кто, когда и как долго печатал.</string>
+-    <string name="GhostTypingLog">Журнал набора</string>
++    <string name="GhostTypingLog">Кто вам печатал</string>
+     <string name="GhostTypingLogEmpty">Пока пусто. Записи появятся, когда кто-то начнёт вам печатать и не отправит сообщение.</string>
+     <string name="GhostTypingLogClear">Очистить журнал</string>
+     <string name="GhostTypingLogClearConfirm">Удалить все записи журнала набора?</string>
+@@ -1573,7 +1573,7 @@
+     <string name="DeatewTypingTotal">Записей</string>
+     <string name="DeatewTypingToday">Сегодня</string>
+     <string name="DeatewTypingTop">Чаще всего</string>
+-    <string name="DeatewTypingOpenHint">Нажмите на запись, чтобы открыть чат.</string>
++    <string name="DeatewTypingOpenHint">Нажмите на имя, чтобы увидеть статистику и открыть чат.</string>
+     <string name="DeatewAppTheme">Тема приложения</string>
+     <string name="DeatewAppThemeInfo">Неон включён по умолчанию. Выберите здесь другую тему, чтобы вернуться к обычному виду.</string>
+     <string name="DeatewThemeSchedule">Расписание темы</string>
+@@ -1601,4 +1601,34 @@
+     <string name="DeatewStatsResetConfirm">Удалить всю собранную статистику?</string>
+     <string name="DeatewStatsDetail">Входящих: %1$d\nИсходящих: %2$d\nПиковый час: %3$s\nСреднее время ответа: %4$s\n\nАктивность по часам (с 00 до 23):\n%5$s</string>
+     <string name="DeatewHiddenPreview">Сообщение скрыто</string>
++    <string name="DeatewMenuEntryInfo">Выберите, какие кнопки показывать в меню сообщения</string>
++    <string name="DeatewGroupPrivacy">Приватность</string>
++    <string name="DeatewGroupChats">Чаты и сообщения</string>
++    <string name="DeatewGroupLook">Оформление</string>
++    <string name="DeatewGroupSystem">Система</string>
++    <string name="DeatewSearchHint">Поиск по настройкам DeatewGram</string>
++    <string name="DeatewSearchEmpty">Ничего не найдено</string>
++    <string name="DeatewSearchEmptyInfo">Попробуйте другое слово или проверьте написание.</string>
++    <string name="DeatewStatTotal">Сообщений</string>
++    <string name="DeatewStatIncoming">Входящие</string>
++    <string name="DeatewStatOutgoing">Исходящие</string>
++    <string name="DeatewStatPeak">Пик активности</string>
++    <string name="DeatewStatReply">Ср. время ответа</string>
++    <string name="DeatewStatByHour">Активность по часам</string>
++    <string name="DeatewStatBalance">Входящие и исходящие</string>
++    <string name="DeatewStatTyped">Раз печатал(а)</string>
++    <string name="DeatewStatTypedTime">Время набора</string>
++    <string name="DeatewStatLastTyped">Последний раз</string>
++    <string name="DeatewStatNoData">Пока мало данных</string>
++    <string name="DeatewStatOpenChat">Открыть чат</string>
++    <string name="DeatewStatChatSection">Активность в чате</string>
++    <string name="DeatewStatTypingSection">Набирал(а), но не отправил(а)</string>
++    <string name="DeatewStatTypingByHour">Когда печатает</string>
++    <string name="DeatewStatNoChatData">Сообщения этого чата ещё не посчитаны. Статистика должна быть включена в разделе «Статистика».</string>
++    <string name="DeatewQuickAccess">Быстрый доступ</string>
++    <string name="DeatewQuickGhost">Режим призрака</string>
++    <string name="DeatewDataTools">Данные</string>
++    <string name="DeatewTrackedChats">Чатов в статистике</string>
++    <string name="DeatewTypingEntries">Записей в журнале набора</string>
++    <string name="DeatewBuild">Сборка</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values-v31/styles.xml b/TMessagesProj/src/main/res/values-v31/styles.xml
+index 3bb570d4..cf3413fd 100644
+--- a/TMessagesProj/src/main/res/values-v31/styles.xml
++++ b/TMessagesProj/src/main/res/values-v31/styles.xml
+@@ -21,17 +21,17 @@
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowNoTitle">true</item>
+         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
+-        <item name="android:colorBackground">@android:color/white</item>
+-        <item name="android:windowBackground">@android:color/white</item>
++        <item name="android:colorBackground">#FF07060A</item>
++        <item name="android:windowBackground">#FF07060A</item>
+         <item name="android:windowContentOverlay">@null</item>
+         <item name="android:colorPrimaryDark">@android:color/white</item>
+         <item name="android:colorPrimary">@android:color/white</item>
+         <item name="android:navigationBarColor">#000000</item>
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+         <item name="android:forceDarkAllowed">false</item>
+-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/etg_splash</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/deatew_splash_blank</item>
+         <item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
+-        <item name="android:windowSplashScreenBackground">@android:color/white</item>
++        <item name="android:windowSplashScreenBackground">#FF07060A</item>
+     </style>
+ 
+     <style name="Theme.TMessages" parent="Theme.AppCompat.Light">
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index fd07c5be..ee4dd9c3 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -373,7 +373,7 @@
+     <string name="GhostSaveInfo">Deleted messages stay in the chat marked as deleted. Previous versions of edited messages are available in the message menu. One-time photos and videos are copied to your gallery when you open them. Secret chats are not affected.</string>
+     <string name="GhostSaveTyping">Log who was typing to you</string>
+     <string name="GhostTypingInfo">Typing to you is logged only if no message followed. The text is never known: only who, when and for how long.</string>
+-    <string name="GhostTypingLog">Typing log</string>
++    <string name="GhostTypingLog">Who typed to you</string>
+     <string name="GhostTypingLogEmpty">Nothing yet. Entries appear when someone starts typing to you and does not send the message.</string>
+     <string name="GhostTypingLogClear">Clear log</string>
+     <string name="GhostTypingLogClearConfirm">Delete all entries of the typing log?</string>
+@@ -1619,7 +1619,7 @@
+     <string name="DeatewTypingTotal">Entries</string>
+     <string name="DeatewTypingToday">Today</string>
+     <string name="DeatewTypingTop">Most often</string>
+-    <string name="DeatewTypingOpenHint">Tap an entry to open the chat.</string>
++    <string name="DeatewTypingOpenHint">Tap a name to see statistics and open the chat.</string>
+     <string name="DeatewAppTheme">App theme</string>
+     <string name="DeatewAppThemeInfo">Neon is the default theme. Pick another one here to go back to the standard look.</string>
+     <string name="DeatewThemeSchedule">Theme schedule</string>
+@@ -1647,4 +1647,34 @@
+     <string name="DeatewStatsResetConfirm">Delete all collected statistics?</string>
+     <string name="DeatewStatsDetail">Incoming: %1$d\nOutgoing: %2$d\nPeak hour: %3$s\nAverage reply time: %4$s\n\nActivity by hour (00 to 23):\n%5$s</string>
+     <string name="DeatewHiddenPreview">Hidden message</string>
++    <string name="DeatewMenuEntryInfo">Choose which buttons appear in the message menu</string>
++    <string name="DeatewGroupPrivacy">Privacy</string>
++    <string name="DeatewGroupChats">Chats and messages</string>
++    <string name="DeatewGroupLook">Appearance</string>
++    <string name="DeatewGroupSystem">System</string>
++    <string name="DeatewSearchHint">Search DeatewGram settings</string>
++    <string name="DeatewSearchEmpty">Nothing found</string>
++    <string name="DeatewSearchEmptyInfo">Try another word or check the spelling.</string>
++    <string name="DeatewStatTotal">Messages</string>
++    <string name="DeatewStatIncoming">Incoming</string>
++    <string name="DeatewStatOutgoing">Outgoing</string>
++    <string name="DeatewStatPeak">Peak hour</string>
++    <string name="DeatewStatReply">Avg. reply time</string>
++    <string name="DeatewStatByHour">Activity by hour</string>
++    <string name="DeatewStatBalance">Incoming and outgoing</string>
++    <string name="DeatewStatTyped">Times typed</string>
++    <string name="DeatewStatTypedTime">Typing time</string>
++    <string name="DeatewStatLastTyped">Last time</string>
++    <string name="DeatewStatNoData">Not enough data yet</string>
++    <string name="DeatewStatOpenChat">Open chat</string>
++    <string name="DeatewStatChatSection">Chat activity</string>
++    <string name="DeatewStatTypingSection">Typing without sending</string>
++    <string name="DeatewStatTypingByHour">When they type</string>
++    <string name="DeatewStatNoChatData">No messages counted for this chat yet. Statistics must be enabled in the Statistics section.</string>
++    <string name="DeatewQuickAccess">Quick access</string>
++    <string name="DeatewQuickGhost">Ghost mode</string>
++    <string name="DeatewDataTools">Data</string>
++    <string name="DeatewTrackedChats">Chats in statistics</string>
++    <string name="DeatewTypingEntries">Typing log entries</string>
++    <string name="DeatewBuild">Build</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/styles.xml b/TMessagesProj/src/main/res/values/styles.xml
+index 2e97ad7b..a6c38437 100644
+--- a/TMessagesProj/src/main/res/values/styles.xml
++++ b/TMessagesProj/src/main/res/values/styles.xml
+@@ -7,8 +7,8 @@
+         <item name="android:windowActionBar">false</item>
+         <item name="android:windowNoTitle">true</item>
+         <item name="android:actionBarStyle">@style/ActionBar.Transparent.TMessages.Start</item>
+-        <item name="android:colorBackground">@android:color/white</item>
+-        <item name="android:windowBackground">@android:color/white</item>
++        <item name="android:colorBackground">#FF07060A</item>
++        <item name="android:windowBackground">#FF07060A</item>
+         <item name="android:windowContentOverlay">@null</item>
+         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+     </style>

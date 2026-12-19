@@ -18,6 +18,13 @@ jobs:
     timeout-minutes: 300
     env:
       BETA_PACKAGE: com.anchellet.deatewgram.beta
+      # ccache for the native C/C++ part (CMake reads the launcher variables)
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros
     steps:
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -27,9 +34,21 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Apply DeatewGram patch
+      # Applies the newest deatewgram_v*_beta.patch if the tree does not have it yet.
+      # Older patches are history and are not touched. A patch that is already applied is
+      # skipped, so the same workflow works on a patched and on a clean tree.
+      - name: Apply latest DeatewGram patch
         run: |
-          for p in deatewgram_v*_beta.patch; do git apply --verbose "$p"; done
+          p=$(ls deatewgram_v*_beta.patch 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$p" ]; then
+            echo "no patch files, building the tree as is"
+          elif git apply --check "$p" 2>/dev/null; then
+            git apply --verbose "$p"
+          elif git apply --check -R "$p" 2>/dev/null; then
+            echo "$p is already applied, skipping"
+          else
+            echo "::error::$p does not apply to this tree"; exit 1
+          fi
 
       - uses: actions/setup-java@v4
         with:
@@ -81,10 +100,27 @@ jobs:
               json.dump(data, f)
           PY
 
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+          validate-wrappers: false
+
+      - name: Install ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ccache
+
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+
       - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj:assembleFullArm64Debug -PAPP_PACKAGE="$BETA_PACKAGE" --stacktrace
+          ccache --show-stats
 
       - uses: actions/upload-artifact@v4
         with:
