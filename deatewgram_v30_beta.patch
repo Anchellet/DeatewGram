@@ -1,0 +1,63 @@
+diff --git a/TMessagesProj/jni/tgnet/Defines.h b/TMessagesProj/jni/tgnet/Defines.h
+index d81027e..a4c41c0 100644
+--- a/TMessagesProj/jni/tgnet/Defines.h
++++ b/TMessagesProj/jni/tgnet/Defines.h
+@@ -28,7 +28,7 @@
+ #define DOWNLOAD_CONNECTIONS_COUNT 8
+ #define UPLOAD_CONNECTIONS_COUNT 8
+ #define CONNECTION_BACKGROUND_KEEP_TIME 10000
+-#define MAX_ACCOUNT_COUNT 16
++#define MAX_ACCOUNT_COUNT 32
+ #define USE_DELEGATE_HOST_RESOLVE
+ 
+ #define USE_IPV4_ONLY 0
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/accounts/SessionImporter.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/accounts/SessionImporter.kt
+index 31544d0..5bbc5b1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/accounts/SessionImporter.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/accounts/SessionImporter.kt
+@@ -290,7 +290,7 @@ object SessionImporter {
+                 if (finished) return@runOnUIThread
+                 finished = true
+                 AndroidUtilities.cancelRunOnUIThread(timeout)
+-                val user: TLRPC.User? = if (response is Vector) {
++                val user: TLRPC.User? = if (response is Vector<*>) {
+                     response.objects.firstOrNull { it is TLRPC.User } as? TLRPC.User
+                 } else {
+                     null
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index bde6ecb..35e3740 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -30,8 +30,8 @@ import java.util.Arrays;
+ public class UserConfig extends BaseController {
+ 
+     public static int selectedAccount;
+-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 8;
+-    public final static int MAX_ACCOUNT_COUNT = 16;
++    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 32;
++    public final static int MAX_ACCOUNT_COUNT = 32;
+ 
+     private final Object sync = new Object();
+     private volatile boolean configLoaded;
+@@ -129,7 +129,7 @@ public class UserConfig extends BaseController {
+     }
+ 
+     public static int getMaxAccountCount() {
+-        return hasPremiumOnAccounts() ? 5 : 3;
++        return MAX_ACCOUNT_COUNT;
+     }
+ 
+     public int getNewMessageId() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+index a45150e..76947d8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -444,7 +444,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+             for (int i = 0; i < accountNumbers.size(); ++i) {
+                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
+             }
+-            if (!UserConfig.hasPremiumOnAccounts()) {
++            if (UserConfig.MAX_ACCOUNT_DEFAULT_COUNT < UserConfig.MAX_ACCOUNT_COUNT && !UserConfig.hasPremiumOnAccounts()) {
+                 final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
+                 items.add(UItem.asShadow(
+                     TextUtils.concat(
