@@ -1,0 +1,219 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 18d0765b..edb4f2b3 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -268,6 +268,7 @@ var ghostSendQuiet by BooleanPref(false)
+ var ghostAlwaysOffline by BooleanPref(false)
+ var ghostPeek by BooleanPref(false)
+ var ghostSaveDeleted by BooleanPref(false)
++var ghostFadeDeleted by BooleanPref(true)
+ var ghostSaveEdits by BooleanPref(false)
+ var ghostSaveOneTime by BooleanPref(false)
+ var ghostSaveTyping by BooleanPref(false)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 73391095..c8321f39 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -138,10 +138,12 @@ abstract class BasePreferencesActivity : BaseFragment() {
+             addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                 override fun onChildViewAttachedToWindow(view: View) {
+                     val type = getChildViewHolder(view)?.itemViewType ?: return
+-                    val skip = type == UniversalAdapter.VIEW_TYPE_SHADOW || type == UniversalAdapter.VIEW_TYPE_SPACE ||
+-                        type == UniversalAdapter.VIEW_TYPE_CUSTOM || UniversalAdapter.isHeader(type) ||
+-                        UItem.findFactory(type)?.isShadow == true
+-                    if (!skip) GlassMotion.attachPress(view)
++                    // plain rows and accordion headers only: sliders and custom cells keep their own touch handling
++                    val plainRow = type >= 0 && type < UItem.factoryViewTypeStartsWith &&
++                        type != UniversalAdapter.VIEW_TYPE_SHADOW && type != UniversalAdapter.VIEW_TYPE_SPACE &&
++                        !UniversalAdapter.isHeader(type)
++                    val accordion = UItem.findFactory(type) is AccordionHeaderCell.Factory
++                    if (plainRow || accordion) GlassMotion.attachPress(view)
+                 }
+ 
+                 override fun onChildViewDetachedFromWindow(view: View) {}
+@@ -261,6 +263,11 @@ abstract class BasePreferencesActivity : BaseFragment() {
+                 items[end].viewType != UniversalAdapter.VIEW_TYPE_HEADER
+             ) end++
+             val body = items.subList(i + 1, end)
++            if (body.isEmpty()) {
++                result.add(item) // nothing to fold
++                i++
++                continue
++            }
+             val key = "${javaClass.simpleName}|${item.text}"
+             body.forEach { if (it.id != 0) groupOfItem[it.id] = key }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index 1932e2d4..7b0654c2 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -39,7 +39,8 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         SAVE_EDITS,
+         SAVE_ONE_TIME,
+         SAVE_TYPING,
+-        TYPING_LOG;
++        TYPING_LOG,
++        FADE_DELETED;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -66,6 +67,7 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         }
+         items.add(UItem.asHeader(getString(R.string.GhostSaveSection)))
+         items.add(uCheck(AyuItem.SAVE_DELETED, getString(R.string.GhostSaveDeleted), ghostSaveDeleted, linkAlias = "ghostSaveDeleted"))
++        items.add(uCheck(AyuItem.FADE_DELETED, getString(R.string.GhostFadeDeleted), ghostFadeDeleted, getString(R.string.GhostFadeDeletedInfo), linkAlias = "ghostFadeDeleted"))
+         items.add(uCheck(AyuItem.SAVE_EDITS, getString(R.string.GhostSaveEdits), ghostSaveEdits, linkAlias = "ghostSaveEdits"))
+         items.add(uCheck(AyuItem.SAVE_ONE_TIME, getString(R.string.GhostSaveOneTime), ghostSaveOneTime, linkAlias = "ghostSaveOneTime"))
+         items.add(uCheck(AyuItem.SAVE_TYPING, getString(R.string.GhostSaveTyping), ghostSaveTyping, linkAlias = "ghostSaveTyping"))
+@@ -87,6 +89,7 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             AyuItem.PEEK -> toggleBooleanSettingAndRefresh(item) { ghostPeek = it }
+             AyuItem.INDICATOR -> toggleBooleanSettingAndRefresh(item) { ghostShowIndicator = it }
+             AyuItem.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostSaveDeleted = it }
++            AyuItem.FADE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostFadeDeleted = it; parentLayout?.rebuildFragments(0) }
+             AyuItem.SAVE_EDITS -> toggleBooleanSettingAndRefresh(item) { ghostSaveEdits = it }
+             AyuItem.SAVE_ONE_TIME -> toggleBooleanSettingAndRefresh(item) { ghostSaveOneTime = it }
+             AyuItem.SAVE_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostSaveTyping = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt
+index c8bcfeb7..c46008cb 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt
+@@ -45,6 +45,7 @@ class AccordionHeaderCell(context: Context, private val resourcesProvider: Theme
+     }
+ 
+     private var expanded = false
++    private var boundKey: Any? = null
+ 
+     init {
+         addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat(), Gravity.FILL, 21f, 0f, 96f, 0f))
+@@ -64,13 +65,16 @@ class AccordionHeaderCell(context: Context, private val resourcesProvider: Theme
+         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(44f), MeasureSpec.EXACTLY))
+     }
+ 
+-    fun set(title: CharSequence?, summary: CharSequence?, expanded: Boolean) {
++    fun set(key: Any?, title: CharSequence?, summary: CharSequence?, expanded: Boolean) {
+         titleView.text = title
+         summaryView.text = summary
++        updateColors()
++        // the same group after a tap: its arrow is already turning, do not cut the animation short
++        if (key == boundKey && expanded == this.expanded) return
++        boundKey = key
+         this.expanded = expanded
+         arrowView.animate().cancel()
+         arrowView.rotation = if (expanded) 90f else 0f
+-        updateColors()
+     }
+ 
+     /** The arrow turns smoothly when the group opens or closes. */
+@@ -97,7 +101,7 @@ class AccordionHeaderCell(context: Context, private val resourcesProvider: Theme
+             adapter: UniversalAdapter?,
+             listView: UniversalRecyclerView?,
+         ) {
+-            (view as AccordionHeaderCell).set(item.text, item.subtext, item.checked)
++            (view as AccordionHeaderCell).set(item.`object`, item.text, item.subtext, item.checked)
+         }
+ 
+         override fun equals(a: UItem, b: UItem): Boolean = a.`object` == b.`object`
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
+index 965eec47..97cd7883 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
+@@ -102,6 +102,21 @@ public class ChatUtils {
+         return editedIcon;
+     }
+ 
++    private static CharSequence deletedIcon;
++
++    /** A bright red trash can that replaces the word "deleted" in the time line of a kept deleted message. */
++    public static CharSequence getDeletedIcon() {
++        if (deletedIcon == null) {
++            final SpannableStringBuilder icon = new SpannableStringBuilder("\u200D");
++            final ColoredImageSpan trash = new ColoredImageSpan(R.drawable.msg_delete);
++            trash.setSize(AndroidUtilities.dp(14));
++            trash.setOverrideColor(0xFFFF4D4F);
++            icon.setSpan(trash, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
++            deletedIcon = icon;
++        }
++        return deletedIcon;
++    }
++
+     public static CharSequence getChannelIcon() {
+         if (channelIcon == null) {
+             channelIcon = new SpannableStringBuilder("\u200D");
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 949b4193..21c2b51c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -16561,7 +16561,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+     public static CharSequence timeString(MessageObject current, MessageObject message, boolean edited, int editDate) {
+         CharSequence base = timeStringBase(current, message, edited, editDate);
+         if (base != null && base.length() > 0 && GhostStore.isDeleted(current)) {
+-            return new SpannableStringBuilder(getString(R.string.GhostDeletedMark)).append(" ").append(base);
++            return new SpannableStringBuilder(ChatUtils.getDeletedIcon()).append(" ").append(base);
+         }
+         return base;
+     }
+@@ -18932,7 +18932,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+     @SuppressLint("WrongCall")
+     @Override
+     protected void onDraw(Canvas canvas) {
+-        drawInternal(canvas);
++        // a message that was deleted on the server but kept here is drawn half transparent
++        if (ExteraConfig.getGhostFadeDeleted() && currentMessageObject != null && GhostStore.isDeleted(currentMessageObject)) {
++            final int margin = AndroidUtilities.dp(48);
++            final int save = canvas.saveLayerAlpha(-margin, -margin, getMeasuredWidth() + margin, getMeasuredHeight() + margin, 140);
++            drawInternal(canvas);
++            canvas.restoreToCount(save);
++        } else {
++            drawInternal(canvas);
++        }
+     }
+     public void drawInternal(Canvas canvas) {
+         if (currentMessageObject == null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+index 76757188..858ad8b4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+@@ -852,6 +852,7 @@ public class ReactionsLayoutInBubble {
+ 
+         public final ButtonBounce bounce;
+         private com.exteragram.messenger.utils.system.GlassMotion.Pulse glassPulse;
++        private boolean glassChecked;
+         private StarsReactionsSheet.Particles particles;
+ 
+         private RLottieDrawable starDrawable;
+@@ -1142,6 +1143,13 @@ public class ReactionsLayoutInBubble {
+                 canvas.scale(bounceScale, bounceScale, x + w / 2f, y + height / 2f);
+             }
+             float rad = ExteraConfig.getAvatarCorners(height, true);
++            if (!glassChecked) {
++                glassChecked = true;
++                // a reaction of mine that fades in as a brand new button
++                if (glassPulse == null && isSelected && !isSmall && !isTag && animationType == ANIMATION_TYPE_IN) {
++                    glassPulse = com.exteragram.messenger.utils.system.GlassMotion.startPulse();
++                }
++            }
+             if (glassPulse != null) {
+                 if (com.exteragram.messenger.utils.system.GlassMotion.drawPulse(canvas, glassPulse, AndroidUtilities.rectTmp, rad, lastDrawnTextColor)) {
+                     parentView.invalidate();
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index fbb393bd..38ab9fb8 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1640,4 +1640,6 @@
+     <string name="DeatewGlassInfo">Мягкое размытие и плавные затухания. Если анимации выключены в системе, ничего не проигрывается.</string>
+     <string name="DeatewTabPrewarm">Предзагрузка вкладок</string>
+     <string name="DeatewTabPrewarmInfo">После запуска в фоне собирает соседние вкладки (контакты, настройки, профиль), чтобы переключение не фризило. Занимает чуть больше памяти. Действует после перезапуска.</string>
++    <string name="GhostFadeDeleted">Затемнять удалённые сообщения</string>
++    <string name="GhostFadeDeletedInfo">Сохранённые удалённые сообщения полупрозрачные и помечены красной корзиной</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 1a5fdbb6..3e2fa263 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1686,4 +1686,6 @@
+     <string name="DeatewGlassInfo">Soft blur and smooth fades. Nothing plays when system animations are turned off.</string>
+     <string name="DeatewTabPrewarm">Preload tabs</string>
+     <string name="DeatewTabPrewarmInfo">Builds Chats neighbours (Contacts, Settings, Profile) in the background after launch, so switching tabs does not freeze. Uses a little more memory. Takes effect after restart.</string>
++    <string name="GhostFadeDeleted">Dim deleted messages</string>
++    <string name="GhostFadeDeletedInfo">Kept deleted messages are half transparent and marked with a red trash can</string>
+ </resources>

@@ -1,0 +1,925 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 0abc0cf5..18d0765b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -249,6 +249,10 @@ var neonTabs by BooleanPref(true)
+ var neonWaveform by BooleanPref(true)
+ var holographicMessages by BooleanPref(false)
+ var deatewStatsEnabled by BooleanPref(true)
++var glassPress by BooleanPref(true)
++var glassMessages by BooleanPref(true)
++var glassReactions by BooleanPref(true)
++var tabPrewarm by BooleanPref(true)
+ var deatewStatsPrivateOnly by BooleanPref(true)
+ var fullPlayer by BooleanPref(true)
+ var neonIcons by BooleanPref(true)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 0e9184ae..73391095 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -25,6 +25,11 @@ import androidx.annotation.StringRes
+ import androidx.collection.LongSparseArray
+ import androidx.core.util.Consumer
+ import androidx.recyclerview.widget.LinearLayoutManager
++import androidx.recyclerview.widget.RecyclerView
++import com.exteragram.messenger.preferences.appearance.AppearancePreferencesActivity
++import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
++import com.exteragram.messenger.preferences.components.AccordionHeaderCell
++import com.exteragram.messenger.utils.system.GlassMotion
+ import com.exteragram.messenger.preferences.utils.SettingsRegistry
+ import com.exteragram.messenger.utils.ui.ChatHeaderUiHelper
+ import com.exteragram.messenger.utils.ui.PopupUtils
+@@ -114,8 +119,33 @@ abstract class BasePreferencesActivity : BaseFragment() {
+ 
+         pinnedHeader = createPinnedHeader(context, simpleGlass.factory)
+ 
+-        listView = UniversalRecyclerView(this, ::fillItems, ::onClick, ::onLongClick).apply {
++        listView = UniversalRecyclerView(
++            this,
++            { items, adapter ->
++                fillItems(items, adapter)
++                if (useAccordions()) applyAccordions(items)
++            },
++            { item, view, position, x, y ->
++                if (item.instanceOf(AccordionHeaderCell.Factory::class.java)) {
++                    toggleAccordion(item, view)
++                } else {
++                    onClick(item, view, position, x, y)
++                }
++            },
++            ::onLongClick
++        ).apply {
+             setSections()
++            addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
++                override fun onChildViewAttachedToWindow(view: View) {
++                    val type = getChildViewHolder(view)?.itemViewType ?: return
++                    val skip = type == UniversalAdapter.VIEW_TYPE_SHADOW || type == UniversalAdapter.VIEW_TYPE_SPACE ||
++                        type == UniversalAdapter.VIEW_TYPE_CUSTOM || UniversalAdapter.isHeader(type) ||
++                        UItem.findFactory(type)?.isShadow == true
++                    if (!skip) GlassMotion.attachPress(view)
++                }
++
++                override fun onChildViewDetachedFromWindow(view: View) {}
++            })
+             if (needHideTitle()) actionBar.setAdaptiveBackground(this, true)
+             adapter.setApplyBackground(false)
+             setClipToPadding(false)
+@@ -200,8 +230,75 @@ abstract class BasePreferencesActivity : BaseFragment() {
+ 
+     protected open fun initializeOptionStrings() {}
+ 
++    // ---------------------------------------------------------------- accordions
++
++    private val accordionPrefs by lazy {
++        org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("deatew_accordions", Context.MODE_PRIVATE)
++    }
++
++    /** group key of every item, filled on each rebuild, including items of collapsed groups */
++    private val groupOfItem = HashMap<Int, String>()
++
++    /** Screens whose sub-headers ("Messages", "Stickers"...) turn into collapsible groups. */
++    protected open fun useAccordions(): Boolean = javaClass in ACCORDION_SCREENS
++
++    private fun isExpanded(key: String) = accordionPrefs.getBoolean(key, false)
++
++    private fun applyAccordions(items: ArrayList<UItem>) {
++        groupOfItem.clear()
++        if (items.count { it.viewType == UniversalAdapter.VIEW_TYPE_HEADER } < 2) return
++        val result = ArrayList<UItem>(items.size)
++        var i = 0
++        while (i < items.size) {
++            val item = items[i]
++            if (item.viewType != UniversalAdapter.VIEW_TYPE_HEADER || item.text.isNullOrEmpty()) {
++                result.add(item)
++                i++
++                continue
++            }
++            var end = i + 1
++            while (end < items.size && items[end].viewType != UniversalAdapter.VIEW_TYPE_SHADOW &&
++                items[end].viewType != UniversalAdapter.VIEW_TYPE_HEADER
++            ) end++
++            val body = items.subList(i + 1, end)
++            val key = "${javaClass.simpleName}|${item.text}"
++            body.forEach { if (it.id != 0) groupOfItem[it.id] = key }
++
++            val expanded = isExpanded(key)
++            val rows = body.filter { it.viewType != UniversalAdapter.VIEW_TYPE_CUSTOM }
++            val switches = rows.filter { it.viewType == UniversalAdapter.VIEW_TYPE_CHECK }
++            val summary = if (switches.isNotEmpty()) "${switches.count { it.checked }}/${switches.size}" else rows.size.toString()
++            result.add(AccordionHeaderCell.Factory.of(key, item.text, summary, expanded))
++            if (expanded) {
++                result.addAll(body)
++                if (end < items.size) result.add(items[end])
++            } else if (end < items.size) {
++                // a collapsed group keeps only its separator, without the hint text of the last row
++                val tail = items[end]
++                result.add(if (tail.viewType == UniversalAdapter.VIEW_TYPE_SHADOW && !tail.text.isNullOrEmpty()) UItem.asShadow() else tail)
++            }
++            i = if (end < items.size && items[end].viewType == UniversalAdapter.VIEW_TYPE_SHADOW) end + 1 else end
++        }
++        items.clear()
++        items.addAll(result)
++    }
++
++    private fun toggleAccordion(item: UItem, view: View?) {
++        val key = item.`object` as? String ?: return
++        val now = !isExpanded(key)
++        accordionPrefs.edit().putBoolean(key, now).apply()
++        (view as? AccordionHeaderCell)?.animateExpanded(now)
++        listView.adapter.update(true)
++    }
++
+     fun scrollToItem(itemId: Int) {
+         if (!::listView.isInitialized) return
++        groupOfItem[itemId]?.let { key ->
++            if (!isExpanded(key)) {
++                accordionPrefs.edit().putBoolean(key, true).apply()
++                listView.adapter.update(false)
++            }
++        }
+         val position = listView.findPositionByItemId(itemId)
+         if (position in 0 until (listView.adapter?.itemCount ?: 0)) {
+             layoutManager.scrollToPositionWithOffset(position, dp(80f))
+@@ -488,4 +585,18 @@ abstract class BasePreferencesActivity : BaseFragment() {
+         showDivider?.let { showDivider(it) }
+         prioritizeTitleOverValue?.let { prioritizeTitleOverValue(it) }
+     }
++
++    private companion object {
++        /** Settings screens where sub-headers become collapsible groups. */
++        val ACCORDION_SCREENS: Set<Class<*>> = setOf(
++            ChatsPreferencesActivity::class.java,
++            GeneralPreferencesActivity::class.java,
++            AppearancePreferencesActivity::class.java,
++            DeatewAyuActivity::class.java,
++            DeatewLookActivity::class.java,
++            DeatewGeneralActivity::class.java,
++            DeatewControlCenterActivity::class.java,
++            OtherPreferencesActivity::class.java,
++        )
++    }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+index 669356de..8692d049 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+@@ -62,7 +62,8 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         BACKUP_EXPORT,
+         TRACKED_CHATS,
+         TYPING_ENTRIES,
+-        BUILD;
++        BUILD,
++        TAB_PREWARM;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -157,6 +158,7 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         items.add(uCheck(ControlItem.DATA_SAVER, getString(R.string.DeatewDataSaver), downloadSpeedBoost == 0 && !uploadSpeedBoost, getString(R.string.DeatewDataSaverInfo), linkAlias = "deatewDataSaver"))
+         items.add(uCheck(ControlItem.HEAP_MONITOR, getString(R.string.DeatewHeapMonitor), heapMonitorEnabled, getString(R.string.DeatewHeapMonitorInfo), linkAlias = "heapMonitorEnabled"))
+         items.add(uCheck(ControlItem.LOAD_MONITOR, getString(R.string.DeatewLoadMonitor), loadMonitorEnabled, getString(R.string.DeatewLoadMonitorInfo), linkAlias = "loadMonitorEnabled"))
++        items.add(uCheck(ControlItem.TAB_PREWARM, getString(R.string.DeatewTabPrewarm), tabPrewarm, getString(R.string.DeatewTabPrewarmInfo), linkAlias = "tabPrewarm"))
+         items.add(uCheck(ControlItem.FREEZE_MONITOR, getString(R.string.DeatewFreezeMonitor), freezeMonitorEnabled, getString(R.string.DeatewFreezeMonitorInfo), linkAlias = "freezeMonitorEnabled"))
+         items.add(UItem.asShadow())
+ 
+@@ -219,6 +221,7 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+             ControlItem.HEAP_MONITOR -> toggleBooleanSettingAndRefresh(item) { HeapMonitor.setEnabled(it) }
+             ControlItem.LOAD_MONITOR -> toggleBooleanSettingAndRefresh(item) { LoadMonitor.setEnabled(it) }
+             ControlItem.FREEZE_MONITOR -> toggleBooleanSettingAndRefresh(item) { FreezeMonitor.setEnabled(it) }
++            ControlItem.TAB_PREWARM -> toggleBooleanSettingAndRefresh(item) { tabPrewarm = it }
+             ControlItem.MEMORY, ControlItem.CACHE, ControlItem.TRACKED_CHATS, ControlItem.TYPING_ENTRIES, ControlItem.BUILD -> listView.adapter.update(true)
+             ControlItem.CACHE_CLEAR -> clearCache()
+             ControlItem.CLEAR_TYPING_LOG -> confirm(R.string.GhostTypingLogClear, R.string.GhostTypingLogClearConfirm) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index aa97a726..f18c1db7 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -68,7 +68,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         NEON_GLOW,
+         NEON_WIDTH,
+         NEON_SWAP,
+-        THEME_SCHEDULE;
++        THEME_SCHEDULE,
++        GLASS_PRESS,
++        GLASS_MESSAGES,
++        GLASS_REACTIONS;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -165,6 +168,12 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(uButton(LookItem.NEON_WIDTH, getString(R.string.DeatewNeonWidth), value = widthNames()[neonLineWidth.coerceIn(0, 2)], linkAlias = "neonWidth"))
+         items.add(uCheck(LookItem.NEON_SWAP, getString(R.string.DeatewNeonSwap), neonSwapColors, linkAlias = "neonSwap"))
+         items.add(UItem.asShadow())
++        items.add(UItem.asHeader(getString(R.string.DeatewGlassTitle)))
++        items.add(uCheck(LookItem.GLASS_PRESS, getString(R.string.DeatewGlassPress), glassPress, linkAlias = "glassPress"))
++        items.add(uCheck(LookItem.GLASS_MESSAGES, getString(R.string.DeatewGlassMessages), glassMessages, subtext = getString(R.string.DeatewGlassMessagesInfo), linkAlias = "glassMessages"))
++        items.add(uCheck(LookItem.GLASS_REACTIONS, getString(R.string.DeatewGlassReactions), glassReactions, linkAlias = "glassReactions"))
++        items.add(UItem.asShadow(getString(R.string.DeatewGlassInfo)))
++
+         items.add(UItem.asHeader(getString(R.string.DeatewLiveNeon)))
+         items.add(uCheck(LookItem.LIVE_TYPING, getString(R.string.DeatewLiveTyping), neonPulseOnTyping, linkAlias = "neonLiveTyping"))
+         items.add(uCheck(LookItem.LIVE_SEND, getString(R.string.DeatewLiveSend), neonFlashOnSend, linkAlias = "neonLiveSend"))
+@@ -218,6 +227,9 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 redraw()
+             }
+             LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
++            LookItem.GLASS_PRESS -> toggleBooleanSettingAndRefresh(item) { glassPress = it }
++            LookItem.GLASS_MESSAGES -> toggleBooleanSettingAndRefresh(item) { glassMessages = it }
++            LookItem.GLASS_REACTIONS -> toggleBooleanSettingAndRefresh(item) { glassReactions = it }
+             LookItem.LIVE_SEND -> toggleBooleanSettingAndRefresh(item) { neonFlashOnSend = it }
+             LookItem.LIVE_BREATH -> toggleBooleanSettingAndRefresh(item) { neonBreathing = it }
+             LookItem.AVATAR_RING -> toggleBooleanSettingAndRefresh(item) { neonAvatarRing = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt
+new file mode 100644
+index 00000000..c8bcfeb7
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/AccordionHeaderCell.kt
+@@ -0,0 +1,125 @@
++/*
++
++ Header of a collapsible group of settings: title, a short summary and an arrow that turns.
++
++*/
++
++package com.exteragram.messenger.preferences.components
++
++import android.content.Context
++import android.text.TextUtils
++import android.util.TypedValue
++import android.view.Gravity
++import android.view.View
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.TextView
++import com.exteragram.messenger.utils.system.GlassMotion
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.messenger.AndroidUtilities.dp
++import org.telegram.messenger.R
++import org.telegram.ui.ActionBar.Theme
++import org.telegram.ui.Components.LayoutHelper
++import org.telegram.ui.Components.RecyclerListView
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++import org.telegram.ui.Components.UniversalRecyclerView
++
++class AccordionHeaderCell(context: Context, private val resourcesProvider: Theme.ResourcesProvider?) : FrameLayout(context) {
++
++    private val titleView = TextView(context).apply {
++        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
++        typeface = AndroidUtilities.bold()
++        maxLines = 1
++        ellipsize = TextUtils.TruncateAt.END
++        gravity = Gravity.CENTER_VERTICAL or Gravity.LEFT
++    }
++    private val summaryView = TextView(context).apply {
++        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
++        maxLines = 1
++        gravity = Gravity.CENTER_VERTICAL or Gravity.RIGHT
++    }
++    private val arrowView = ImageView(context).apply {
++        setImageResource(R.drawable.msg_arrowright)
++        scaleType = ImageView.ScaleType.CENTER
++    }
++
++    private var expanded = false
++
++    init {
++        addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat(), Gravity.FILL, 21f, 0f, 96f, 0f))
++        addView(summaryView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT.toFloat(), Gravity.RIGHT or Gravity.CENTER_VERTICAL, 0f, 0f, 44f, 0f))
++        addView(arrowView, LayoutHelper.createFrame(24, 24f, Gravity.RIGHT or Gravity.CENTER_VERTICAL, 0f, 0f, 14f, 0f))
++        setBackground(Theme.getSelectorDrawable(false))
++        updateColors()
++    }
++
++    private fun updateColors() {
++        titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader, resourcesProvider))
++        summaryView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider))
++        arrowView.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider), android.graphics.PorterDuff.Mode.SRC_IN)
++    }
++
++    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
++        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(44f), MeasureSpec.EXACTLY))
++    }
++
++    fun set(title: CharSequence?, summary: CharSequence?, expanded: Boolean) {
++        titleView.text = title
++        summaryView.text = summary
++        this.expanded = expanded
++        arrowView.animate().cancel()
++        arrowView.rotation = if (expanded) 90f else 0f
++        updateColors()
++    }
++
++    /** The arrow turns smoothly when the group opens or closes. */
++    fun animateExpanded(expanded: Boolean) {
++        this.expanded = expanded
++        arrowView.animate().cancel()
++        arrowView.animate().rotation(if (expanded) 90f else 0f).setDuration(320).setInterpolator(GlassMotion.SOFT).start()
++    }
++
++    class Factory : UItem.UItemFactory<AccordionHeaderCell>() {
++
++        override fun createView(
++            context: Context,
++            listView: RecyclerListView?,
++            currentAccount: Int,
++            classGuid: Int,
++            resourcesProvider: Theme.ResourcesProvider?,
++        ): AccordionHeaderCell = AccordionHeaderCell(context, resourcesProvider)
++
++        override fun bindView(
++            view: View,
++            item: UItem,
++            divider: Boolean,
++            adapter: UniversalAdapter?,
++            listView: UniversalRecyclerView?,
++        ) {
++            (view as AccordionHeaderCell).set(item.text, item.subtext, item.checked)
++        }
++
++        override fun equals(a: UItem, b: UItem): Boolean = a.`object` == b.`object`
++
++        override fun contentsEquals(a: UItem, b: UItem): Boolean =
++            a.`object` == b.`object` && a.checked == b.checked && TextUtils.equals(a.text, b.text) && TextUtils.equals(a.subtext, b.subtext)
++
++        companion object {
++            init {
++                setup(Factory())
++            }
++
++            /** [key] identifies the group, [expanded] is its current state. */
++            @JvmStatic
++            fun of(key: String, title: CharSequence?, summary: CharSequence?, expanded: Boolean): UItem =
++                UItem.ofFactory(Factory::class.java).apply {
++                    id = 0x7A000000 or (key.hashCode() and 0x00FFFFFF)
++                    `object` = key
++                    text = title
++                    subtext = summary
++                    checked = expanded
++                }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/AppRestarter.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/AppRestarter.java
+new file mode 100644
+index 00000000..ee1d8083
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/AppRestarter.java
+@@ -0,0 +1,28 @@
++/*
++
++ One-tap restart of the app (long press on the Settings tab).
++
++*/
++
++package com.exteragram.messenger.utils.system;
++
++import android.content.Context;
++import android.content.Intent;
++
++public final class AppRestarter {
++
++    private AppRestarter() {
++    }
++
++    /** Starts the launcher activity in a fresh task and ends the current process. */
++    public static void restart(Context context) {
++        final Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
++        if (launch == null || launch.getComponent() == null) {
++            return;
++        }
++        final Intent main = Intent.makeRestartActivityTask(launch.getComponent());
++        main.setPackage(context.getPackageName());
++        context.startActivity(main);
++        Runtime.getRuntime().exit(0);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+new file mode 100644
+index 00000000..89928a0b
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+@@ -0,0 +1,190 @@
++/*
++
++ "Glass" animations: soft blur-in, smooth fades and gentle press feedback.
++ Every effect is skipped when it is switched off in Appearance or when the system
++ animation scale is 0 ("Remove animations").
++
++*/
++
++package com.exteragram.messenger.utils.system;
++
++import android.animation.Animator;
++import android.animation.AnimatorListenerAdapter;
++import android.animation.ValueAnimator;
++import android.annotation.SuppressLint;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.RenderEffect;
++import android.graphics.Shader;
++import android.os.Build;
++import android.os.SystemClock;
++import android.provider.Settings;
++import android.view.MotionEvent;
++import android.view.View;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.R;
++import org.telegram.ui.Components.CubicBezierInterpolator;
++
++public final class GlassMotion {
++
++    private GlassMotion() {
++    }
++
++    /** Ease with a long soft tail: the "glass" feel. */
++    public static final CubicBezierInterpolator SOFT = CubicBezierInterpolator.EASE_OUT_QUINT;
++
++    private static float systemScale = -1f;
++    private static long systemScaleCheckedAt;
++
++    /** System "animator duration scale", re-read at most once every few seconds. */
++    private static boolean systemAnimationsOn() {
++        final long now = SystemClock.uptimeMillis();
++        if (systemScale < 0 || now - systemScaleCheckedAt > 5000) {
++            systemScaleCheckedAt = now;
++            try {
++                systemScale = Settings.Global.getFloat(ApplicationLoader.applicationContext.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
++            } catch (Throwable e) {
++                systemScale = 1f;
++            }
++        }
++        return systemScale > 0f;
++    }
++
++    public static boolean pressEnabled() {
++        return ExteraConfig.getGlassPress() && systemAnimationsOn();
++    }
++
++    public static boolean messagesEnabled() {
++        return ExteraConfig.getGlassMessages() && systemAnimationsOn() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
++    }
++
++    public static boolean reactionsEnabled() {
++        return ExteraConfig.getGlassReactions() && systemAnimationsOn();
++    }
++
++    // ---------------------------------------------------------------- press
++
++    /**
++     * Gentle scale on touch. The listener only observes the touch (it returns false), so clicks,
++     * long clicks and scrolling keep working. Safe to call many times for the same view.
++     */
++    @SuppressLint("ClickableViewAccessibility")
++    public static void attachPress(View view) {
++        if (view == null || view.getTag(R.id.deatew_press_tag) != null) {
++            return;
++        }
++        view.setTag(R.id.deatew_press_tag, Boolean.TRUE);
++        view.setOnTouchListener((v, event) -> {
++            switch (event.getActionMasked()) {
++                case MotionEvent.ACTION_DOWN:
++                    if (pressEnabled()) {
++                        final float target = v.getWidth() > AndroidUtilities.dp(220) ? 0.985f : 0.93f;
++                        v.animate().cancel();
++                        v.animate().scaleX(target).scaleY(target).setDuration(140).setInterpolator(SOFT).start();
++                    }
++                    break;
++                case MotionEvent.ACTION_UP:
++                case MotionEvent.ACTION_CANCEL:
++                    if (v.getScaleX() != 1f || v.getScaleY() != 1f) {
++                        v.animate().cancel();
++                        v.animate().scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(SOFT).start();
++                    }
++                    break;
++                default:
++                    break;
++            }
++            return false;
++        });
++    }
++
++    // ------------------------------------------------------------- messages
++
++    /** A message that just appeared comes into focus: blur fades out (Android 12+). */
++    public static void messageEnter(View view, boolean outgoing) {
++        if (view == null || !messagesEnabled()) {
++            return;
++        }
++        applyBlurIn(view, AndroidUtilities.dp(outgoing ? 8 : 14), outgoing ? 320 : 420);
++    }
++
++    @SuppressLint("NewApi")
++    private static void applyBlurIn(View view, float maxRadius, long duration) {
++        final ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
++        animator.setDuration(duration);
++        animator.setInterpolator(SOFT);
++        animator.addUpdateListener(a -> setBlur(view, maxRadius * (float) a.getAnimatedValue()));
++        animator.addListener(new AnimatorListenerAdapter() {
++            @Override
++            public void onAnimationEnd(Animator animation) {
++                clearBlur(view);
++            }
++
++            @Override
++            public void onAnimationCancel(Animator animation) {
++                clearBlur(view);
++            }
++        });
++        animator.start();
++    }
++
++    @SuppressLint("NewApi")
++    private static void setBlur(View view, float radius) {
++        if (radius < 0.5f) {
++            view.setRenderEffect(null);
++        } else {
++            view.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
++        }
++    }
++
++    @SuppressLint("NewApi")
++    private static void clearBlur(View view) {
++        view.setRenderEffect(null);
++    }
++
++    // ------------------------------------------------------------ reactions
++
++    /** A soft ring that spreads from a reaction button and fades. Drawn by the button itself. */
++    public static final class Pulse {
++        private static final long DURATION = 560;
++        private final long start = SystemClock.uptimeMillis();
++
++        public float progress() {
++            return Math.min(1f, (SystemClock.uptimeMillis() - start) / (float) DURATION);
++        }
++
++        public boolean finished() {
++            return progress() >= 1f;
++        }
++    }
++
++    public static Pulse startPulse() {
++        return reactionsEnabled() ? new Pulse() : null;
++    }
++
++    private static final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final RectF ringRect = new RectF();
++
++    /** Draws the ring around [bounds]; returns true while the effect still runs (keep invalidating). */
++    public static boolean drawPulse(Canvas canvas, Pulse pulse, RectF bounds, float radius, int color) {
++        if (pulse == null || pulse.finished()) {
++            return false;
++        }
++        final float p = SOFT.getInterpolation(pulse.progress());
++        final float spread = AndroidUtilities.dp(12) * p;
++        ringRect.set(bounds.left - spread, bounds.top - spread, bounds.right + spread, bounds.bottom + spread);
++        final int alpha = (int) (110 * (1f - p));
++        ringPaint.setStyle(Paint.Style.FILL);
++        ringPaint.setColor((color & 0x00FFFFFF) | (alpha / 3 << 24));
++        canvas.drawRoundRect(ringRect, radius + spread, radius + spread, ringPaint);
++        ringPaint.setStyle(Paint.Style.STROKE);
++        ringPaint.setStrokeWidth(AndroidUtilities.dp(1.5f));
++        ringPaint.setColor((color & 0x00FFFFFF) | (alpha << 24));
++        canvas.drawRoundRect(ringRect, radius + spread, radius + spread, ringPaint);
++        return true;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+index 6ab13110..76757188 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Reactions/ReactionsLayoutInBubble.java
+@@ -851,6 +851,7 @@ public class ReactionsLayoutInBubble {
+         private final Theme.ResourcesProvider resourcesProvider;
+ 
+         public final ButtonBounce bounce;
++        private com.exteragram.messenger.utils.system.GlassMotion.Pulse glassPulse;
+         private StarsReactionsSheet.Particles particles;
+ 
+         private RLottieDrawable starDrawable;
+@@ -913,6 +914,16 @@ public class ReactionsLayoutInBubble {
+             }
+             imageReceiver.setParentView(parentView);
+             isSelected = reactionCount.chosen;
++            if (reuseFrom != null && isSelected && !reuseFrom.isSelected && !isSmall && !isTag) {
++                // glass: a soft ring and a short squeeze when a reaction becomes yours
++                glassPulse = com.exteragram.messenger.utils.system.GlassMotion.startPulse();
++                if (glassPulse != null) {
++                    bounce.setPressed(true);
++                    AndroidUtilities.runOnUIThread(() -> bounce.setPressed(false), 110);
++                }
++            } else if (reuseFrom != null && reuseFrom.glassPulse != null && !reuseFrom.glassPulse.finished()) {
++                glassPulse = reuseFrom.glassPulse;
++            }
+             counterDrawable.updateVisibility = false;
+             counterDrawable.shortFormat = true;
+ 
+@@ -1131,6 +1142,13 @@ public class ReactionsLayoutInBubble {
+                 canvas.scale(bounceScale, bounceScale, x + w / 2f, y + height / 2f);
+             }
+             float rad = ExteraConfig.getAvatarCorners(height, true);
++            if (glassPulse != null) {
++                if (com.exteragram.messenger.utils.system.GlassMotion.drawPulse(canvas, glassPulse, AndroidUtilities.rectTmp, rad, lastDrawnTextColor)) {
++                    parentView.invalidate();
++                } else {
++                    glassPulse = null;
++                }
++            }
+             if (getDrawServiceShaderBackground() > 0 && !drawBgOnlyIfChosen) {
+                 Paint paint1 = Theme.getThemePaint(Theme.key_paint_chatActionBackground, resourcesProvider);
+                 Paint paint2 = Theme.getThemePaint(Theme.key_paint_chatActionBackgroundDarken, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index 466f8ab2..a0056654 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -724,6 +724,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+                 MainMenuHelper.createPluginContextData(currentAccount, pluginContextFragment)
+         );
+ 
++        io.add(R.drawable.msg_retry, getString(R.string.DeatewRestartApp), () -> com.exteragram.messenger.utils.system.AppRestarter.restart(getContext() != null ? getContext() : ApplicationLoader.applicationContext));
++
+         final boolean isCurrentThemeDark = resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark();
+         io.add(
+                 isCurrentThemeDark ? R.drawable.menu_day_mode_24 : R.drawable.menu_night_mode_24,
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 22827149..d945257d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -241,6 +241,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+     }
+ 
+     private NotificationCenter.ObserversGroup observersGroup;
++    private final ArrayList<NotificationCenter.ObserversGroup> accountObservers = new ArrayList<>();
+ 
+     @Override
+     public boolean onFragmentCreate() {
+@@ -255,6 +256,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             .add(NotificationCenter.starBalanceUpdated)
+             .add(NotificationCenter.newSuggestionsAvailable);
+ 
++        // unread badges of the account list: the counters are posted by each account's own center
++        for (NotificationCenter.ObserversGroup group : accountObservers) {
++            group.removeAllObservers();
++        }
++        accountObservers.clear();
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (UserConfig.getInstance(a).isClientActivated()) {
++                accountObservers.add(NotificationCenter.getInstance(a).createObserversGroup(this).add(NotificationCenter.dialogsUnreadCounterChanged));
++            }
++        }
++
+         if (arguments != null) {
+             hasMainTabs = arguments.getBoolean("hasMainTabs", false);
+         }
+@@ -565,11 +577,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             observersGroup.removeAllObservers();
+             observersGroup = null;
+         }
++        for (NotificationCenter.ObserversGroup group : accountObservers) {
++            group.removeAllObservers();
++        }
++        accountObservers.clear();
+         if (imageUpdater != null) {
+             imageUpdater.clear();
+         }
+     }
+ 
++    private void refreshAccountCells() {
++        if (listView == null) return;
++        for (int i = 0; i < listView.getChildCount(); i++) {
++            final View child = listView.getChildAt(i);
++            if (child instanceof AccountCell) {
++                ((AccountCell) child).refresh();
++            }
++        }
++    }
++
+     @Override
+     public void didReceivedNotification(int id, int account, Object... args) {
+         if (id == NotificationCenter.starBalanceUpdated) {
+@@ -583,6 +609,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             if (listView != null) {
+                 listView.adapter.update(true);
+             }
++        } else if (id == NotificationCenter.dialogsUnreadCounterChanged) {
++            refreshAccountCells();
+         }
+     }
+ 
+@@ -788,7 +816,20 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         }
+     }
+ 
+-    private ArrayList<Integer> accountNumbers = new ArrayList<>();
++    private static final int ACCOUNT_ITEM_BASE = 1000;
++    private final ArrayList<Integer> accountNumbers = new ArrayList<>();
++
++    /** Every other logged in account, oldest login first (the current one is in the header). */
++    private void updateAccounts() {
++        accountNumbers.clear();
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
++                accountNumbers.add(a);
++            }
++        }
++        Collections.sort(accountNumbers, (o1, o2) -> Long.compare(UserConfig.getInstance(o1).loginTime, UserConfig.getInstance(o2).loginTime));
++    }
++
+     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+         if (searchItem.isSearchFieldVisible2()) {
+             items.add(UItem.asSpace(ActionBar.getCurrentActionBarHeight()));
+@@ -851,6 +892,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             items.add(UItem.asShadow(null));
+         }
+ 
++        updateAccounts();
++        if (!accountNumbers.isEmpty()) {
++            items.add(UItem.asHeader(getString(R.string.SettingsAccounts)));
++            for (int i = 0; i < accountNumbers.size(); ++i) {
++                items.add(AccountCell.Factory.of(ACCOUNT_ITEM_BASE + i, accountNumbers.get(i)));
++            }
++            items.add(UItem.asShadow(null));
++        }
++
+         items.add(SettingCell.Factory.of(-1, 0xFF8B3DF0, 0xFF6E2DD2, R.drawable.deatew_monochrome, "DeatewGram"));
+ 
+         items.add(UItem.asShadow(null));
+@@ -989,6 +1039,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             }
+             return;
+         }
++        if (item.instanceOf(AccountCell.Factory.class)) {
++            if (LaunchActivity.instance != null) {
++                LaunchActivity.instance.switchToAccount(item.intValue, true);
++            }
++            return;
++        }
+         switch (item.id) {
+             case -1:
+                 presentSettingFragment(new com.exteragram.messenger.preferences.DeatewPreferencesActivity());
+@@ -1259,7 +1315,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             colors.add(Theme.key_profile_verifiedBackground);
+         }
+ 
++        private int boundAccount = -1;
++
++        public void refresh() {
++            if (boundAccount >= 0) {
++                set(boundAccount);
++            }
++        }
++
+         public void set(int account) {
++            boundAccount = account;
+             final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+ 
+             avatarDrawable.setInfo(account, user);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+index c961cc77..aedb8d52 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat;
+ 
+ import com.exteragram.messenger.config.BottomNavigationBar;
+ 
++import org.telegram.messenger.SharedConfig;
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.ui.ActionBar.ActionBar;
+ import org.telegram.ui.ActionBar.BaseFragment;
+@@ -139,9 +140,72 @@ public abstract class ViewPagerActivity extends BaseFragment {
+ 
+         fragmentView = contentView;
+         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
++        schedulePrewarm();
+         return fragmentView;
+     }
+ 
++    private boolean prewarmScheduled;
++    private int prewarmIndex;
++
++    /**
++     * Pages are created when the user first swipes to them, which freezes the swipe. After launch the
++     * pages that are not built yet are built one by one in the background instead, using the same code
++     * path as bindView(). Skipped on weak devices and when it is switched off in Control Center.
++     */
++    private void schedulePrewarm() {
++        if (prewarmScheduled || !com.exteragram.messenger.ExteraConfig.getTabPrewarm()
++                || SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW) {
++            return;
++        }
++        prewarmScheduled = true;
++        AndroidUtilities.runOnUIThread(this::prewarmNext, 1800);
++    }
++
++    private void prewarmNext() {
++        if (viewPager == null || isFinishing() || getParentLayout() == null) {
++            return;
++        }
++        while (prewarmIndex < getFragmentsCount()) {
++            final int position = prewarmIndex++;
++            final FragmentState existing = fragmentsArr.get(position);
++            if (existing != null && existing.fragment.getFragmentView() != null) {
++                continue;
++            }
++            try {
++                prewarmFragmentAt(position);
++            } catch (Throwable e) {
++                FileLog.e(e);
++            }
++            AndroidUtilities.runOnUIThread(this::prewarmNext, 700);
++            return;
++        }
++    }
++
++    private void prewarmFragmentAt(int position) {
++        FragmentState state = fragmentsArr.get(position);
++        final BaseFragment fragment;
++        if (state != null) {
++            fragment = state.fragment;
++        } else {
++            fragment = createBaseFragmentAt(position);
++            if (fragment == null) {
++                return;
++            }
++            state = new FragmentState(fragment);
++            fragmentsArr.put(position, state);
++        }
++        if (!state.onCreateCalled) {
++            fragment.onFragmentCreate();
++            state.onCreateCalled = true;
++        }
++        fragment.setParentLayout(getParentLayout());
++        fragment.setSimpleMenuOverlayHost(this);
++        if (fragment.getFragmentView() == null) {
++            fragment.performCreateView(getContext());
++            fragment.setTitleOverlayText(titleOverlay, titleOverlayId, titleOverlayAction);
++        }
++    }
++
+     protected void putFragmentAtPosition(int position, BaseFragment fragment) {
+         fragmentsArr.put(position, new FragmentState(fragment));
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+index 21e40519..0df08999 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+@@ -367,6 +367,9 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+                 activity.getChatActivityEnterView().startMessageTransition();
+             }
+         }
++        if (chatMessageCell != null && chatMessageCell.getMessageObject() != null) {
++            com.exteragram.messenger.utils.system.GlassMotion.messageEnter(chatMessageCell, chatMessageCell.getMessageObject().isOutOwner());
++        }
+         animation.translationY(0).setDuration(getMoveDuration())
+                 .setInterpolator(translationInterpolator)
+                 .setListener(new AnimatorListenerAdapter() {
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 0a3faf1e..fbb393bd 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1631,4 +1631,13 @@
+     <string name="DeatewTrackedChats">Чатов в статистике</string>
+     <string name="DeatewTypingEntries">Записей в журнале набора</string>
+     <string name="DeatewBuild">Сборка</string>
++    <string name="DeatewRestartApp">Перезапустить приложение</string>
++    <string name="DeatewGlassTitle">Анимации «Стекло»</string>
++    <string name="DeatewGlassPress">Нажатия на кнопки и переключатели</string>
++    <string name="DeatewGlassMessages">Отправка и получение сообщений</string>
++    <string name="DeatewGlassMessagesInfo">Сообщения появляются из размытия (Android 12 и новее)</string>
++    <string name="DeatewGlassReactions">Реакции</string>
++    <string name="DeatewGlassInfo">Мягкое размытие и плавные затухания. Если анимации выключены в системе, ничего не проигрывается.</string>
++    <string name="DeatewTabPrewarm">Предзагрузка вкладок</string>
++    <string name="DeatewTabPrewarmInfo">После запуска в фоне собирает соседние вкладки (контакты, настройки, профиль), чтобы переключение не фризило. Занимает чуть больше памяти. Действует после перезапуска.</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/deatew_ids.xml b/TMessagesProj/src/main/res/values/deatew_ids.xml
+new file mode 100644
+index 00000000..f6dcea2f
+--- /dev/null
++++ b/TMessagesProj/src/main/res/values/deatew_ids.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <item name="deatew_press_tag" type="id" />
++</resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index ee4dd9c3..1a5fdbb6 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1677,4 +1677,13 @@
+     <string name="DeatewTrackedChats">Chats in statistics</string>
+     <string name="DeatewTypingEntries">Typing log entries</string>
+     <string name="DeatewBuild">Build</string>
++    <string name="DeatewRestartApp">Restart app</string>
++    <string name="DeatewGlassTitle">Glass animations</string>
++    <string name="DeatewGlassPress">Taps on buttons and switches</string>
++    <string name="DeatewGlassMessages">Sending and receiving messages</string>
++    <string name="DeatewGlassMessagesInfo">Messages come into focus: the blur fades out (Android 12 and newer)</string>
++    <string name="DeatewGlassReactions">Reactions</string>
++    <string name="DeatewGlassInfo">Soft blur and smooth fades. Nothing plays when system animations are turned off.</string>
++    <string name="DeatewTabPrewarm">Preload tabs</string>
++    <string name="DeatewTabPrewarmInfo">Builds Chats neighbours (Contacts, Settings, Profile) in the background after launch, so switching tabs does not freeze. Uses a little more memory. Takes effect after restart.</string>
+ </resources>
