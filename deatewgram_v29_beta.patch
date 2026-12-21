@@ -1,0 +1,628 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index c8321f39..93b380a5 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -244,6 +244,9 @@ abstract class BasePreferencesActivity : BaseFragment() {
+     /** Screens whose sub-headers ("Messages", "Stickers"...) turn into collapsible groups. */
+     protected open fun useAccordions(): Boolean = javaClass in ACCORDION_SCREENS
+ 
++    /** A screen opened with only a part of its groups must not register its own search entries. */
++    protected open fun skipSearchIndex(): Boolean = false
++
+     private fun isExpanded(key: String) = accordionPrefs.getBoolean(key, false)
+ 
+     private fun applyAccordions(items: ArrayList<UItem>) {
+@@ -536,7 +539,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
+         setChecked(checked)
+         if (icon != 0) iconResId = icon
+         if (checkBoxIcon != 0) setCheckBoxIcon(checkBoxIcon)
+-        if (searchable) setSearchable(this@BasePreferencesActivity)
++        if (searchable && !skipSearchIndex()) setSearchable(this@BasePreferencesActivity)
+         linkAlias?.let { setLinkAlias(it, this@BasePreferencesActivity) }
+     }
+ 
+@@ -604,6 +607,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
+             DeatewGeneralActivity::class.java,
+             DeatewControlCenterActivity::class.java,
+             OtherPreferencesActivity::class.java,
++            DeatewHubActivity::class.java,
+         )
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+index 08e4eeb3..f040e268 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+@@ -26,7 +26,13 @@ import org.telegram.tgnet.ConnectionsManager
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ 
+-class DeatewGeneralActivity : BasePreferencesActivity() {
++/** [only] is 0 for the whole screen, ONLY_BASIC or ONLY_NETWORK for one of its two groups. */
++class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0) : BasePreferencesActivity() {
++
++    companion object {
++        const val ONLY_BASIC = 1
++        const val ONLY_NETWORK = 2
++    }
+ 
+     enum class BasicItem {
+         DISABLE_NUMBER_ROUNDING,
+@@ -41,27 +47,39 @@ class DeatewGeneralActivity : BasePreferencesActivity() {
+         val id: Int = ordinal + 1
+     }
+ 
+-    override fun getTitle(): String = getString(R.string.General)
++    private fun shows(group: Int) = only == 0 || only == group
++
++    override fun skipSearchIndex() = only != 0
++
++    override fun getTitle(): String = when (only) {
++        ONLY_BASIC -> getString(R.string.DeatewFormatAndFeedback)
++        ONLY_NETWORK -> getString(R.string.DeatewNetwork)
++        else -> getString(R.string.General)
++    }
+ 
+     private fun dnsNames(): Array<CharSequence> = arrayOf("Google", "Cloudflare", getString(R.string.DeatewDnsSystem))
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+-        items.add(UItem.asHeader(getString(R.string.General)))
+-        items.add(uCheck(BasicItem.DISABLE_NUMBER_ROUNDING, getString(R.string.DisableNumberRounding), disableNumberRounding, "1.23K -> 1,234", linkAlias = "disableNumberRounding", multiline = false))
+-        items.add(uCheck(BasicItem.FORMAT_TIME_WITH_SECONDS, getString(R.string.FormatTimeWithSeconds), formatTimeWithSeconds, "12:34 -> 12:34:56", linkAlias = "formatTimeWithSeconds", multiline = false))
+-        items.add(uCheck(BasicItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
+-        items.add(uCheck(BasicItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
+-        items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
+-        items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
+-        items.add(UItem.asSlideView(
+-            BasicItem.DOWNLOAD_SPEED.id,
+-            arrayOf(getString(R.string.BlurOff), getString(R.string.SpeedFast), getString(R.string.Ultra)),
+-            downloadSpeedBoost
+-        ) { downloadSpeedBoost = it }.setLinkAlias("downloadSpeedBoost", this))
+-        items.add(uCheck(BasicItem.UPLOAD_SPEED, getString(R.string.UploadSpeedBoost), uploadSpeedBoost, linkAlias = "uploadSpeedBoost"))
+-        items.add(uCheck(BasicItem.PREFER_IPV6, getString(R.string.DeatewIpv6), preferIpv6, getString(R.string.DeatewIpv6Info), linkAlias = "preferIpv6"))
+-        items.add(uButton(BasicItem.DNS_RESOLVER, getString(R.string.DeatewDns), value = dnsNames()[dnsResolver.coerceIn(0, 2)], linkAlias = "dnsResolver"))
+-        items.add(UItem.asShadow(getString(R.string.SpeedBoostInfo)))
++        if (shows(ONLY_BASIC)) {
++            items.add(UItem.asHeader(getString(R.string.General)))
++            items.add(uCheck(BasicItem.DISABLE_NUMBER_ROUNDING, getString(R.string.DisableNumberRounding), disableNumberRounding, "1.23K -> 1,234", linkAlias = "disableNumberRounding", multiline = false))
++            items.add(uCheck(BasicItem.FORMAT_TIME_WITH_SECONDS, getString(R.string.FormatTimeWithSeconds), formatTimeWithSeconds, "12:34 -> 12:34:56", linkAlias = "formatTimeWithSeconds", multiline = false))
++            items.add(uCheck(BasicItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
++            items.add(uCheck(BasicItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
++            items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
++        }
++        if (shows(ONLY_NETWORK)) {
++            items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
++            items.add(UItem.asSlideView(
++                BasicItem.DOWNLOAD_SPEED.id,
++                arrayOf(getString(R.string.BlurOff), getString(R.string.SpeedFast), getString(R.string.Ultra)),
++                downloadSpeedBoost
++            ) { downloadSpeedBoost = it }.setLinkAlias("downloadSpeedBoost", this))
++            items.add(uCheck(BasicItem.UPLOAD_SPEED, getString(R.string.UploadSpeedBoost), uploadSpeedBoost, linkAlias = "uploadSpeedBoost"))
++            items.add(uCheck(BasicItem.PREFER_IPV6, getString(R.string.DeatewIpv6), preferIpv6, getString(R.string.DeatewIpv6Info), linkAlias = "preferIpv6"))
++            items.add(uButton(BasicItem.DNS_RESOLVER, getString(R.string.DeatewDns), value = dnsNames()[dnsResolver.coerceIn(0, 2)], linkAlias = "dnsResolver"))
++            items.add(UItem.asShadow(getString(R.string.SpeedBoostInfo)))
++        }
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+new file mode 100644
+index 00000000..65fc0719
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+@@ -0,0 +1,38 @@
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++import java.util.ArrayList
++
++/** One of the six DeatewGram sections: a list of the screens that belong to it. */
++class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.ACCOUNT.name) : BasePreferencesActivity() {
++
++    private val hub = DeatewSettingsMap.Hub.entries.firstOrNull { it.name == hubName } ?: DeatewSettingsMap.Hub.ACCOUNT
++
++    private var shown: List<DeatewSettingsMap.Leaf> = emptyList()
++
++    override fun getTitle(): String = getString(hub.title)
++
++    override fun skipSearchIndex() = true
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        shown = DeatewSettingsMap.sortedLeaves(hub)
++        shown.forEachIndexed { index, leaf ->
++            items.add(uButton(index + 1, getString(leaf.title), leaf.icon, searchable = false))
++        }
++        items.add(UItem.asShadow())
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        val leaf = shown.getOrNull(item.id - 1) ?: return
++        DeatewSettingsMap.markUsed(leaf.key)
++        presentFragment(leaf.open())
++    }
++
++    override fun onResume() {
++        super.onResume()
++        listView?.adapter?.update(false) // usage counts changed, the "frequent" order may too
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 9c47aa55..2e959540 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -23,6 +23,7 @@ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+ import com.exteragram.messenger.preferences.components.DeatewHeaderCell
+ import com.exteragram.messenger.preferences.utils.SettingsRegistry
++import com.exteragram.messenger.utils.ui.PopupUtils
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+ import org.telegram.messenger.browser.Browser
+@@ -35,29 +36,6 @@ import java.util.Locale
+ 
+ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
+-    /** Sections are shown under these headings, in this order. */
+-    enum class Group(val title: Int) {
+-        PRIVACY(R.string.DeatewGroupPrivacy),
+-        CHATS(R.string.DeatewGroupChats),
+-        LOOK(R.string.DeatewGroupLook),
+-        SYSTEM(R.string.DeatewGroupSystem),
+-    }
+-
+-    /** A new section is its own screen plus one entry here. */
+-    enum class Section(val title: Int, val icon: Int, val alias: String, val group: Group, val screen: () -> BasePreferencesActivity) {
+-        AYU(R.string.DeatewAyu, R.drawable.ic_ghost, "deatewAyu", Group.PRIVACY, ::DeatewAyuActivity),
+-        CHATS(R.string.SearchAllChatsShort, R.drawable.msg_discussion, "deatewChats", Group.CHATS, ::ChatsPreferencesActivity),
+-        STATS(R.string.DeatewStats, R.drawable.msg_stats, "deatewStats", Group.CHATS, ::DeatewStatsActivity),
+-        LOOK(R.string.DeatewLook, R.drawable.msg_theme, "deatewLook", Group.LOOK, ::DeatewLookActivity),
+-        GENERAL(R.string.General, R.drawable.msg_media, "deatewGeneral", Group.SYSTEM, ::DeatewGeneralActivity),
+-        CONTROL(R.string.DeatewControlCenter, R.drawable.msg_customize, "deatewControlCenter", Group.SYSTEM, ::DeatewControlCenterActivity),
+-        APP(R.string.DeatewAppSection, R.drawable.msg_settings, "deatewApp", Group.SYSTEM, ::GeneralPreferencesActivity),
+-        OTHER(R.string.LocalOther, R.drawable.msg_fave, "deatewOther", Group.SYSTEM, ::OtherPreferencesActivity),
+-        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, "deatewPlugins", Group.SYSTEM, ::DeatewPluginsSectionActivity);
+-
+-        val id: Int = ordinal + 1
+-    }
+-
+     private class Hit(val title: String, val where: String, val icon: Int, val open: () -> Unit)
+ 
+     private companion object {
+@@ -81,18 +59,21 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     }
+ 
+     private var header: DeatewHeaderCell? = null
+-    private val basedOnId = Section.entries.size + 1
++    private val hubIdBase = 100
++    private val frequentIdBase = 200
++    private val basedOnId = 300
+     private val channelId = basedOnId + 1
+ 
+     private var pluginsItem: ActionBarMenuItem? = null
++    private var sortItem: ActionBarMenuItem? = null
+     private var searching = false
+     private var query = ""
+     private var hits: List<Hit> = emptyList()
++    private var sections: List<DeatewSettingsMap.Hub> = emptyList()
++    private var frequent: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+     override fun getTitle(): String = "DeatewGram"
+ 
+-    private fun isVisible(section: Section) = section != Section.PLUGINS || PluginsController.isPluginEngineSupported()
+-
+     override fun createView(context: Context): View {
+         header = DeatewHeaderCell(context)
+         val view = super.createView(context)
+@@ -105,6 +86,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+                 override fun onSearchExpand() {
+                     searching = true
+                     pluginsItem?.visibility = View.GONE
++                    sortItem?.visibility = View.GONE
+                 }
+ 
+                 override fun onSearchCollapse() {
+@@ -112,6 +94,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+                     query = ""
+                     hits = emptyList()
+                     pluginsItem?.visibility = View.VISIBLE
++                    sortItem?.visibility = View.VISIBLE
+                     listView.adapter?.update(true)
+                 }
+ 
+@@ -125,6 +108,11 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+                 setSearchFieldHint(getString(R.string.DeatewSearchHint))
+             }
+ 
++        sortItem = menu.addItem(0, R.drawable.msg_filter).apply {
++            contentDescription = getString(R.string.DeatewSortTitle)
++            setOnClickListener { showSortDialog() }
++        }
++
+         if (PluginsController.isPluginEngineSupported()) {
+             // top-right shortcut to the plugin engine settings
+             pluginsItem = menu.addItem(0, R.drawable.msg_plugins).apply {
+@@ -140,13 +128,37 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         listView?.adapter?.update(false) // the ghost status may have changed on a sub-screen
+     }
+ 
++    private fun showSortDialog() {
++        val options = arrayOf<CharSequence>(
++            getString(R.string.DeatewSortDefault),
++            getString(R.string.DeatewSortFrequent),
++            getString(R.string.DeatewSortAlpha),
++        )
++        PopupUtils.showDialog(options, getString(R.string.DeatewSortTitle), DeatewSettingsMap.sort, context) { index ->
++            DeatewSettingsMap.sort = index
++            listView?.adapter?.update(true)
++        }
++    }
++
+     private fun findHits(text: String): List<Hit> {
+         val q = text.lowercase(Locale.getDefault())
+         val result = ArrayList<Hit>()
+-        Section.entries.filter(::isVisible).forEach { section ->
+-            val title = getString(section.title)
++        DeatewSettingsMap.visibleHubs().forEach { hub ->
++            val title = getString(hub.title)
+             if (title.lowercase(Locale.getDefault()).contains(q)) {
+-                result.add(Hit(title, getString(section.group.title), section.icon) { presentFragment(section.screen()) })
++                result.add(Hit(title, "DeatewGram", hub.icon) {
++                    DeatewSettingsMap.markHubUsed(hub)
++                    presentFragment(DeatewHubActivity(hub.name))
++                })
++            }
++            DeatewSettingsMap.leavesOf(hub).forEach { leaf ->
++                val leafTitle = getString(leaf.title)
++                if (leafTitle.lowercase(Locale.getDefault()).contains(q)) {
++                    result.add(Hit(leafTitle, title, leaf.icon) {
++                        DeatewSettingsMap.markUsed(leaf.key)
++                        presentFragment(leaf.open())
++                    })
++                }
+             }
+         }
+         val registry = SettingsRegistry.getInstance()
+@@ -175,13 +187,25 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             it.setActive(ghostMode)
+             items.add(UItem.asCustomShadow(it, DeatewHeaderCell.HEIGHT_DP))
+         }
+-        Group.entries.forEach { group ->
+-            val sections = Section.entries.filter { it.group == group && isVisible(it) }
+-            if (sections.isEmpty()) return@forEach
+-            items.add(UItem.asHeader(getString(group.title)))
+-            sections.forEach { items.add(uButton(it.id, getString(it.title), it.icon, linkAlias = it.alias)) }
+-            items.add(UItem.asShadow())
++        val sort = DeatewSettingsMap.sort
++        if (sort == DeatewSettingsMap.SORT_FREQUENT) {
++            frequent = DeatewSettingsMap.frequentLeaves()
++            if (frequent.isNotEmpty()) {
++                items.add(UItem.asHeader(getString(R.string.DeatewFrequent)))
++                frequent.forEachIndexed { index, leaf ->
++                    items.add(uButton(frequentIdBase + index, getString(leaf.title), leaf.icon, value = getString(leaf.hub.title), searchable = false))
++                }
++                items.add(UItem.asShadow())
++            }
++        } else {
++            frequent = emptyList()
++        }
++        sections = DeatewSettingsMap.sortedHubs()
++        items.add(UItem.asHeader(getString(R.string.DeatewSections)))
++        sections.forEachIndexed { index, hub ->
++            items.add(uButton(hubIdBase + index, getString(hub.title), hub.icon, searchable = false))
+         }
++        items.add(UItem.asShadow())
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+@@ -200,6 +224,16 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             Browser.openUrl(parentActivity, "https://github.com/exteraSquad/exteraGram")
+             return
+         }
+-        Section.entries.getOrNull(item.id - 1)?.let { presentFragment(it.screen()) }
++        if (item.id >= frequentIdBase && item.id < basedOnId) {
++            frequent.getOrNull(item.id - frequentIdBase)?.let {
++                DeatewSettingsMap.markUsed(it.key)
++                presentFragment(it.open())
++            }
++            return
++        }
++        sections.getOrNull(item.id - hubIdBase)?.let {
++            DeatewSettingsMap.markHubUsed(it)
++            presentFragment(DeatewHubActivity(it.name))
++        }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+new file mode 100644
+index 00000000..e169b873
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -0,0 +1,118 @@
++/*
++
++ DeatewGram settings map: six sections, each one lists the screens (or parts of screens) that belong to it.
++ Every setting lives in exactly one place. Also keeps how often each entry is opened for the
++ "frequent" sort, and the chosen sort order.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.content.Context
++import com.exteragram.messenger.plugins.PluginsController
++import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
++import org.telegram.messenger.ApplicationLoader
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.ActionBar.BaseFragment
++import java.util.Locale
++
++object DeatewSettingsMap {
++
++    enum class Hub(val title: Int, val icon: Int) {
++        ACCOUNT(R.string.DeatewHubAccount, R.drawable.msg_contacts),
++        CHATS(R.string.DeatewHubChats, R.drawable.msg_discussion),
++        LOOK(R.string.DeatewHubLook, R.drawable.msg_theme),
++        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.ic_ghost),
++        FILES(R.string.DeatewHubFiles, R.drawable.msg_folders),
++        ADVANCED(R.string.DeatewHubAdvanced, R.drawable.msg_customize),
++    }
++
++    class Leaf(
++        val key: String,
++        val hub: Hub,
++        val title: Int,
++        val icon: Int,
++        val visible: () -> Boolean = { true },
++        val open: () -> BaseFragment,
++    )
++
++    /** Order here is the default order, both of the sections and of the rows inside a section. */
++    val leaves: List<Leaf> = listOf(
++        Leaf("profile", Hub.ACCOUNT, R.string.MainTabsProfile, R.drawable.msg_contacts) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_PROFILE) },
++        Leaf("archive", Hub.ACCOUNT, R.string.ArchivedChats, R.drawable.msg_archive) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_ARCHIVE) },
++
++        Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
++        Leaf("translate", Hub.CHATS, R.string.TranslateMessages, R.drawable.msg_translate) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_TRANSLATE) },
++        Leaf("notify", Hub.CHATS, R.string.DeatewNotifications, R.drawable.msg_notifications) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_NOTIFY) },
++
++        Leaf("look", Hub.LOOK, R.string.DeatewLook, R.drawable.msg_theme) { DeatewLookActivity() },
++        Leaf("format", Hub.LOOK, R.string.DeatewFormatAndFeedback, R.drawable.msg_edit) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_BASIC) },
++        Leaf("player", Hub.LOOK, R.string.DeatewPlayerView, R.drawable.msg_played) { DeatewPlayerActivity() },
++
++        Leaf("ayu", Hub.PRIVACY, R.string.DeatewAyu, R.drawable.ic_ghost) { DeatewAyuActivity() },
++        Leaf("stats", Hub.PRIVACY, R.string.DeatewStats, R.drawable.msg_stats) { DeatewStatsActivity() },
++        Leaf("typing", Hub.PRIVACY, R.string.GhostTypingLog, R.drawable.msg_contacts_time) { DeatewTypingLogActivity() },
++
++        Leaf("storage", Hub.FILES, R.string.StorageSettings, R.drawable.msg_folders) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_STORAGE) },
++        Leaf("network", Hub.FILES, R.string.DeatewNetwork, R.drawable.msg_data) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_NETWORK) },
++
++        Leaf("control", Hub.ADVANCED, R.string.DeatewControlCenter, R.drawable.msg_customize) { DeatewControlCenterActivity() },
++        Leaf("plugins", Hub.ADVANCED, R.string.DeatewPlugins, R.drawable.msg_plugins, { PluginsController.isPluginEngineSupported() }) { DeatewPluginsSectionActivity() },
++        Leaf("other", Hub.ADVANCED, R.string.LocalOther, R.drawable.msg_fave) { OtherPreferencesActivity() },
++    )
++
++    fun leavesOf(hub: Hub): List<Leaf> = leaves.filter { it.hub == hub && it.visible() }
++
++    fun visibleHubs(): List<Hub> = Hub.entries.filter { leavesOf(it).isNotEmpty() }
++
++    // ------------------------------------------------------------------ sort and usage
++
++    const val SORT_DEFAULT = 0
++    const val SORT_FREQUENT = 1
++    const val SORT_ALPHA = 2
++
++    private const val FREQUENT_LIMIT = 4
++
++    private val prefs by lazy {
++        ApplicationLoader.applicationContext.getSharedPreferences("deatew_usage", Context.MODE_PRIVATE)
++    }
++
++    var sort: Int
++        get() = prefs.getInt("sort", SORT_DEFAULT).coerceIn(SORT_DEFAULT, SORT_ALPHA)
++        set(value) = prefs.edit().putInt("sort", value).apply()
++
++    fun count(key: String): Int = prefs.getInt("use:$key", 0)
++
++    fun markUsed(key: String) {
++        prefs.edit().putInt("use:$key", count(key) + 1).apply()
++    }
++
++    fun markHubUsed(hub: Hub) = markUsed("hub:${hub.name}")
++
++    private fun alphabetical(): Comparator<String> = Comparator { a, b -> a.compareTo(b, ignoreCase = true) }
++
++    fun sortedHubs(): List<Hub> {
++        val hubs = visibleHubs()
++        return when (sort) {
++            SORT_FREQUENT -> hubs.sortedByDescending { count("hub:${it.name}") } // stable: ties keep the default order
++            SORT_ALPHA -> hubs.sortedWith(compareBy(alphabetical()) { getString(it.title).lowercase(Locale.getDefault()) })
++            else -> hubs
++        }
++    }
++
++    fun sortedLeaves(hub: Hub): List<Leaf> {
++        val rows = leavesOf(hub)
++        return when (sort) {
++            SORT_FREQUENT -> rows.sortedByDescending { count(it.key) }
++            SORT_ALPHA -> rows.sortedWith(compareBy(alphabetical()) { getString(it.title).lowercase(Locale.getDefault()) })
++            else -> rows
++        }
++    }
++
++    /** The most opened screens, shown on top of the main screen in the "frequent" sort. */
++    fun frequentLeaves(): List<Leaf> =
++        leaves.filter { it.visible() && count(it.key) > 0 }
++            .sortedByDescending { count(it.key) }
++            .take(FREQUENT_LIMIT)
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
+index 0445e5f1..7795435f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
+@@ -44,7 +44,8 @@ import org.telegram.ui.RestrictedLanguagesSelectActivity
+ import java.util.ArrayList
+ import java.util.regex.Pattern
+ 
+-class GeneralPreferencesActivity : BasePreferencesActivity() {
++/** [only] is 0 for the whole screen, otherwise a mask of the groups to show (see ONLY_*). */
++class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int = 0) : BasePreferencesActivity() {
+ 
+     enum class GeneralItem {
+         SHOW_TRANSLATE_BUTTON,
+@@ -71,6 +72,12 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
+     private val fiveMinutesAgo by lazy { ConnectionsManager.getInstance(currentAccount).currentTime - 60 * 5 }
+ 
+     companion object {
++        const val ONLY_TRANSLATE = 1
++        const val ONLY_NOTIFY = 2
++        const val ONLY_STORAGE = 4
++        const val ONLY_PROFILE = 8
++        const val ONLY_ARCHIVE = 16
++
+         private val SAVE_PATH_PATTERN = Pattern.compile("^(?!\\.{1,2}$)[A-Za-z0-9._ -]{1,255}$")
+     }
+ 
+@@ -88,37 +95,58 @@ class GeneralPreferencesActivity : BasePreferencesActivity() {
+         translationProviders = TranslationProviders.names()
+     }
+ 
+-    override fun getTitle(): String = getString(R.string.General)
++    private fun shows(group: Int) = only == 0 || (only and group) != 0
++
++    override fun skipSearchIndex() = only != 0
++
++    override fun getTitle(): String = when (only) {
++        ONLY_TRANSLATE -> getString(R.string.TranslateMessages)
++        ONLY_NOTIFY -> getString(R.string.DeatewNotifications)
++        ONLY_STORAGE -> getString(R.string.StorageSettings)
++        ONLY_PROFILE -> getString(R.string.MainTabsProfile)
++        ONLY_ARCHIVE -> getString(R.string.ArchivedChats)
++        else -> getString(R.string.General)
++    }
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+-        items.add(UItem.asHeader(getString(R.string.TranslateMessages)))
+-        items.add(uCheck(GeneralItem.SHOW_TRANSLATE_BUTTON, getString(R.string.ShowTranslateButton), contextTranslateValue, linkAlias = "showTranslateButton"))
+-        items.add(uCheck(GeneralItem.SHOW_TRANSLATE_CHAT_BUTTON, getString(R.string.ShowTranslateChatButton), chatTranslateValue, checkBoxIcon = if (isChatTranslateLocked) R.drawable.permission_locked else 0, linkAlias = "showTranslateChatButton"))
+-        items.add(uButton(GeneralItem.TRANSLATION_PROVIDERS, getString(R.string.TranslationProvider), value = translationProviders[translationProvider], linkAlias = "translationProvider"))
+-        items.add(uButton(GeneralItem.TRANSLATION_TARGET_LANGUAGE, getString(R.string.TranslationTarget), value = getCurrentLangName(), linkAlias = "translationTargetLanguage"))
+-        items.add(uButton(GeneralItem.DO_NOT_TRANSLATE_LANGUAGES, getString(R.string.DoNotTranslate), value = doNotTranslateValue, linkAlias = "doNotTranslateLanguages"))
+-        items.add(UItem.asShadow(getString(R.string.TranslateMessagesInfo1)))
+-
+-        items.add(UItem.asHeader(getString(R.string.General)))
+-        items.add(uCheck(GeneralItem.DISABLE_NOTIFICATION_DELAY, getString(R.string.DisableNotificationDelay), disableNotificationDelay, linkAlias = "disableNotificationDelay"))
+-        items.add(UItem.asShadow())
+-
+-        items.add(UItem.asHeader(getString(R.string.StorageSettings)))
+-        items.add(uButton(GeneralItem.CUSTOM_SAVE_PATH, getString(R.string.CustomSavePath), value = customSavePathDisplayValue, linkAlias = "customSavePath"))
+-        items.add(UItem.asShadow(customSavePathInfo))
+-
+-        items.add(UItem.asHeader(getString(R.string.MainTabsProfile)))
+-        items.add(uCheck(GeneralItem.RELATIVE_LAST_SEEN, getString(R.string.RelativeLastSeen), relativeLastSeen, LocaleController.formatDateOnline(fiveMinutesAgo.toLong(), null, BooleanArray(1)), linkAlias = "relativeLastSeen", multiline = false))
+-        items.add(uCheck(GeneralItem.HIDE_PHONE_NUMBER, getString(R.string.HidePhoneNumber), hidePhoneNumber, linkAlias = "hidePhoneNumber"))
+-        items.add(uButton(GeneralItem.DEFAULT_PROFILE_TAB, getString(R.string.DefaultProfileTab), value = profileTabs[defaultProfileTab.ordinal], linkAlias = "defaultProfileTab"))
+-        items.add(uButton(GeneralItem.SHOW_ID_AND_DC, getString(R.string.ShowIdAndDc), value = idOptions[showIdAndDc], linkAlias = "showIdAndDc"))
+-        items.add(UItem.asShadow(getString(R.string.ShowIdAndDcInfo)))
+-
+-        items.add(UItem.asHeader(getString(R.string.ArchivedChats)))
+-        items.add(uCheck(GeneralItem.HIDE_ARCHIVE_FOLDER, getString(R.string.HideArchiveFolder), hideArchiveFolder, linkAlias = "hideArchiveFolder"))
+-        items.addIf(!hideArchiveFolder, uCheck(GeneralItem.ARCHIVE_ON_PULL, getString(R.string.ArchiveOnPull), archiveOnPull, linkAlias = "archiveOnPull"))
+-        items.add(uCheck(GeneralItem.DISABLE_UNARCHIVE_SWIPE, getString(R.string.DisableUnarchiveSwipe), disableUnarchiveSwipe, linkAlias = "disableUnarchiveSwipe"))
+-        items.add(UItem.asShadow(getString(R.string.DisableUnarchiveSwipeInfo)))
++        if (shows(ONLY_TRANSLATE)) {
++            items.add(UItem.asHeader(getString(R.string.TranslateMessages)))
++            items.add(uCheck(GeneralItem.SHOW_TRANSLATE_BUTTON, getString(R.string.ShowTranslateButton), contextTranslateValue, linkAlias = "showTranslateButton"))
++            items.add(uCheck(GeneralItem.SHOW_TRANSLATE_CHAT_BUTTON, getString(R.string.ShowTranslateChatButton), chatTranslateValue, checkBoxIcon = if (isChatTranslateLocked) R.drawable.permission_locked else 0, linkAlias = "showTranslateChatButton"))
++            items.add(uButton(GeneralItem.TRANSLATION_PROVIDERS, getString(R.string.TranslationProvider), value = translationProviders[translationProvider], linkAlias = "translationProvider"))
++            items.add(uButton(GeneralItem.TRANSLATION_TARGET_LANGUAGE, getString(R.string.TranslationTarget), value = getCurrentLangName(), linkAlias = "translationTargetLanguage"))
++            items.add(uButton(GeneralItem.DO_NOT_TRANSLATE_LANGUAGES, getString(R.string.DoNotTranslate), value = doNotTranslateValue, linkAlias = "doNotTranslateLanguages"))
++            items.add(UItem.asShadow(getString(R.string.TranslateMessagesInfo1)))
++        }
++
++        if (shows(ONLY_NOTIFY)) {
++            items.add(UItem.asHeader(getString(R.string.General)))
++            items.add(uCheck(GeneralItem.DISABLE_NOTIFICATION_DELAY, getString(R.string.DisableNotificationDelay), disableNotificationDelay, linkAlias = "disableNotificationDelay"))
++            items.add(UItem.asShadow())
++        }
++
++        if (shows(ONLY_STORAGE)) {
++            items.add(UItem.asHeader(getString(R.string.StorageSettings)))
++            items.add(uButton(GeneralItem.CUSTOM_SAVE_PATH, getString(R.string.CustomSavePath), value = customSavePathDisplayValue, linkAlias = "customSavePath"))
++            items.add(UItem.asShadow(customSavePathInfo))
++        }
++
++        if (shows(ONLY_PROFILE)) {
++            items.add(UItem.asHeader(getString(R.string.MainTabsProfile)))
++            items.add(uCheck(GeneralItem.RELATIVE_LAST_SEEN, getString(R.string.RelativeLastSeen), relativeLastSeen, LocaleController.formatDateOnline(fiveMinutesAgo.toLong(), null, BooleanArray(1)), linkAlias = "relativeLastSeen", multiline = false))
++            items.add(uCheck(GeneralItem.HIDE_PHONE_NUMBER, getString(R.string.HidePhoneNumber), hidePhoneNumber, linkAlias = "hidePhoneNumber"))
++            items.add(uButton(GeneralItem.DEFAULT_PROFILE_TAB, getString(R.string.DefaultProfileTab), value = profileTabs[defaultProfileTab.ordinal], linkAlias = "defaultProfileTab"))
++            items.add(uButton(GeneralItem.SHOW_ID_AND_DC, getString(R.string.ShowIdAndDc), value = idOptions[showIdAndDc], linkAlias = "showIdAndDc"))
++            items.add(UItem.asShadow(getString(R.string.ShowIdAndDcInfo)))
++        }
++
++        if (shows(ONLY_ARCHIVE)) {
++            items.add(UItem.asHeader(getString(R.string.ArchivedChats)))
++            items.add(uCheck(GeneralItem.HIDE_ARCHIVE_FOLDER, getString(R.string.HideArchiveFolder), hideArchiveFolder, linkAlias = "hideArchiveFolder"))
++            items.addIf(!hideArchiveFolder, uCheck(GeneralItem.ARCHIVE_ON_PULL, getString(R.string.ArchiveOnPull), archiveOnPull, linkAlias = "archiveOnPull"))
++            items.add(uCheck(GeneralItem.DISABLE_UNARCHIVE_SWIPE, getString(R.string.DisableUnarchiveSwipe), disableUnarchiveSwipe, linkAlias = "disableUnarchiveSwipe"))
++            items.add(UItem.asShadow(getString(R.string.DisableUnarchiveSwipeInfo)))
++        }
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 1b0cf9fc..781c3dee 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -429,6 +429,21 @@
+     <string name="DeatewColorGreen">Зелёный и голубой</string>
+     <string name="DeatewBasedOn">Основано на exteraGram</string>
+     <string name="DeatewNetwork">Сеть и загрузка</string>
++    <string name="DeatewHubAccount">Аккаунт</string>
++    <string name="DeatewHubChats">Чаты</string>
++    <string name="DeatewHubLook">Внешний вид</string>
++    <string name="DeatewHubPrivacy">Приватность и призрак</string>
++    <string name="DeatewHubFiles">Файлы и память</string>
++    <string name="DeatewHubAdvanced">Расширенное</string>
++    <string name="DeatewSections">Разделы</string>
++    <string name="DeatewFrequent">Часто используемые</string>
++    <string name="DeatewSortTitle">Сортировка</string>
++    <string name="DeatewSortDefault">По умолчанию</string>
++    <string name="DeatewSortFrequent">По частоте</string>
++    <string name="DeatewSortAlpha">По алфавиту</string>
++    <string name="DeatewChatsScreen">Чаты</string>
++    <string name="DeatewFormatAndFeedback">Формат и отклик</string>
++    <string name="DeatewNotifications">Уведомления</string>
+     <string name="DeatewIpv6">Предпочитать IPv6</string>
+     <string name="DeatewIpv6Info">Использовать IPv6 вместе с IPv4, если сеть его даёт</string>
+     <string name="DeatewDns">DNS-резолвер</string>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index b69e145b..48eeaa70 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -290,6 +290,21 @@
+     <string name="DeatewColorGreen">Green and cyan</string>
+     <string name="DeatewBasedOn">Based on exteraGram</string>
+     <string name="DeatewNetwork">Network and downloads</string>
++    <string name="DeatewHubAccount">Account</string>
++    <string name="DeatewHubChats">Chats</string>
++    <string name="DeatewHubLook">Appearance</string>
++    <string name="DeatewHubPrivacy">Privacy and ghost</string>
++    <string name="DeatewHubFiles">Files and storage</string>
++    <string name="DeatewHubAdvanced">Advanced</string>
++    <string name="DeatewSections">Sections</string>
++    <string name="DeatewFrequent">Frequently used</string>
++    <string name="DeatewSortTitle">Sort</string>
++    <string name="DeatewSortDefault">Default order</string>
++    <string name="DeatewSortFrequent">Frequently used</string>
++    <string name="DeatewSortAlpha">Alphabetical</string>
++    <string name="DeatewChatsScreen">Chats</string>
++    <string name="DeatewFormatAndFeedback">Format and feedback</string>
++    <string name="DeatewNotifications">Notifications</string>
+     <string name="DeatewIpv6">Prefer IPv6</string>
+     <string name="DeatewIpv6Info">Use IPv6 together with IPv4 when the network offers it</string>
+     <string name="DeatewDns">DNS resolver</string>
