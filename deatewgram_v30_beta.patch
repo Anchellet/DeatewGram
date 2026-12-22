@@ -1,0 +1,839 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index a628e5c0..4caa4e7c 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -270,6 +270,8 @@ var ghostShowIndicator by BooleanPref(true)
+ var ghostSendQuiet by BooleanPref(false)
+ var ghostAlwaysOffline by BooleanPref(false)
+ var ghostPeek by BooleanPref(false)
++var ghostPeekHint by BooleanPref(true)
++var ghostTypingMaskList by StringSetPref(emptySet())
+ var ghostSaveDeleted by BooleanPref(false)
+ var ghostFadeDeleted by BooleanPref(true)
+ var ghostSaveEdits by BooleanPref(false)
+@@ -292,6 +294,20 @@ fun setProxyDisabledOn(condition: ProxyDisableCondition, disable: Boolean) {
+ 
+ var customSavePath by StringPref("DeatewGram")
+ 
++// -------------------------------------------------------------- v30 additions
++
++var neonTyping by BooleanPref(true)
++var readCheckAccent by BooleanPref(false)
++var tabParallax by BooleanPref(true)
++var waveformStyle by IntegerPref(0) // 0 = stock, 1 = neon dashed, 2 = pill, 3 = mirrored
++var neonLiteMode by BooleanPref(
++    org.telegram.messenger.SharedConfig.getDevicePerformanceClass() == org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_AVERAGE
++)
++var draftKeepFailed by BooleanPref(true)
++var dataSaverPreview by BooleanPref(false)
++var prewarmWifiOnly by BooleanPref(false)
++var startupTimingLog by BooleanPref(false)
++
+ var doNotMarkAsNew = ArrayList<String>()
+ var newFeaturesShowedAt = HashMap<String, Long>()
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index 7b0654c2..25793c7b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -34,6 +34,8 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         SEND_QUIET,
+         OFFLINE,
+         PEEK,
++        PEEK_HINT,
++        TYPING_MASK,
+         INDICATOR,
+         SAVE_DELETED,
+         SAVE_EDITS,
+@@ -62,9 +64,13 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             items.add(uCheck(AyuItem.SEND_QUIET, getString(R.string.GhostSendQuiet), ghostSendQuiet, linkAlias = "ghostSendQuiet"))
+             items.add(uCheck(AyuItem.OFFLINE, getString(R.string.GhostAlwaysOffline), ghostAlwaysOffline, linkAlias = "ghostAlwaysOffline"))
+             items.add(uCheck(AyuItem.PEEK, getString(R.string.GhostPeek), ghostPeek, linkAlias = "ghostPeek"))
++            items.addIf(ghostPeek, uCheck(AyuItem.PEEK_HINT, getString(R.string.GhostPeekHint), ghostPeekHint, linkAlias = "ghostPeekHint"))
+             items.add(uCheck(AyuItem.INDICATOR, getString(R.string.GhostShowIndicator), ghostShowIndicator, linkAlias = "ghostShowIndicator"))
+             items.add(UItem.asShadow())
+         }
++        items.add(UItem.asHeader(getString(R.string.DeatewTypingMaskTitle)))
++        items.add(uButton(AyuItem.TYPING_MASK, getString(R.string.DeatewTypingMaskTitle), icon = R.drawable.msg_contacts_time, linkAlias = "ghostTypingMask"))
++        items.add(UItem.asShadow(getString(R.string.DeatewTypingMaskInfo)))
+         items.add(UItem.asHeader(getString(R.string.GhostSaveSection)))
+         items.add(uCheck(AyuItem.SAVE_DELETED, getString(R.string.GhostSaveDeleted), ghostSaveDeleted, linkAlias = "ghostSaveDeleted"))
+         items.add(uCheck(AyuItem.FADE_DELETED, getString(R.string.GhostFadeDeleted), ghostFadeDeleted, getString(R.string.GhostFadeDeletedInfo), linkAlias = "ghostFadeDeleted"))
+@@ -87,6 +93,8 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             AyuItem.SEND_QUIET -> toggleBooleanSettingAndRefresh(item) { ghostSendQuiet = it }
+             AyuItem.OFFLINE -> toggleBooleanSettingAndRefresh(item) { ghostAlwaysOffline = it }
+             AyuItem.PEEK -> toggleBooleanSettingAndRefresh(item) { ghostPeek = it }
++            AyuItem.PEEK_HINT -> toggleBooleanSettingAndRefresh(item) { ghostPeekHint = it }
++            AyuItem.TYPING_MASK -> presentFragment(DeatewTypingMaskActivity())
+             AyuItem.INDICATOR -> toggleBooleanSettingAndRefresh(item) { ghostShowIndicator = it }
+             AyuItem.SAVE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostSaveDeleted = it }
+             AyuItem.FADE_DELETED -> toggleBooleanSettingAndRefresh(item) { ghostFadeDeleted = it; parentLayout?.rebuildFragments(0) }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+new file mode 100644
+index 00000000..af1e4297
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+@@ -0,0 +1,45 @@
++/*
++
++ Data saver: trims traffic on a metered connection without touching media quality once you ask for it.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.dataSaverPreview
++import com.exteragram.messenger.prewarmWifiOnly
++import java.util.ArrayList
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewDataSaverActivity : BasePreferencesActivity() {
++
++    private enum class Item {
++        PREVIEW,
++        PREWARM_WIFI,
++    }
++
++    override fun getTitle(): String = getString(R.string.DeatewDataSaver)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        items.add(UItem.asHeader(getString(R.string.DeatewDataSaver)))
++        items.add(uCheck(Item.PREVIEW, getString(R.string.DeatewDataSaverPreview), dataSaverPreview, linkAlias = "dataSaverPreview"))
++        items.add(UItem.asShadow(getString(R.string.DeatewDataSaverPreviewInfo)))
++
++        items.add(uCheck(Item.PREWARM_WIFI, getString(R.string.DeatewPrewarmWifiOnly), prewarmWifiOnly, linkAlias = "prewarmWifiOnly"))
++        items.add(UItem.asShadow(getString(R.string.DeatewPrewarmWifiOnlyInfo)))
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        when (Item.entries[item.id - 1]) {
++            Item.PREVIEW -> toggleBooleanSettingAndRefresh(item) {
++                dataSaverPreview = it
++                if (it) com.exteragram.messenger.utils.network.DataSaver.apply() // turning it off needs a restart to restore the mask
++            }
++            Item.PREWARM_WIFI -> toggleBooleanSettingAndRefresh(item) { prewarmWifiOnly = it }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+index f040e268..86e8c158 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+@@ -39,6 +39,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+         FORMAT_TIME_WITH_SECONDS,
+         IN_APP_VIBRATION,
+         FILTER_ZALGO,
++        DRAFT_KEEP_FAILED,
+         UPLOAD_SPEED,
+         PREFER_IPV6,
+         DNS_RESOLVER,
+@@ -67,6 +68,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+             items.add(uCheck(BasicItem.IN_APP_VIBRATION, getString(R.string.InAppVibration), inAppVibration, linkAlias = "inAppVibration"))
+             items.add(uCheck(BasicItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
+             items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
++            items.add(uCheck(BasicItem.DRAFT_KEEP_FAILED, getString(R.string.DeatewDraftKeepFailed), draftKeepFailed, getString(R.string.DeatewDraftKeepFailedInfo), linkAlias = "draftKeepFailed"))
+         }
+         if (shows(ONLY_NETWORK)) {
+             items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
+@@ -93,6 +95,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+             }
+             BasicItem.IN_APP_VIBRATION -> toggleBooleanSettingAndRefresh(item) { inAppVibration = it }
+             BasicItem.FILTER_ZALGO -> toggleBooleanSettingAndRefresh(item) { filterZalgo = it }
++            BasicItem.DRAFT_KEEP_FAILED -> toggleBooleanSettingAndRefresh(item) { draftKeepFailed = it }
+             BasicItem.UPLOAD_SPEED -> toggleBooleanSettingAndRefresh(item) { uploadSpeedBoost = it }
+             BasicItem.PREFER_IPV6 -> toggleBooleanSettingAndRefresh(item) {
+                 preferIpv6 = it
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index 2300a5fc..fb748966 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -65,6 +65,11 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         NEON_GLASS,
+         NEON_MENUS,
+         NEON_CHECKS,
++        NEON_LITE,
++        NEON_TYPING,
++        READ_CHECK_ACCENT,
++        TAB_PARALLAX,
++        WAVEFORM_STYLE,
+         NEON_WAVE,
+         HOLO,
+         APPEARANCE,
+@@ -113,6 +118,20 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         parentLayout.rebuildFragments(0)
+     }
+ 
++    private fun waveformStyleNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewWaveformStock),
++        getString(R.string.DeatewWaveformNeonDashed),
++        getString(R.string.DeatewWaveformPill),
++        getString(R.string.DeatewWaveformMirrored),
++    )
++
++    private fun showWaveformStyleDialog(item: UItem) {
++        showListDialog(item, waveformStyleNames(), getString(R.string.DeatewWaveformStyle), waveformStyle) {
++            waveformStyle = it
++            listView?.adapter?.update(true)
++        }
++    }
++
+     private fun colorNames(): Array<CharSequence> = arrayOf(
+         getString(R.string.DeatewColorViolet),
+         getString(R.string.DeatewColorPink),
+@@ -186,6 +205,12 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(uCheck(LookItem.NEON_GLASS, getString(R.string.DeatewNeonGlass), neonGlass, linkAlias = "neonGlass"))
+         items.add(uCheck(LookItem.NEON_MENUS, getString(R.string.DeatewNeonMenus), neonMenus, linkAlias = "neonMenus"))
+         items.add(uCheck(LookItem.NEON_CHECKS, getString(R.string.DeatewNeonChecks), neonChecks, linkAlias = "neonChecks"))
++        items.add(uCheck(LookItem.NEON_TYPING, getString(R.string.DeatewNeonTyping), neonTyping, linkAlias = "neonTyping"))
++        items.add(uCheck(LookItem.NEON_LITE, getString(R.string.DeatewNeonLite), neonLiteMode, subtext = getString(R.string.DeatewNeonLiteInfo), linkAlias = "neonLiteMode"))
++        items.add(UItem.asHeader(getString(R.string.DeatewCustomization)))
++        items.add(uCheck(LookItem.READ_CHECK_ACCENT, getString(R.string.DeatewReadCheckAccent), readCheckAccent, linkAlias = "readCheckAccent"))
++        items.add(uCheck(LookItem.TAB_PARALLAX, getString(R.string.DeatewTabParallax), tabParallax, linkAlias = "tabParallax"))
++        items.add(uButton(LookItem.WAVEFORM_STYLE, getString(R.string.DeatewWaveformStyle), subtext = waveformStyleNames()[waveformStyle], linkAlias = "waveformStyle"))
+         items.add(uCheck(LookItem.NEON_WAVE, getString(R.string.DeatewNeonWave), neonWaveform, linkAlias = "neonWaveform"))
+         items.add(uCheck(LookItem.HOLO, getString(R.string.DeatewHolo), holographicMessages, linkAlias = "holographicMessages"))
+         items.add(UItem.asShadow(getString(R.string.DeatewLiveNeonInfo)))
+@@ -249,6 +274,14 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 redraw()
+             }
+             LookItem.NEON_CHECKS -> toggleBooleanSettingAndRefresh(item) { neonChecks = it }
++            LookItem.NEON_TYPING -> toggleBooleanSettingAndRefresh(item) { neonTyping = it }
++            LookItem.NEON_LITE -> toggleBooleanSettingAndRefresh(item) { neonLiteMode = it }
++            LookItem.READ_CHECK_ACCENT -> {
++                toggleBooleanSettingAndRefresh(item) { readCheckAccent = it }
++                redraw()
++            }
++            LookItem.TAB_PARALLAX -> toggleBooleanSettingAndRefresh(item) { tabParallax = it }
++            LookItem.WAVEFORM_STYLE -> showWaveformStyleDialog(item)
+             LookItem.NEON_WAVE -> toggleBooleanSettingAndRefresh(item) { neonWaveform = it }
+             LookItem.HOLO -> toggleBooleanSettingAndRefresh(item) { holographicMessages = it }
+             LookItem.APP_THEME -> {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 2e959540..6e780896 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -62,6 +62,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val hubIdBase = 100
+     private val frequentIdBase = 200
+     private val basedOnId = 300
++    private val quickStatsId = 50
+     private val channelId = basedOnId + 1
+ 
+     private var pluginsItem: ActionBarMenuItem? = null
+@@ -140,6 +141,17 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         }
+     }
+ 
++    /** A one-line summary of the local stats so far, or null when nothing is tracked yet. */
++    private fun quickStatsSubtext(): String? {
++        val entries = com.exteragram.messenger.stats.DeatewStats.list(currentAccount)
++        if (entries.isEmpty()) return null
++        val totalMessages = entries.sumOf { it.total() }
++        val top = entries.first()
++        val topUser = messagesController.getUser(top.dialogId)
++        val topName = topUser?.let { org.telegram.messenger.UserObject.getUserName(it) } ?: return getString(R.string.DeatewQuickStatsTotal).format(totalMessages, entries.size)
++        return getString(R.string.DeatewQuickStatsWithTop).format(totalMessages, entries.size, topName)
++    }
++
+     private fun findHits(text: String): List<Hit> {
+         val q = text.lowercase(Locale.getDefault())
+         val result = ArrayList<Hit>()
+@@ -187,6 +199,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             it.setActive(ghostMode)
+             items.add(UItem.asCustomShadow(it, DeatewHeaderCell.HEIGHT_DP))
+         }
++        quickStatsSubtext()?.let {
++            items.add(uButton(quickStatsId, getString(R.string.DeatewQuickStats), R.drawable.msg_stats, subtext = it, searchable = false))
++            items.add(UItem.asShadow())
++        }
+         val sort = DeatewSettingsMap.sort
+         if (sort == DeatewSettingsMap.SORT_FREQUENT) {
+             frequent = DeatewSettingsMap.frequentLeaves()
+@@ -216,6 +232,11 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             hits.getOrNull(item.id - SEARCH_BASE)?.let { it.open() }
+             return
+         }
++        if (item.id == quickStatsId) {
++            DeatewSettingsMap.markUsed("stats")
++            presentFragment(DeatewStatsActivity())
++            return
++        }
+         if (item.id == channelId) {
+             messagesController.openByUserName("DeatewGram", this, 1)
+             return
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index e169b873..fb4ceb4d 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -41,6 +41,8 @@ object DeatewSettingsMap {
+     val leaves: List<Leaf> = listOf(
+         Leaf("profile", Hub.ACCOUNT, R.string.MainTabsProfile, R.drawable.msg_contacts) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_PROFILE) },
+         Leaf("archive", Hub.ACCOUNT, R.string.ArchivedChats, R.drawable.msg_archive) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_ARCHIVE) },
++        // the real, safe way to manage logged-in devices — not a raw session-file import
++        Leaf("sessions", Hub.ACCOUNT, R.string.Devices, R.drawable.sms_devices) { org.telegram.ui.SessionsActivity(0) },
+ 
+         Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
+         Leaf("translate", Hub.CHATS, R.string.TranslateMessages, R.drawable.msg_translate) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_TRANSLATE) },
+@@ -56,6 +58,7 @@ object DeatewSettingsMap {
+ 
+         Leaf("storage", Hub.FILES, R.string.StorageSettings, R.drawable.msg_folders) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_STORAGE) },
+         Leaf("network", Hub.FILES, R.string.DeatewNetwork, R.drawable.msg_data) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_NETWORK) },
++        Leaf("datasaver", Hub.FILES, R.string.DeatewDataSaver, R.drawable.msg_filled_datausage) { DeatewDataSaverActivity() },
+ 
+         Leaf("control", Hub.ADVANCED, R.string.DeatewControlCenter, R.drawable.msg_customize) { DeatewControlCenterActivity() },
+         Leaf("plugins", Hub.ADVANCED, R.string.DeatewPlugins, R.drawable.msg_plugins, { PluginsController.isPluginEngineSupported() }) { DeatewPluginsSectionActivity() },
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingMaskActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingMaskActivity.kt
+new file mode 100644
+index 00000000..12296525
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewTypingMaskActivity.kt
+@@ -0,0 +1,61 @@
++/*
++
++ Typing mask: pick private chats where "typing..." is never sent, independent of Ghost Mode.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.utils.GhostMode
++import java.util.ArrayList
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.tgnet.TLRPC
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewTypingMaskActivity : BasePreferencesActivity() {
++
++    private companion object {
++        const val ID_ROWS = 1
++        const val MAX_ROWS = 200
++    }
++
++    private val rowUsers = ArrayList<TLRPC.User>()
++
++    override fun getTitle(): String = getString(R.string.DeatewTypingMaskTitle)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        rowUsers.clear()
++        items.add(UItem.asShadow(getString(R.string.DeatewTypingMaskInfo)))
++        items.add(UItem.asHeader(getString(R.string.DeatewTypingMaskPrivateChats)))
++
++        val dialogs = messagesController.allDialogs
++        for (dialog in dialogs) {
++            if (rowUsers.size >= MAX_ROWS) break
++            if (dialog.id <= 0) continue // only private chats can mask typing this way
++            val user = messagesController.getUser(dialog.id) ?: continue
++            if (user.self || user.bot || UserObject.isReplyUser(user) || UserObject.isService(dialog.id)) continue
++            rowUsers.add(user)
++        }
++        if (rowUsers.isEmpty()) {
++            items.add(UItem.asShadow(getString(R.string.DeatewTypingMaskEmpty)))
++            return
++        }
++        rowUsers.forEachIndexed { index, user ->
++            val masked = GhostMode.isTypingMasked(user.id)
++            items.add(uCheck(ID_ROWS + index, UserObject.getUserName(user), masked, searchable = false))
++        }
++        items.add(UItem.asShadow())
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        val index = item.id - ID_ROWS
++        val user = rowUsers.getOrNull(index) ?: return
++        val masked = !GhostMode.isTypingMasked(user.id)
++        GhostMode.setTypingMasked(user.id, masked)
++        toggleBooleanSettingAndRefresh(item) { masked }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+index d2bfa69c..3fbd5d16 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+@@ -24,6 +24,7 @@ import com.exteragram.messenger.ghostSaveEdits
+ import com.exteragram.messenger.ghostSaveOneTime
+ import com.exteragram.messenger.ghostSaveTyping
+ import com.exteragram.messenger.ghostSendQuiet
++import com.exteragram.messenger.ghostTypingMaskList
+ 
+ object GhostMode {
+ 
+@@ -81,6 +82,22 @@ object GhostMode {
+     @JvmStatic
+     fun noTyping(): Boolean = ghostMode && ghostNoTyping
+ 
++    /**
++     * Same, plus a per-contact mask that works on its own, without the Ghost Mode master switch:
++     * a dialog can be added to the "never show me typing" list regardless of Ghost Mode.
++     */
++    @JvmStatic
++    fun noTyping(dialogId: Long): Boolean = noTyping() || ghostTypingMaskList.contains(dialogId.toString())
++
++    @JvmStatic
++    fun isTypingMasked(dialogId: Long): Boolean = ghostTypingMaskList.contains(dialogId.toString())
++
++    @JvmStatic
++    fun setTypingMasked(dialogId: Long, masked: Boolean) {
++        val key = dialogId.toString()
++        ghostTypingMaskList = if (masked) ghostTypingMaskList + key else ghostTypingMaskList - key
++    }
++
+     /**
+      * Do not tell the server that a voice message / round video / media was opened
+      * (the "listened" mark). Self-destructing media is excluded, it needs the signal.
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java
+new file mode 100644
+index 00000000..2934d9ec
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java
+@@ -0,0 +1,42 @@
++/*
++
++ Data saver: when on, photos and videos no longer auto-download over mobile data, so the chat
++ only ever shows the small blurred placeholder Telegram already draws for them until you tap one
++ to fetch the full file. Nothing here changes what happens on Wi-Fi, and nothing changes which
++ quality is saved once you do open a file. Re-applied on every launch; turning the setting back
++ off restores the normal mobile-data behavior on the next launch.
++
++*/
++
++package com.exteragram.messenger.utils.network;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.DownloadController;
++import org.telegram.messenger.UserConfig;
++
++public final class DataSaver {
++
++    private static final int STRIP_MASK = ~(DownloadController.AUTODOWNLOAD_TYPE_PHOTO | DownloadController.AUTODOWNLOAD_TYPE_VIDEO);
++
++    private DataSaver() {
++    }
++
++    public static void apply() {
++        if (!ExteraConfig.getDataSaverPreview()) {
++            return;
++        }
++        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
++            if (!UserConfig.getInstance(account).isClientActivated()) {
++                continue;
++            }
++            final DownloadController.Preset mobile = DownloadController.getInstance(account).mobilePreset;
++            if (mobile == null) {
++                continue;
++            }
++            for (int type = 0; type < mobile.mask.length; type++) {
++                mobile.mask[type] &= STRIP_MASK;
++            }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+index 20021098..32c6e304 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+@@ -120,9 +120,13 @@ public final class GlassMotion {
+ 
+     @SuppressLint("NewApi")
+     private static void applyBlurIn(View view, float maxRadius, long duration) {
+-        if (blurred >= MAX_BLURRED) {
++        final boolean lite = ExteraConfig.getNeonLiteMode();
++        if (blurred >= (lite ? MAX_BLURRED - 1 : MAX_BLURRED)) {
+             return;
+         }
++        if (lite) {
++            maxRadius *= 0.6f; // mid-range hardware: same effect, cheaper RenderEffect
++        }
+         blurred++;
+         final ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
+         animator.setDuration(duration);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+index c8a222b4..26ec6d55 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+@@ -21,9 +21,18 @@ public final class NeonDesign {
+         return COLORS[index][primary != ExteraConfig.getNeonSwapColors() ? 0 : 1];
+     }
+ 
+-    /** 0 = no glow, 2 = default, 3 = strong. */
++    /**
++     * 0 = no glow, 2 = default, 3 = strong. Capped on mid-range hardware (e.g. Honor X5C Plus class
++     * devices): "lite mode" keeps the neon palette and outlines, it only trims the blur/halo cost.
++     */
+     public static int glowLevel() {
+-        return Math.max(0, Math.min(3, ExteraConfig.getNeonGlowLevel()));
++        final int level = Math.max(0, Math.min(3, ExteraConfig.getNeonGlowLevel()));
++        return ExteraConfig.getNeonLiteMode() ? Math.min(level, 1) : level;
++    }
++
++    /** Continuous breathing/pulse loops are the expensive part on mid-range hardware; skip them in lite mode. */
++    public static boolean liveAnimationsAllowed() {
++        return !ExteraConfig.getNeonLiteMode();
+     }
+ 
+     private static final Path shapePath = new Path();
+@@ -45,7 +54,7 @@ public final class NeonDesign {
+     /** True while something animates, so the chat has to redraw bubbles. */
+     public static boolean isLive() {
+         final long now = android.os.SystemClock.uptimeMillis();
+-        return now - flashStart < 700 || (ExteraConfig.getNeonPulseOnTyping() && now < typingUntil) || ExteraConfig.getNeonBreathing();
++        return now - flashStart < 700 || (ExteraConfig.getNeonPulseOnTyping() && now < typingUntil) || (ExteraConfig.getNeonBreathing() && liveAnimationsAllowed());
+     }
+ 
+     /** Brightness multiplier for bubble outlines. */
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index ba19756d..069ce573 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -11549,7 +11549,7 @@ public class MessagesController extends BaseController implements NotificationCe
+         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+             return false;
+         }
+-        if (GhostMode.noTyping()) {
++        if (GhostMode.noTyping(dialogId)) {
+             return false;
+         }
+         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+index 6cbb7ac5..b641da00 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+@@ -9353,6 +9353,9 @@ public class Theme {
+         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
+             return 0x00ffffff;
+         }
++        if (key == key_chat_outSentCheckRead && ExteraConfig.getReadCheckAccent()) {
++            return com.exteragram.messenger.utils.ui.NeonDesign.color(true);
++        }
+         return getRawColor(key, isDefault, ignoreAnimation);
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index edeb76d3..018f8db0 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1369,6 +1369,7 @@ public class ChatActivity extends BaseFragment implements
+     private Animator messageEditTextAnimator;
+ 
+     private boolean openImport;
++    private boolean ghostPeekHintShown;
+ 
+     public float chatListViewPaddingTop;
+     public float paddingTopHeight;
+@@ -25027,6 +25028,11 @@ public class ChatActivity extends BaseFragment implements
+             if (obj != null) {
+                 obj.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                 updateVisibleRows();
++                if (com.exteragram.messenger.ExteraConfig.getDraftKeepFailed()) {
++                    // the message itself is already kept locally and retried by tapping it; this just
++                    // makes sure a network hiccup doesn't look like the text vanished
++                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.DeatewSendErrorKept)).show();
++                }
+             }
+         } else if (id == NotificationCenter.groupCallUpdated) {
+             Long chatId = (Long) args[0];
+@@ -28934,6 +28940,18 @@ public class ChatActivity extends BaseFragment implements
+         }
+     };
+ 
++    private void showGhostPeekHintIfNeeded() {
++        if (ghostPeekHintShown || currentUser == null || chatMode != MODE_DEFAULT) {
++            return;
++        }
++        if (!com.exteragram.messenger.utils.GhostMode.isEnabled() || !com.exteragram.messenger.utils.GhostMode.peek()
++                || !com.exteragram.messenger.ExteraConfig.getGhostPeekHint()) {
++            return;
++        }
++        ghostPeekHintShown = true;
++        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.GhostPeekHintText)).show();
++    }
++
+     private void startDeatewLive() {
+         deatewLiveRunning = true;
+         deatewHoloStarted = com.exteragram.messenger.utils.ui.HolographicEffect.start(getParentActivity());
+@@ -32572,6 +32590,7 @@ public class ChatActivity extends BaseFragment implements
+     public void onResume() {
+         startDeatewLive();
+         super.onResume();
++        showGhostPeekHintIfNeeded();
+         ChatScreenshotExportBridge.onChatResumed(this);
+         if (quickAttachOnResume != null) {
+             Runnable action = quickAttachOnResume;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+index 4e7fe827..01b1b365 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+@@ -482,9 +482,25 @@ public class SeekBarWaveform {
+     }
+ 
+     private void addBar(Path path, float x, float h) {
+-        final float strokeWidth = AndroidUtilities.dpf2(2);
+-        final int y = (height - dp(14)) / 2;
+         h *= waveScaling;
++        final int style = com.exteragram.messenger.ExteraConfig.getWaveformStyle();
++        final int barIndex = Math.round(x / AndroidUtilities.dpf2(3));
++        float strokeWidth = AndroidUtilities.dpf2(2);
++        if (style == 1 && barIndex % 3 == 2) {
++            return; // neon dashed: every third bar is a gap
++        } else if (style == 2) {
++            if (barIndex % 2 == 1) {
++                return; // pill: fewer, chunkier bars with a visible gap between them
++            }
++            strokeWidth = AndroidUtilities.dpf2(3.2f);
++        } else if (style == 3 && heights != null && heights.length > 0) {
++            // mirrored: a bar's height blends with its counterpart from the other end, so the
++            // waveform reads the same drawn forwards or backwards
++            final int mirrorIndex = MathUtils.clamp(heights.length - 1 - barIndex, 0, heights.length - 1);
++            final float mirrorH = AndroidUtilities.dpf2(heights[mirrorIndex]) * waveScaling;
++            h = Math.max(h, mirrorH);
++        }
++        final int y = (height - dp(14)) / 2;
+         AndroidUtilities.rectTmp.set(
+             x + AndroidUtilities.dpf2(1) - strokeWidth / 2f,
+             y + dp(7) + (-h - strokeWidth / 2f),
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/TypingDotsDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/TypingDotsDrawable.java
+index 23f2f34f..69c5a94a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/TypingDotsDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/TypingDotsDrawable.java
+@@ -32,6 +32,7 @@ public class TypingDotsDrawable extends StatusDrawable {
+     private boolean ignoreAnimationLocks;
+ 
+     private Paint currentPaint;
++    private static Paint neonPaint;
+ 
+     public TypingDotsDrawable(boolean createPaint) {
+         if (createPaint) {
+@@ -113,17 +114,38 @@ public class TypingDotsDrawable extends StatusDrawable {
+         } else {
+             y = AndroidUtilities.dp(9.3f) + getBounds().top;
+         }
++        final boolean neon = currentPaint == null && com.exteragram.messenger.ExteraConfig.getNeonTyping() && Theme.isCurrentThemeNeon();
+         Paint paint;
+-        if (currentPaint == null) {
++        if (neon) {
++            if (neonPaint == null) {
++                neonPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++            }
++            neonPaint.setColor(com.exteragram.messenger.utils.ui.NeonDesign.color(true));
++            neonPaint.setAlpha(255);
++            paint = neonPaint;
++        } else if (currentPaint == null) {
+             paint = Theme.chat_statusPaint;
+             paint.setAlpha(255);
+         } else {
+             paint = currentPaint;
+         }
+ 
+-        canvas.drawCircle(x + AndroidUtilities.dp(3), y, scales[0] * AndroidUtilities.density, paint);
+-        canvas.drawCircle(x + AndroidUtilities.dp(9), y, scales[1] * AndroidUtilities.density, paint);
+-        canvas.drawCircle(x + AndroidUtilities.dp(15), y, scales[2] * AndroidUtilities.density, paint);
++        final float r0 = scales[0] * AndroidUtilities.density;
++        final float r1 = scales[1] * AndroidUtilities.density;
++        final float r2 = scales[2] * AndroidUtilities.density;
++        canvas.drawCircle(x + AndroidUtilities.dp(3), y, r0, paint);
++        canvas.drawCircle(x + AndroidUtilities.dp(9), y, r1, paint);
++        canvas.drawCircle(x + AndroidUtilities.dp(15), y, r2, paint);
++        if (neon) {
++            final int glow = com.exteragram.messenger.utils.ui.NeonDesign.glowLevel();
++            if (glow > 0) {
++                final int color = paint.getColor();
++                final int alpha = Math.min(160, 60 * glow);
++                com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, x + AndroidUtilities.dp(3), y, r0 + AndroidUtilities.dp(1), color, alpha);
++                com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, x + AndroidUtilities.dp(9), y, r1 + AndroidUtilities.dp(1), color, alpha);
++                com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, x + AndroidUtilities.dp(15), y, r2 + AndroidUtilities.dp(1), color, alpha);
++            }
++        }
+         checkUpdate();
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index e91ea846..2060b62b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -7547,6 +7547,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+         com.exteragram.messenger.utils.system.StartupGate.defer(() -> {
+             checkAppUpdate(false);
+             RemoteUtils.init();
++            com.exteragram.messenger.utils.network.DataSaver.apply();
+         });
+ 
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+index e4f8f4a0..490b6c9e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ViewPagerActivity.java
+@@ -161,7 +161,8 @@ public abstract class ViewPagerActivity extends BaseFragment {
+      */
+     private void schedulePrewarm() {
+         if (prewarmScheduled || !com.exteragram.messenger.ExteraConfig.getTabPrewarm()
+-                || SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW) {
++                || SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW
++                || (com.exteragram.messenger.ExteraConfig.getPrewarmWifiOnly() && !org.telegram.messenger.ApplicationLoader.isConnectedToWiFi())) {
+             return;
+         }
+         prewarmScheduled = true;
+@@ -625,6 +626,34 @@ public abstract class ViewPagerActivity extends BaseFragment {
+             onViewPagerTabAnimationUpdate(manual);
+             checkFragmentsVisibility();
+             checkSystemBarColors();
++            applyTabParallax();
++        }
++
++        /**
++         * A light depth cue on tab switch: each page's own content drifts a little slower than the
++         * page container itself, which the framework still positions and measures normally. Only the
++         * inner content is touched, never the container's own translationX, so nothing that reads the
++         * container's position (the tab indicator, getPositionAnimated()) is thrown off.
++         */
++        private void applyTabParallax() {
++            final boolean on = com.exteragram.messenger.ExteraConfig.getTabParallax()
++                    && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW;
++            final float avail = getAvailableTranslationX();
++            parallaxPage(viewPages[0], on, avail);
++            parallaxPage(viewPages[1], on, avail);
++        }
++
++        private void parallaxPage(View page, boolean on, float avail) {
++            if (!(page instanceof ViewGroup) || ((ViewGroup) page).getChildCount() == 0) {
++                return;
++            }
++            final View content = ((ViewGroup) page).getChildAt(0);
++            if (!on || avail <= 0) {
++                content.setTranslationX(0);
++                return;
++            }
++            final float t = org.telegram.messenger.Utilities.clamp(page.getTranslationX() / avail, 1f, -1f);
++            content.setTranslationX(-t * avail * 0.08f);
+         }
+ 
+         @Override
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 781c3dee..c363fc5c 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -436,6 +436,9 @@
+     <string name="DeatewHubFiles">Файлы и память</string>
+     <string name="DeatewHubAdvanced">Расширенное</string>
+     <string name="DeatewSections">Разделы</string>
++    <string name="DeatewQuickStats">Быстрая статистика</string>
++    <string name="DeatewQuickStatsTotal">%1$d сообщений в %2$d перепискаx</string>
++    <string name="DeatewQuickStatsWithTop">%1$d сообщений в %2$d перепискаx · больше всего с %3$s</string>
+     <string name="DeatewFrequent">Часто используемые</string>
+     <string name="DeatewSortTitle">Сортировка</string>
+     <string name="DeatewSortDefault">По умолчанию</string>
+@@ -443,7 +446,15 @@
+     <string name="DeatewSortAlpha">По алфавиту</string>
+     <string name="DeatewChatsScreen">Чаты</string>
+     <string name="DeatewFormatAndFeedback">Формат и отклик</string>
++    <string name="DeatewDraftKeepFailed">Подсказка при ошибке отправки</string>
++    <string name="DeatewDraftKeepFailedInfo">Сообщение уже сохранено и переотправляется по тапу на него; подсказка просто показывает, что текст не потерялся из-за сети.</string>
++    <string name="DeatewSendErrorKept">Не отправилось — тапните на сообщение, чтобы повторить, ничего не потеряно</string>
+     <string name="DeatewNotifications">Уведомления</string>
++    <string name="DeatewDataSaver">Экономия трафика</string>
++    <string name="DeatewDataSaverPreview">Превью медиа в низком качестве</string>
++    <string name="DeatewDataSaverPreviewInfo">Фото и видео перестают скачиваться автоматически на мобильном интернете — полное качество грузится по тапу. На Wi-Fi и уже скачанные файлы не влияет. Чтобы выключить обратно, нужен перезапуск.</string>
++    <string name="DeatewPrewarmWifiOnly">Готовить вкладки в фоне только по Wi-Fi</string>
++    <string name="DeatewPrewarmWifiOnlyInfo">На мобильном интернете вкладка всё равно строится сразу при открытии, просто не заранее.</string>
+     <string name="DeatewIpv6">Предпочитать IPv6</string>
+     <string name="DeatewIpv6Info">Использовать IPv6 вместе с IPv4, если сеть его даёт</string>
+     <string name="DeatewDns">DNS-резолвер</string>
+@@ -518,6 +529,12 @@
+     <string name="GhostSendQuiet">Отправка без следов (задержка около 12 с)</string>
+     <string name="GhostAlwaysOffline">Всегда офлайн</string>
+     <string name="GhostPeek">Подглядывание: открывать чаты без прочтения</string>
++    <string name="GhostPeekHint">Показывать подсказку в чате при подглядывании</string>
++    <string name="DeatewTypingMaskTitle">Маска печати для контактов</string>
++    <string name="DeatewTypingMaskInfo">Выбранные контакты никогда не увидят «печатает...» от вас, даже если режим призрака выключен.</string>
++    <string name="DeatewTypingMaskPrivateChats">Личные чаты</string>
++    <string name="DeatewTypingMaskEmpty">Пока нет личных чатов.</string>
++    <string name="GhostPeekHintText">Подглядывание включено: открытие чата не отметило его прочитанным</string>
+     <string name="GhostReadMessage">Прочитать</string>
+     <string name="GhostMarkedRead">Отмечено прочитанным</string>
+     <string name="GhostSaveSection">Сохранение сообщений</string>
+@@ -1605,6 +1622,17 @@
+     <string name="DeatewNeonGlass">Неоновое стекло (панели, кнопки, ввод)</string>
+     <string name="DeatewNeonMenus">Неон у меню и всплывающих окон</string>
+     <string name="DeatewNeonChecks">Неон у галочек</string>
++    <string name="DeatewNeonTyping">Неоновый индикатор набора</string>
++    <string name="DeatewNeonLite">Лёгкий неон для этого устройства</string>
++    <string name="DeatewNeonLiteInfo">Урезает свечение и размытие на средних телефонах; цвета и контуры неона остаются.</string>
++    <string name="DeatewCustomization">Кастомизация</string>
++    <string name="DeatewReadCheckAccent">Акцентный цвет галочек прочтения</string>
++    <string name="DeatewTabParallax">Параллакс при смене вкладки</string>
++    <string name="DeatewWaveformStyle">Полоска голосовых сообщений</string>
++    <string name="DeatewWaveformStock">Стандартная</string>
++    <string name="DeatewWaveformNeonDashed">Неоновая пунктирная</string>
++    <string name="DeatewWaveformPill">Скруглённые таблетки</string>
++    <string name="DeatewWaveformMirrored">Зеркальная</string>
+     <string name="DeatewNeonWave">Неоновая волна голосовых</string>
+     <string name="DeatewHolo">Голографические пузыри (наклон телефона)</string>
+     <string name="DeatewLiveNeonInfo">Неоновые эффекты работают в темах Neon и AMOLED. «Дыхание» и голография расходуют больше батареи.</string>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 48eeaa70..b5fd23cd 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -297,6 +297,9 @@
+     <string name="DeatewHubFiles">Files and storage</string>
+     <string name="DeatewHubAdvanced">Advanced</string>
+     <string name="DeatewSections">Sections</string>
++    <string name="DeatewQuickStats">Quick stats</string>
++    <string name="DeatewQuickStatsTotal">%1$d messages tracked across %2$d chats</string>
++    <string name="DeatewQuickStatsWithTop">%1$d messages across %2$d chats · most with %3$s</string>
+     <string name="DeatewFrequent">Frequently used</string>
+     <string name="DeatewSortTitle">Sort</string>
+     <string name="DeatewSortDefault">Default order</string>
+@@ -304,7 +307,15 @@
+     <string name="DeatewSortAlpha">Alphabetical</string>
+     <string name="DeatewChatsScreen">Chats</string>
+     <string name="DeatewFormatAndFeedback">Format and feedback</string>
++    <string name="DeatewDraftKeepFailed">Hint when a message fails to send</string>
++    <string name="DeatewDraftKeepFailedInfo">The message is already kept and retried by tapping it; this just shows a short hint so a network hiccup doesn\'t look like the text was lost.</string>
++    <string name="DeatewSendErrorKept">Couldn\'t send — tap the message to retry, nothing is lost</string>
+     <string name="DeatewNotifications">Notifications</string>
++    <string name="DeatewDataSaver">Data saver</string>
++    <string name="DeatewDataSaverPreview">Low-quality media previews</string>
++    <string name="DeatewDataSaverPreviewInfo">Photos and videos stop auto-downloading on mobile data; tap one to fetch it in full quality. Wi-Fi and already-downloaded files are not affected. Takes a restart to turn back off.</string>
++    <string name="DeatewPrewarmWifiOnly">Build tabs in the background only on Wi-Fi</string>
++    <string name="DeatewPrewarmWifiOnlyInfo">On mobile data, tabs are still built the moment you open them, just not ahead of time.</string>
+     <string name="DeatewIpv6">Prefer IPv6</string>
+     <string name="DeatewIpv6Info">Use IPv6 together with IPv4 when the network offers it</string>
+     <string name="DeatewDns">DNS resolver</string>
+@@ -379,6 +390,12 @@
+     <string name="GhostSendQuiet">Send without traces (about 12 s delay)</string>
+     <string name="GhostAlwaysOffline">Always offline</string>
+     <string name="GhostPeek">Peek: open chats without reading</string>
++    <string name="GhostPeekHint">Show a hint in the chat while peeking</string>
++    <string name="DeatewTypingMaskTitle">Typing mask for contacts</string>
++    <string name="DeatewTypingMaskInfo">Picked contacts never see "typing…" from you, even with Ghost Mode off.</string>
++    <string name="DeatewTypingMaskPrivateChats">Private chats</string>
++    <string name="DeatewTypingMaskEmpty">No private chats yet.</string>
++    <string name="GhostPeekHintText">Peek is on: opening this chat did not mark it read</string>
+     <string name="GhostReadMessage">Read</string>
+     <string name="GhostMarkedRead">Marked as read</string>
+     <string name="GhostSaveSection">Saving messages</string>
+@@ -1651,6 +1668,17 @@
+     <string name="DeatewNeonGlass">Neon glass panels (bars, buttons, input)</string>
+     <string name="DeatewNeonMenus">Neon menus and popups</string>
+     <string name="DeatewNeonChecks">Neon checkmarks</string>
++    <string name="DeatewNeonTyping">Neon typing indicator</string>
++    <string name="DeatewNeonLite">Lite neon for this device</string>
++    <string name="DeatewNeonLiteInfo">Trims the glow and blur cost on mid-range phones; the neon colors and outlines stay.</string>
++    <string name="DeatewCustomization">Customization</string>
++    <string name="DeatewReadCheckAccent">Accent color for read checkmarks</string>
++    <string name="DeatewTabParallax">Parallax on tab switch</string>
++    <string name="DeatewWaveformStyle">Voice message waveform</string>
++    <string name="DeatewWaveformStock">Stock</string>
++    <string name="DeatewWaveformNeonDashed">Neon dashed</string>
++    <string name="DeatewWaveformPill">Rounded pill</string>
++    <string name="DeatewWaveformMirrored">Mirrored</string>
+     <string name="DeatewNeonWave">Neon voice waveform</string>
+     <string name="DeatewHolo">Holographic bubbles (tilt the phone)</string>
+     <string name="DeatewLiveNeonInfo">Neon effects work in the Neon and AMOLED themes. Breathing and holographic bubbles use more battery.</string>
