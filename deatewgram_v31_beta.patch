@@ -1,0 +1,869 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 4caa4e7c..ff05c4a1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -300,13 +300,24 @@ var neonTyping by BooleanPref(true)
+ var readCheckAccent by BooleanPref(false)
+ var tabParallax by BooleanPref(true)
+ var waveformStyle by IntegerPref(0) // 0 = stock, 1 = neon dashed, 2 = pill, 3 = mirrored
++// lite neon is the default on everything that is not a flagship (low and mid-range class)
+ var neonLiteMode by BooleanPref(
+-    org.telegram.messenger.SharedConfig.getDevicePerformanceClass() == org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_AVERAGE
++    org.telegram.messenger.SharedConfig.getDevicePerformanceClass() != org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_HIGH
+ )
+ var draftKeepFailed by BooleanPref(true)
+ var dataSaverPreview by BooleanPref(false)
+ var prewarmWifiOnly by BooleanPref(false)
+-var startupTimingLog by BooleanPref(false)
++
++// -------------------------------------------------------------- v31 additions
++
++var neonSplashEarly by BooleanPref(true)
++var neonSplashMaxLevel by IntegerPref(1) // 0 = 0.8 s, 1 = 1.7 s, 2 = 3 s
++var deletedFadeLevel by IntegerPref(1) // 0 light, 1 normal, 2 strong
++var deletedIconColor by IntegerPref(0) // 0 red, 1 orange, 2 accent
++var glassBlurLevel by IntegerPref(1) // 0 soft, 1 medium, 2 strong
++var typingKeepLevel by IntegerPref(0) // 0 forever, 1 30 days, 2 7 days, 3 1 day
++var accordionSingle by BooleanPref(false)
++var accordionDefaultOpen by BooleanPref(false)
+ 
+ var doNotMarkAsNew = ArrayList<String>()
+ var newFeaturesShowedAt = HashMap<String, Long>()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+index 0804a269..91f0e9d3 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+@@ -10,6 +10,8 @@ import androidx.collection.LongSparseArray;
+ 
+ import com.exteragram.messenger.utils.GhostMode;
+ 
++import com.exteragram.messenger.ExteraConfig;
++
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.FileLog;
+@@ -54,6 +56,12 @@ public class GhostStore {
+     private static SQLiteDatabase db;
+ 
+     private static volatile boolean loaded;
++    /** Bumped on every change of the deleted/edited indexes, so cells can cache their lookups. */
++    private static volatile int version;
++
++    public static int version() {
++        return version;
++    }
+     private static boolean loading;
+ 
+     // in-memory indexes, so the UI thread never has to touch the database
+@@ -109,6 +117,8 @@ public class GhostStore {
+                 FileLog.e(e);
+             }
+             loaded = true;
++            version++;
++            purgeTypingNow();
+             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                 if (UserConfig.getInstance(a).isClientActivated()) {
+                     notifyChanged(a);
+@@ -117,6 +127,33 @@ public class GhostStore {
+         });
+     }
+ 
++    /** Drops typing log entries older than the retention picked in settings (0 = keep forever). */
++    public static void purgeTyping() {
++        io.execute(GhostStore::purgeTypingNow);
++    }
++
++    private static void purgeTypingNow() {
++        final int days;
++        switch (ExteraConfig.getTypingKeepLevel()) {
++            case 1:
++                days = 30;
++                break;
++            case 2:
++                days = 7;
++                break;
++            case 3:
++                days = 1;
++                break;
++            default:
++                return;
++        }
++        try {
++            db().execSQL("DELETE FROM typing WHERE ts < ?", new Object[]{System.currentTimeMillis() - days * 86400000L});
++        } catch (Throwable e) {
++            FileLog.e(e);
++        }
++    }
++
+     private static void put(HashMap<Long, HashSet<Integer>>[] index, int account, long dialog, int mid) {
+         if (account < 0 || account >= index.length) {
+             return;
+@@ -129,6 +166,7 @@ public class GhostStore {
+             }
+             set.add(mid);
+         }
++        version++;
+     }
+ 
+     private static boolean has(HashMap<Long, HashSet<Integer>>[] index, int account, long dialog, int mid) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 93b380a5..8b219ffe 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -247,7 +247,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
+     /** A screen opened with only a part of its groups must not register its own search entries. */
+     protected open fun skipSearchIndex(): Boolean = false
+ 
+-    private fun isExpanded(key: String) = accordionPrefs.getBoolean(key, false)
++    private fun isExpanded(key: String) = accordionPrefs.getBoolean(key, com.exteragram.messenger.accordionDefaultOpen)
+ 
+     private fun applyAccordions(items: ArrayList<UItem>) {
+         groupOfItem.clear()
+@@ -296,7 +296,13 @@ abstract class BasePreferencesActivity : BaseFragment() {
+     private fun toggleAccordion(item: UItem, view: View?) {
+         val key = item.`object` as? String ?: return
+         val now = !isExpanded(key)
+-        accordionPrefs.edit().putBoolean(key, now).apply()
++        val editor = accordionPrefs.edit().putBoolean(key, now)
++        if (now && com.exteragram.messenger.accordionSingle) {
++            // "one open group" mode: close the other groups of this screen
++            val prefix = javaClass.simpleName + "|"
++            groupOfItem.values.toSet().filter { it != key && it.startsWith(prefix) }.forEach { editor.putBoolean(it, false) }
++        }
++        editor.apply()
+         (view as? AccordionHeaderCell)?.animateExpanded(now)
+         listView.adapter.update(true)
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index 25793c7b..15e263ab 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -16,6 +16,7 @@ package com.exteragram.messenger.preferences
+ 
+ import android.view.View
+ import com.exteragram.messenger.*
++import com.exteragram.messenger.ghost.GhostStore
+ import java.util.ArrayList
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+@@ -42,13 +43,35 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         SAVE_ONE_TIME,
+         SAVE_TYPING,
+         TYPING_LOG,
+-        FADE_DELETED;
++        FADE_DELETED,
++        FADE_LEVEL,
++        TRASH_COLOR,
++        TYPING_KEEP;
+ 
+         val id: Int = ordinal + 1
+     }
+ 
+     override fun getTitle(): String = getString(R.string.DeatewAyu)
+ 
++    private fun levelNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewLevelLight),
++        getString(R.string.DeatewLevelNormal),
++        getString(R.string.DeatewLevelStrong),
++    )
++
++    private fun trashColorNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewTrashRed),
++        getString(R.string.DeatewTrashOrange),
++        getString(R.string.DeatewTrashAccent),
++    )
++
++    private fun keepNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewKeepForever),
++        getString(R.string.DeatewKeep30),
++        getString(R.string.DeatewKeep7),
++        getString(R.string.DeatewKeep1),
++    )
++
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+         items.add(uCheck(AyuItem.GHOST_MODE, getString(R.string.GhostMode), ghostMode, linkAlias = "ghostMode"))
+         items.add(UItem.asShadow(getString(R.string.GhostModeInfo)))
+@@ -74,10 +97,13 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         items.add(UItem.asHeader(getString(R.string.GhostSaveSection)))
+         items.add(uCheck(AyuItem.SAVE_DELETED, getString(R.string.GhostSaveDeleted), ghostSaveDeleted, linkAlias = "ghostSaveDeleted"))
+         items.add(uCheck(AyuItem.FADE_DELETED, getString(R.string.GhostFadeDeleted), ghostFadeDeleted, getString(R.string.GhostFadeDeletedInfo), linkAlias = "ghostFadeDeleted"))
++        items.add(uButton(AyuItem.FADE_LEVEL, getString(R.string.DeatewDeletedFade), subtext = levelNames()[deletedFadeLevel.coerceIn(0, 2)], linkAlias = "deletedFadeLevel"))
++        items.add(uButton(AyuItem.TRASH_COLOR, getString(R.string.DeatewDeletedIconColor), subtext = trashColorNames()[deletedIconColor.coerceIn(0, 2)], linkAlias = "deletedIconColor"))
+         items.add(uCheck(AyuItem.SAVE_EDITS, getString(R.string.GhostSaveEdits), ghostSaveEdits, linkAlias = "ghostSaveEdits"))
+         items.add(uCheck(AyuItem.SAVE_ONE_TIME, getString(R.string.GhostSaveOneTime), ghostSaveOneTime, linkAlias = "ghostSaveOneTime"))
+         items.add(uCheck(AyuItem.SAVE_TYPING, getString(R.string.GhostSaveTyping), ghostSaveTyping, linkAlias = "ghostSaveTyping"))
+         items.add(uButton(AyuItem.TYPING_LOG, getString(R.string.GhostTypingLog), linkAlias = "ghostTypingLog"))
++        items.add(uButton(AyuItem.TYPING_KEEP, getString(R.string.DeatewTypingKeep), subtext = keepNames()[typingKeepLevel.coerceIn(0, 3)], linkAlias = "typingKeepLevel"))
+         items.add(UItem.asShadow(getString(R.string.GhostSaveInfo) + " " + getString(R.string.GhostTypingInfo)))
+     }
+ 
+@@ -102,6 +128,19 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             AyuItem.SAVE_ONE_TIME -> toggleBooleanSettingAndRefresh(item) { ghostSaveOneTime = it }
+             AyuItem.SAVE_TYPING -> toggleBooleanSettingAndRefresh(item) { ghostSaveTyping = it }
+             AyuItem.TYPING_LOG -> presentFragment(DeatewTypingLogActivity())
++            AyuItem.FADE_LEVEL -> showListDialog(item, levelNames(), getString(R.string.DeatewDeletedFade), deletedFadeLevel.coerceIn(0, 2)) {
++                deletedFadeLevel = it
++                parentLayout?.rebuildFragments(0)
++            }
++            AyuItem.TRASH_COLOR -> showListDialog(item, trashColorNames(), getString(R.string.DeatewDeletedIconColor), deletedIconColor.coerceIn(0, 2)) {
++                deletedIconColor = it
++                parentLayout?.rebuildFragments(0)
++            }
++            AyuItem.TYPING_KEEP -> showListDialog(item, keepNames(), getString(R.string.DeatewTypingKeep), typingKeepLevel.coerceIn(0, 3)) {
++                typingKeepLevel = it
++                GhostStore.purgeTyping()
++                listView?.adapter?.update(true)
++            }
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+index 8692d049..2d6581a5 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewControlCenterActivity.kt
+@@ -63,11 +63,29 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         TRACKED_CHATS,
+         TYPING_ENTRIES,
+         BUILD,
+-        TAB_PREWARM;
++        TAB_PREWARM,
++        SPLASH_EARLY,
++        SPLASH_MAX,
++        ACCORDION_SINGLE,
++        ACCORDION_OPEN,
++        STARTUP_TIME;
+ 
+         val id: Int = ordinal + 1
+     }
+ 
++    private fun splashNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewSplash08),
++        getString(R.string.DeatewSplash17),
++        getString(R.string.DeatewSplash30),
++    )
++
++    private fun accordionOpenValue(): Boolean = accordionDefaultOpen
++
++    private fun startupTimeText(): String {
++        val ms = com.exteragram.messenger.utils.system.StartupGate.launchToChatsMs()
++        return if (ms >= 0) getString(R.string.DeatewSecondsFmt).format(ms / 1000f) else getString(R.string.DeatewStartupNone)
++    }
++
+     private fun profileNames(): Array<CharSequence> = arrayOf(
+         getString(R.string.DeatewProfileCustom),
+         getString(R.string.DeatewProfileLight),
+@@ -162,6 +180,14 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+         items.add(uCheck(ControlItem.FREEZE_MONITOR, getString(R.string.DeatewFreezeMonitor), freezeMonitorEnabled, getString(R.string.DeatewFreezeMonitorInfo), linkAlias = "freezeMonitorEnabled"))
+         items.add(UItem.asShadow())
+ 
++        items.add(UItem.asHeader(getString(R.string.DeatewStartupGroup)))
++        items.add(uCheck(ControlItem.SPLASH_EARLY, getString(R.string.DeatewSplashEarly), neonSplashEarly, getString(R.string.DeatewSplashEarlyInfo), linkAlias = "neonSplashEarly"))
++        items.add(uButton(ControlItem.SPLASH_MAX, getString(R.string.DeatewSplashMax), subtext = splashNames()[neonSplashMaxLevel.coerceIn(0, 2)], linkAlias = "neonSplashMaxLevel"))
++        items.add(uCheck(ControlItem.ACCORDION_SINGLE, getString(R.string.DeatewAccordionSingle), accordionSingle, linkAlias = "accordionSingle"))
++        items.add(uCheck(ControlItem.ACCORDION_OPEN, getString(R.string.DeatewAccordionOpen), accordionOpenValue(), getString(R.string.DeatewAccordionInfo), linkAlias = "accordionDefaultOpen"))
++        items.add(uButton(ControlItem.STARTUP_TIME, getString(R.string.DeatewStartupTime), value = startupTimeText(), searchable = false))
++        items.add(UItem.asShadow())
++
+         items.add(UItem.asHeader(getString(R.string.DeatewDataTools)))
+         items.add(uButton(ControlItem.MEDIA_MANAGER, getString(R.string.DeatewMediaManager), R.drawable.msg_media, subtext = getString(R.string.DeatewMediaManagerInfo), linkAlias = "deatewMediaManager"))
+         items.add(uButton(ControlItem.MEMORY, getString(R.string.DeatewMemoryUsage), value = memoryUsage(), linkAlias = "deatewMemoryUsage"))
+@@ -222,6 +248,14 @@ class DeatewControlCenterActivity : BasePreferencesActivity() {
+             ControlItem.LOAD_MONITOR -> toggleBooleanSettingAndRefresh(item) { LoadMonitor.setEnabled(it) }
+             ControlItem.FREEZE_MONITOR -> toggleBooleanSettingAndRefresh(item) { FreezeMonitor.setEnabled(it) }
+             ControlItem.TAB_PREWARM -> toggleBooleanSettingAndRefresh(item) { tabPrewarm = it }
++            ControlItem.SPLASH_EARLY -> toggleBooleanSettingAndRefresh(item) { neonSplashEarly = it }
++            ControlItem.SPLASH_MAX -> showListDialog(item, splashNames(), getString(R.string.DeatewSplashMax), neonSplashMaxLevel.coerceIn(0, 2)) {
++                neonSplashMaxLevel = it
++                listView.adapter.update(true)
++            }
++            ControlItem.ACCORDION_SINGLE -> toggleBooleanSettingAndRefresh(item) { accordionSingle = it }
++            ControlItem.ACCORDION_OPEN -> toggleBooleanSettingAndRefresh(item) { accordionDefaultOpen = it }
++            ControlItem.STARTUP_TIME -> listView.adapter.update(true)
+             ControlItem.MEMORY, ControlItem.CACHE, ControlItem.TRACKED_CHATS, ControlItem.TYPING_ENTRIES, ControlItem.BUILD -> listView.adapter.update(true)
+             ControlItem.CACHE_CLEAR -> clearCache()
+             ControlItem.CLEAR_TYPING_LOG -> confirm(R.string.GhostTypingLogClear, R.string.GhostTypingLogClearConfirm) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+index af1e4297..abd6d041 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+@@ -22,10 +22,10 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+         PREWARM_WIFI,
+     }
+ 
+-    override fun getTitle(): String = getString(R.string.DeatewDataSaver)
++    override fun getTitle(): String = getString(R.string.DeatewDataSaverTitle)
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+-        items.add(UItem.asHeader(getString(R.string.DeatewDataSaver)))
++        items.add(UItem.asHeader(getString(R.string.DeatewDataSaverTitle)))
+         items.add(uCheck(Item.PREVIEW, getString(R.string.DeatewDataSaverPreview), dataSaverPreview, linkAlias = "dataSaverPreview"))
+         items.add(UItem.asShadow(getString(R.string.DeatewDataSaverPreviewInfo)))
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index fb748966..f8faf1a8 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -79,7 +79,8 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         THEME_SCHEDULE,
+         GLASS_PRESS,
+         GLASS_MESSAGES,
+-        GLASS_REACTIONS;
++        GLASS_REACTIONS,
++        GLASS_BLUR;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -118,6 +119,12 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         parentLayout.rebuildFragments(0)
+     }
+ 
++    private fun blurNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewLevelLight),
++        getString(R.string.DeatewLevelNormal),
++        getString(R.string.DeatewLevelStrong),
++    )
++
+     private fun waveformStyleNames(): Array<CharSequence> = arrayOf(
+         getString(R.string.DeatewWaveformStock),
+         getString(R.string.DeatewWaveformNeonDashed),
+@@ -194,6 +201,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(uCheck(LookItem.GLASS_PRESS, getString(R.string.DeatewGlassPress), glassPress, linkAlias = "glassPress"))
+         items.add(uCheck(LookItem.GLASS_MESSAGES, getString(R.string.DeatewGlassMessages), glassMessages, subtext = getString(R.string.DeatewGlassMessagesInfo), linkAlias = "glassMessages"))
+         items.add(uCheck(LookItem.GLASS_REACTIONS, getString(R.string.DeatewGlassReactions), glassReactions, linkAlias = "glassReactions"))
++        items.add(uButton(LookItem.GLASS_BLUR, getString(R.string.DeatewGlassBlur), subtext = blurNames()[glassBlurLevel.coerceIn(0, 2)], linkAlias = "glassBlurLevel"))
+         items.add(UItem.asShadow(getString(R.string.DeatewGlassInfo)))
+ 
+         items.add(UItem.asHeader(getString(R.string.DeatewLiveNeon)))
+@@ -261,6 +269,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
+             LookItem.GLASS_PRESS -> toggleBooleanSettingAndRefresh(item) { glassPress = it }
+             LookItem.GLASS_MESSAGES -> toggleBooleanSettingAndRefresh(item) { glassMessages = it }
+             LookItem.GLASS_REACTIONS -> toggleBooleanSettingAndRefresh(item) { glassReactions = it }
++            LookItem.GLASS_BLUR -> showListDialog(item, blurNames(), getString(R.string.DeatewGlassBlur), glassBlurLevel.coerceIn(0, 2)) {
++                glassBlurLevel = it
++                listView?.adapter?.update(true)
++            }
+             LookItem.LIVE_SEND -> toggleBooleanSettingAndRefresh(item) { neonFlashOnSend = it }
+             LookItem.LIVE_BREATH -> toggleBooleanSettingAndRefresh(item) { neonBreathing = it }
+             LookItem.AVATAR_RING -> toggleBooleanSettingAndRefresh(item) { neonAvatarRing = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index fb4ceb4d..e3e47cde 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -58,7 +58,7 @@ object DeatewSettingsMap {
+ 
+         Leaf("storage", Hub.FILES, R.string.StorageSettings, R.drawable.msg_folders) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_STORAGE) },
+         Leaf("network", Hub.FILES, R.string.DeatewNetwork, R.drawable.msg_data) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_NETWORK) },
+-        Leaf("datasaver", Hub.FILES, R.string.DeatewDataSaver, R.drawable.msg_filled_datausage) { DeatewDataSaverActivity() },
++        Leaf("datasaver", Hub.FILES, R.string.DeatewDataSaverTitle, R.drawable.msg_filled_datausage) { DeatewDataSaverActivity() },
+ 
+         Leaf("control", Hub.ADVANCED, R.string.DeatewControlCenter, R.drawable.msg_customize) { DeatewControlCenterActivity() },
+         Leaf("plugins", Hub.ADVANCED, R.string.DeatewPlugins, R.drawable.msg_plugins, { PluginsController.isPluginEngineSupported() }) { DeatewPluginsSectionActivity() },
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
+index 97cd7883..b06af728 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatUtils.java
+@@ -103,16 +103,30 @@ public class ChatUtils {
+     }
+ 
+     private static CharSequence deletedIcon;
++    private static int deletedIconColorBuilt = -1;
+ 
+-    /** A bright red trash can that replaces the word "deleted" in the time line of a kept deleted message. */
++    private static int deletedIconColor() {
++        switch (ExteraConfig.getDeletedIconColor()) {
++            case 1:
++                return 0xFFFFA940; // orange
++            case 2:
++                return com.exteragram.messenger.utils.ui.NeonDesign.color(true); // accent
++            default:
++                return 0xFFFF4D4F; // red
++        }
++    }
++
++    /** A bright trash can that replaces the word "deleted" in the time line of a kept deleted message. */
+     public static CharSequence getDeletedIcon() {
+-        if (deletedIcon == null) {
++        final int color = deletedIconColor();
++        if (deletedIcon == null || deletedIconColorBuilt != color) {
+             final SpannableStringBuilder icon = new SpannableStringBuilder("\u200D");
+             final ColoredImageSpan trash = new ColoredImageSpan(R.drawable.msg_delete);
+             trash.setSize(AndroidUtilities.dp(14));
+-            trash.setOverrideColor(0xFFFF4D4F);
++            trash.setOverrideColor(color);
+             icon.setSpan(trash, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+             deletedIcon = icon;
++            deletedIconColorBuilt = color;
+         }
+         return deletedIcon;
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java
+index 2934d9ec..991f77c3 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/network/DataSaver.java
+@@ -22,6 +22,10 @@ public final class DataSaver {
+     private DataSaver() {
+     }
+ 
++    /**
++     * The preset that is really used on mobile data is the low, medium or high one the user picked
++     * (the "mobile" preset is only the custom one), so all of them are trimmed.
++     */
+     public static void apply() {
+         if (!ExteraConfig.getDataSaverPreview()) {
+             return;
+@@ -30,13 +34,20 @@ public final class DataSaver {
+             if (!UserConfig.getInstance(account).isClientActivated()) {
+                 continue;
+             }
+-            final DownloadController.Preset mobile = DownloadController.getInstance(account).mobilePreset;
+-            if (mobile == null) {
+-                continue;
+-            }
+-            for (int type = 0; type < mobile.mask.length; type++) {
+-                mobile.mask[type] &= STRIP_MASK;
+-            }
++            final DownloadController controller = DownloadController.getInstance(account);
++            strip(controller.lowPreset);
++            strip(controller.mediumPreset);
++            strip(controller.highPreset);
++            strip(controller.mobilePreset);
++        }
++    }
++
++    private static void strip(DownloadController.Preset preset) {
++        if (preset == null) {
++            return;
++        }
++        for (int type = 0; type < preset.mask.length; type++) {
++            preset.mask[type] &= STRIP_MASK;
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+index 32c6e304..6162364e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+@@ -127,6 +127,16 @@ public final class GlassMotion {
+         if (lite) {
+             maxRadius *= 0.6f; // mid-range hardware: same effect, cheaper RenderEffect
+         }
++        switch (ExteraConfig.getGlassBlurLevel()) {
++            case 0:
++                maxRadius *= 0.6f;
++                break;
++            case 2:
++                maxRadius *= 1.5f;
++                break;
++            default:
++                break;
++        }
+         blurred++;
+         final ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
+         animator.setDuration(duration);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/StartupGate.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/StartupGate.java
+index 104a543e..7bfaaedd 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/StartupGate.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/StartupGate.java
+@@ -8,10 +8,13 @@
+ 
+ package com.exteragram.messenger.utils.system;
+ 
++import android.os.Build;
+ import android.os.Looper;
++import android.os.Process;
+ import android.os.SystemClock;
+ 
+ import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.MessagesController;
+ import org.telegram.messenger.UserConfig;
+ import org.telegram.tgnet.ConnectionsManager;
+@@ -23,6 +26,24 @@ public final class StartupGate {
+     private static final long MAX_WAIT_MS = 12000;
+ 
+     private static volatile boolean open;
++    private static volatile long launchToChatsMs = -1;
++
++    /** Milliseconds from process start until the chat list was loaded: this run, else the last measured one, else -1. */
++    public static long launchToChatsMs() {
++        if (launchToChatsMs >= 0) {
++            return launchToChatsMs;
++        }
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_startup", 0).getLong("ms", -1);
++    }
++
++    private static void measure() {
++        if (launchToChatsMs >= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.N
++                || !UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
++            return;
++        }
++        launchToChatsMs = SystemClock.uptimeMillis() - Process.getStartUptimeMillis();
++        ApplicationLoader.applicationContext.getSharedPreferences("deatew_startup", 0).edit().putLong("ms", launchToChatsMs).apply();
++    }
+ 
+     private StartupGate() {
+     }
+@@ -59,7 +80,11 @@ public final class StartupGate {
+ 
+     private static void poll(Runnable task, long start) {
+         final boolean timedOut = SystemClock.uptimeMillis() - start > MAX_WAIT_MS;
+-        if (ready() || timedOut) {
++        final boolean ready = ready();
++        if (ready && !timedOut) {
++            measure();
++        }
++        if (ready || timedOut) {
+             AndroidUtilities.runOnUIThread(() -> {
+                 open = true;
+                 task.run();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+index b641da00..ad3eaafc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+@@ -9353,7 +9353,7 @@ public class Theme {
+         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
+             return 0x00ffffff;
+         }
+-        if (key == key_chat_outSentCheckRead && ExteraConfig.getReadCheckAccent()) {
++        if ((key == key_chat_outSentCheckRead || key == key_chat_outSentCheckReadSelected || key == key_chats_sentReadCheck) && ExteraConfig.getReadCheckAccent()) {
+             return com.exteragram.messenger.utils.ui.NeonDesign.color(true);
+         }
+         return getRawColor(key, isDefault, ignoreAnimation);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 21c2b51c..7964ad2f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -18933,14 +18933,64 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+     @Override
+     protected void onDraw(Canvas canvas) {
+         // a message that was deleted on the server but kept here is drawn half transparent
+-        if (ExteraConfig.getGhostFadeDeleted() && currentMessageObject != null && GhostStore.isDeleted(currentMessageObject)) {
++        if (ExteraConfig.getGhostFadeDeleted() && isGhostDeleted()) {
+             final int margin = AndroidUtilities.dp(48);
+-            final int save = canvas.saveLayerAlpha(-margin, -margin, getMeasuredWidth() + margin, getMeasuredHeight() + margin, 140);
++            final int save = canvas.saveLayerAlpha(-margin, -margin, getMeasuredWidth() + margin, getMeasuredHeight() + margin, ghostFadeAlpha());
+             drawInternal(canvas);
+             canvas.restoreToCount(save);
+         } else {
+             drawInternal(canvas);
+         }
++        drawSendErrorOutline(canvas);
++    }
++
++    private MessageObject ghostCheckedFor;
++    private int ghostCheckedVersion = -1;
++    private boolean ghostDeletedCached;
++
++    /** The lookup runs once per bound message (and again only when the kept-messages index changed), not on every frame. */
++    private boolean isGhostDeleted() {
++        final MessageObject message = currentMessageObject;
++        if (message == null) {
++            return false;
++        }
++        final int version = GhostStore.version();
++        if (ghostCheckedFor != message || ghostCheckedVersion != version) {
++            ghostCheckedFor = message;
++            ghostCheckedVersion = version;
++            ghostDeletedCached = GhostStore.isDeleted(message);
++        }
++        return ghostDeletedCached;
++    }
++
++    private static int ghostFadeAlpha() {
++        switch (ExteraConfig.getDeletedFadeLevel()) {
++            case 0:
++                return 190;
++            case 2:
++                return 90;
++            default:
++                return 140;
++        }
++    }
++
++    private Paint sendErrorPaint;
++
++    /** A red outline around my own message that failed to send, so it cannot be missed in the chat. */
++    private void drawSendErrorOutline(Canvas canvas) {
++        final MessageObject message = currentMessageObject;
++        if (message == null || currentPosition != null || !message.isOutOwner() || !message.isSendError() || !ExteraConfig.getDraftKeepFailed()) {
++            return;
++        }
++        if (sendErrorPaint == null) {
++            sendErrorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++            sendErrorPaint.setStyle(Paint.Style.STROKE);
++            sendErrorPaint.setColor(0xFFFF4D4F);
++        }
++        sendErrorPaint.setStrokeWidth(AndroidUtilities.dp(1.5f));
++        final float inset = AndroidUtilities.dp(1);
++        AndroidUtilities.rectTmp.set(backgroundDrawableLeft + inset, backgroundDrawableTop + inset, backgroundDrawableRight - inset, backgroundDrawableBottom - inset);
++        canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(14), AndroidUtilities.dp(14), sendErrorPaint);
+     }
+     public void drawInternal(Canvas canvas) {
+         if (currentMessageObject == null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 018f8db0..c8b5955f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -25029,9 +25029,13 @@ public class ChatActivity extends BaseFragment implements
+                 obj.messageOwner.send_state = MessageObject.MESSAGE_SEND_STATE_SEND_ERROR;
+                 updateVisibleRows();
+                 if (com.exteragram.messenger.ExteraConfig.getDraftKeepFailed()) {
+-                    // the message itself is already kept locally and retried by tapping it; this just
+-                    // makes sure a network hiccup doesn't look like the text vanished
+-                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.DeatewSendErrorKept)).show();
++                    // the message stays in the chat with a red outline; the hint offers a one-tap retry
++                    final MessageObject failed = obj;
++                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.DeatewSendErrorKept), LocaleController.getString(R.string.Retry), () -> {
++                        if (failed.messageOwner != null && failed.isSendError()) {
++                            getSendMessagesHelper().retrySendMessage(failed, false, 0);
++                        }
++                    }).show();
+                 }
+             }
+         } else if (id == NotificationCenter.groupCallUpdated) {
+@@ -28936,7 +28940,7 @@ public class ChatActivity extends BaseFragment implements
+                     }
+                 }
+             }
+-            AndroidUtilities.runOnUIThread(this, neon || holo ? 33 : 400);
++            AndroidUtilities.runOnUIThread(this, neon || holo ? (com.exteragram.messenger.ExteraConfig.getNeonLiteMode() ? 50 : 33) : 400);
+         }
+     };
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/NeonSplashOverlay.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/NeonSplashOverlay.java
+index f45d73fd..c2159f33 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/NeonSplashOverlay.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/NeonSplashOverlay.java
+@@ -1,10 +1,16 @@
+ package org.telegram.ui.Components;
+ 
+ import android.content.Context;
++import android.os.SystemClock;
+ import android.view.Gravity;
+ import android.view.ViewGroup;
+ import android.widget.FrameLayout;
+ 
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.MessagesController;
++import org.telegram.messenger.UserConfig;
++
+ 
+ /**
+  * Full-screen cold-start splash: dark background + {@link NeonLogoView}.
+@@ -14,6 +20,7 @@ public class NeonSplashOverlay extends FrameLayout {
+ 
+     public static final int BACKGROUND = 0xFF07060A;   // same as the icon background
+     private static final long SHOW_MS = 1700;
++    private static final long MIN_MS = 600; // never flash the logo for less than this
+     private static final long FADE_MS = 350;
+ 
+     private static boolean shown;
+@@ -40,9 +47,54 @@ public class NeonSplashOverlay extends FrameLayout {
+         addView(logo, LayoutHelper.createFrame(240, 240, Gravity.CENTER));
+     }
+ 
++    private static long maxShowMs() {
++        switch (ExteraConfig.getNeonSplashMaxLevel()) {
++            case 0:
++                return 800;
++            case 2:
++                return 3000;
++            default:
++                return SHOW_MS;
++        }
++    }
++
++    private static boolean chatsLoaded() {
++        try {
++            return MessagesController.getInstance(UserConfig.selectedAccount).dialogsLoaded;
++        } catch (Throwable e) {
++            return true;
++        }
++    }
++
++    /**
++     * The splash used to stay for a fixed 2 seconds, which made every cold start feel slower than it is.
++     * Now it leaves as soon as the chat list is loaded (but not before MIN_MS), at the latest after the time
++     * picked in settings, and it stops swallowing touches the moment it starts to fade.
++     */
+     private void start() {
+         logo.restart();
+-        postDelayed(() -> animate()
++        final long begin = SystemClock.uptimeMillis();
++        final long max = maxShowMs();
++        final boolean early = ExteraConfig.getNeonSplashEarly();
++        postDelayed(new Runnable() {
++            @Override
++            public void run() {
++                if (getParent() == null) {
++                    return;
++                }
++                final long elapsed = SystemClock.uptimeMillis() - begin;
++                if (elapsed >= max || (early && elapsed >= Math.min(MIN_MS, max) && chatsLoaded())) {
++                    dismiss();
++                } else {
++                    postDelayed(this, 80);
++                }
++            }
++        }, 80);
++    }
++
++    private void dismiss() {
++        setClickable(false);
++        animate()
+                 .alpha(0f)
+                 .setDuration(FADE_MS)
+                 .withEndAction(() -> {
+@@ -50,6 +102,6 @@ public class NeonSplashOverlay extends FrameLayout {
+                         ((ViewGroup) getParent()).removeView(this);
+                     }
+                 })
+-                .start(), SHOW_MS);
++                .start();
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+index 01b1b365..f14d882c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/SeekBarWaveform.java
+@@ -74,6 +74,7 @@ public class SeekBarWaveform {
+ 
+     private ArrayList<Float> animatedValues;
+     private float[] heights;
++    private int waveStyle;
+     private float[] fromHeights;
+     private float[] toHeights;
+ 
+@@ -349,6 +350,7 @@ public class SeekBarWaveform {
+             alphaPath.reset();
+         }
+ 
++        waveStyle = com.exteragram.messenger.ExteraConfig.getWaveformStyle();
+         final boolean reverse = delegate != null && delegate.reverseWaveform();
+         if (fromHeights != null && toHeights != null) {
+             float t = (width - fromWidth) / (float) (toWidth - fromWidth);
+@@ -483,7 +485,7 @@ public class SeekBarWaveform {
+ 
+     private void addBar(Path path, float x, float h) {
+         h *= waveScaling;
+-        final int style = com.exteragram.messenger.ExteraConfig.getWaveformStyle();
++        final int style = waveStyle;
+         final int barIndex = Math.round(x / AndroidUtilities.dpf2(3));
+         float strokeWidth = AndroidUtilities.dpf2(2);
+         if (style == 1 && barIndex % 3 == 2) {
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index c363fc5c..8df06667 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -437,8 +437,8 @@
+     <string name="DeatewHubAdvanced">Расширенное</string>
+     <string name="DeatewSections">Разделы</string>
+     <string name="DeatewQuickStats">Быстрая статистика</string>
+-    <string name="DeatewQuickStatsTotal">%1$d сообщений в %2$d перепискаx</string>
+-    <string name="DeatewQuickStatsWithTop">%1$d сообщений в %2$d перепискаx · больше всего с %3$s</string>
++    <string name="DeatewQuickStatsTotal">%1$d сообщений в %2$d переписках</string>
++    <string name="DeatewQuickStatsWithTop">%1$d сообщений в %2$d переписках · больше всего с %3$s</string>
+     <string name="DeatewFrequent">Часто используемые</string>
+     <string name="DeatewSortTitle">Сортировка</string>
+     <string name="DeatewSortDefault">По умолчанию</string>
+@@ -446,11 +446,11 @@
+     <string name="DeatewSortAlpha">По алфавиту</string>
+     <string name="DeatewChatsScreen">Чаты</string>
+     <string name="DeatewFormatAndFeedback">Формат и отклик</string>
+-    <string name="DeatewDraftKeepFailed">Подсказка при ошибке отправки</string>
+-    <string name="DeatewDraftKeepFailedInfo">Сообщение уже сохранено и переотправляется по тапу на него; подсказка просто показывает, что текст не потерялся из-за сети.</string>
+-    <string name="DeatewSendErrorKept">Не отправилось — тапните на сообщение, чтобы повторить, ничего не потеряно</string>
++    <string name="DeatewDraftKeepFailed">Подсвечивать неотправленные сообщения</string>
++    <string name="DeatewDraftKeepFailedInfo">Неотправленное сообщение получает красную рамку, а в подсказке появляется кнопка «Повторить». Текст не теряется.</string>
++    <string name="DeatewSendErrorKept">Не отправилось, сообщение сохранено</string>
+     <string name="DeatewNotifications">Уведомления</string>
+-    <string name="DeatewDataSaver">Экономия трафика</string>
++    <string name="DeatewDataSaverTitle">Экономия трафика</string>
+     <string name="DeatewDataSaverPreview">Превью медиа в низком качестве</string>
+     <string name="DeatewDataSaverPreviewInfo">Фото и видео перестают скачиваться автоматически на мобильном интернете — полное качество грузится по тапу. На Wi-Fi и уже скачанные файлы не влияет. Чтобы выключить обратно, нужен перезапуск.</string>
+     <string name="DeatewPrewarmWifiOnly">Готовить вкладки в фоне только по Wi-Fi</string>
+@@ -1688,4 +1688,31 @@
+     <string name="DeatewTabPrewarmInfo">После запуска в фоне собирает соседние вкладки (контакты, настройки, профиль), чтобы переключение не фризило. Занимает чуть больше памяти. Действует после перезапуска.</string>
+     <string name="GhostFadeDeleted">Затемнять удалённые сообщения</string>
+     <string name="GhostFadeDeletedInfo">Сохранённые удалённые сообщения полупрозрачные и помечены красной корзиной</string>
++    <string name="DeatewDeletedFade">Прозрачность удалённых</string>
++    <string name="DeatewDeletedIconColor">Цвет значка корзины</string>
++    <string name="DeatewLevelLight">Слабая</string>
++    <string name="DeatewLevelNormal">Средняя</string>
++    <string name="DeatewLevelStrong">Сильная</string>
++    <string name="DeatewTrashRed">Красный</string>
++    <string name="DeatewTrashOrange">Оранжевый</string>
++    <string name="DeatewTrashAccent">Акцентный</string>
++    <string name="DeatewGlassBlur">Сила размытия</string>
++    <string name="DeatewTypingKeep">Хранить журнал набора</string>
++    <string name="DeatewKeepForever">Всегда</string>
++    <string name="DeatewKeep30">30 дней</string>
++    <string name="DeatewKeep7">7 дней</string>
++    <string name="DeatewKeep1">1 день</string>
++    <string name="DeatewStartupGroup">Запуск и интерфейс</string>
++    <string name="DeatewSplashEarly">Скрывать заставку, когда чаты загрузились</string>
++    <string name="DeatewSplashEarlyInfo">Неоновая заставка больше не ждёт положенное время: она гаснет, как только готов список чатов, и сразу пропускает нажатия.</string>
++    <string name="DeatewSplashMax">Макс. время заставки</string>
++    <string name="DeatewSplash08">0,8 с</string>
++    <string name="DeatewSplash17">1,7 с</string>
++    <string name="DeatewSplash30">3 с</string>
++    <string name="DeatewAccordionSingle">Только одна открытая группа</string>
++    <string name="DeatewAccordionOpen">Группы раскрыты по умолчанию</string>
++    <string name="DeatewAccordionInfo">Действует на экранах настроек со сворачиваемыми группами.</string>
++    <string name="DeatewStartupTime">Запуск до списка чатов</string>
++    <string name="DeatewStartupNone">пока нет данных</string>
++    <string name="DeatewSecondsFmt">%1$.1f с</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index b5fd23cd..bb0a7126 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -307,11 +307,11 @@
+     <string name="DeatewSortAlpha">Alphabetical</string>
+     <string name="DeatewChatsScreen">Chats</string>
+     <string name="DeatewFormatAndFeedback">Format and feedback</string>
+-    <string name="DeatewDraftKeepFailed">Hint when a message fails to send</string>
+-    <string name="DeatewDraftKeepFailedInfo">The message is already kept and retried by tapping it; this just shows a short hint so a network hiccup doesn\'t look like the text was lost.</string>
+-    <string name="DeatewSendErrorKept">Couldn\'t send — tap the message to retry, nothing is lost</string>
++    <string name="DeatewDraftKeepFailed">Highlight messages that failed to send</string>
++    <string name="DeatewDraftKeepFailedInfo">A failed message gets a red outline and the hint offers a Retry button. The text is never lost.</string>
++    <string name="DeatewSendErrorKept">Couldn\'t send, the message is kept</string>
+     <string name="DeatewNotifications">Notifications</string>
+-    <string name="DeatewDataSaver">Data saver</string>
++    <string name="DeatewDataSaverTitle">Data saver</string>
+     <string name="DeatewDataSaverPreview">Low-quality media previews</string>
+     <string name="DeatewDataSaverPreviewInfo">Photos and videos stop auto-downloading on mobile data; tap one to fetch it in full quality. Wi-Fi and already-downloaded files are not affected. Takes a restart to turn back off.</string>
+     <string name="DeatewPrewarmWifiOnly">Build tabs in the background only on Wi-Fi</string>
+@@ -1734,4 +1734,31 @@
+     <string name="DeatewTabPrewarmInfo">Builds Chats neighbours (Contacts, Settings, Profile) in the background after launch, so switching tabs does not freeze. Uses a little more memory. Takes effect after restart.</string>
+     <string name="GhostFadeDeleted">Dim deleted messages</string>
+     <string name="GhostFadeDeletedInfo">Kept deleted messages are half transparent and marked with a red trash can</string>
++    <string name="DeatewDeletedFade">Deleted messages opacity</string>
++    <string name="DeatewDeletedIconColor">Trash icon color</string>
++    <string name="DeatewLevelLight">Light</string>
++    <string name="DeatewLevelNormal">Normal</string>
++    <string name="DeatewLevelStrong">Strong</string>
++    <string name="DeatewTrashRed">Red</string>
++    <string name="DeatewTrashOrange">Orange</string>
++    <string name="DeatewTrashAccent">Accent</string>
++    <string name="DeatewGlassBlur">Blur strength</string>
++    <string name="DeatewTypingKeep">Keep the typing log</string>
++    <string name="DeatewKeepForever">Forever</string>
++    <string name="DeatewKeep30">30 days</string>
++    <string name="DeatewKeep7">7 days</string>
++    <string name="DeatewKeep1">1 day</string>
++    <string name="DeatewStartupGroup">Launch and interface</string>
++    <string name="DeatewSplashEarly">Hide the splash when chats are loaded</string>
++    <string name="DeatewSplashEarlyInfo">The neon splash no longer waits its full time: it fades as soon as the chat list is ready, and touches pass through right away.</string>
++    <string name="DeatewSplashMax">Longest splash time</string>
++    <string name="DeatewSplash08">0.8 s</string>
++    <string name="DeatewSplash17">1.7 s</string>
++    <string name="DeatewSplash30">3 s</string>
++    <string name="DeatewAccordionSingle">Only one open group at a time</string>
++    <string name="DeatewAccordionOpen">Open groups by default</string>
++    <string name="DeatewAccordionInfo">Applies to settings screens with collapsible groups.</string>
++    <string name="DeatewStartupTime">Launch to chat list</string>
++    <string name="DeatewStartupNone">no data yet</string>
++    <string name="DeatewSecondsFmt">%1$.1f s</string>
+ </resources>
