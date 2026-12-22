@@ -1,0 +1,44 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index ff05c4a15..182c01207 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -27,6 +27,7 @@ import com.exteragram.messenger.config.BooleanPref
+ import com.exteragram.messenger.config.EnumPref
+ import com.exteragram.messenger.config.FloatPref
+ import com.exteragram.messenger.config.IntegerPref
++import com.exteragram.messenger.config.LazyBooleanPref
+ import com.exteragram.messenger.config.LongPref
+ import com.exteragram.messenger.config.NullableStringPref
+ import com.exteragram.messenger.config.PrefEnum
+@@ -301,9 +302,10 @@ var readCheckAccent by BooleanPref(false)
+ var tabParallax by BooleanPref(true)
+ var waveformStyle by IntegerPref(0) // 0 = stock, 1 = neon dashed, 2 = pill, 3 = mirrored
+ // lite neon is the default on everything that is not a flagship (low and mid-range class)
+-var neonLiteMode by BooleanPref(
++// the default is computed on first read: asking SharedConfig while this file is still initializing crashes the app
++var neonLiteMode by LazyBooleanPref {
+     org.telegram.messenger.SharedConfig.getDevicePerformanceClass() != org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_HIGH
+-)
++}
+ var draftKeepFailed by BooleanPref(true)
+ var dataSaverPreview by BooleanPref(false)
+ var prewarmWifiOnly by BooleanPref(false)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/config/PrefClasses.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/config/PrefClasses.kt
+index e8fd82750..f246c2007 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/config/PrefClasses.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/config/PrefClasses.kt
+@@ -69,6 +69,14 @@ class BooleanPref(def: Boolean, backupKey: String? = null) : BasePref<Boolean>(d
+     override fun save(key: String, value: Boolean) = exteraEditor.putBoolean(key, value).apply()
+ }
+ 
++/** A boolean whose default is computed only when the value is first read. */
++class LazyBooleanPref(private val lazyDefault: () -> Boolean) : BasePref<Boolean>(false) {
++    override val backupClass: Class<*> = Boolean::class.javaObjectType
++    override fun fetch(key: String, default: Boolean) =
++        if (exteraPreferences.contains(key)) exteraPreferences.getBoolean(key, default) else lazyDefault()
++    override fun save(key: String, value: Boolean) = exteraEditor.putBoolean(key, value).apply()
++}
++
+ class IntegerPref(def: Int, backupKey: String? = null) : BasePref<Int>(def, backupKey) {
+     override val backupClass: Class<*> = Int::class.javaObjectType
+     override fun fetch(key: String, default: Int) = exteraPreferences.getInt(key, default)
