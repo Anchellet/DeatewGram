@@ -1,0 +1,109 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/CrashLog.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/CrashLog.java
+new file mode 100644
+index 000000000..ad807b375
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/CrashLog.java
+@@ -0,0 +1,91 @@
++/*
++
++ Saves crash details to Downloads, so they can be read on the phone when the app cannot even open.
++ Java crashes are written at the moment of the crash. Native crashes and freezes cannot be caught
++ from inside, so on the next launch the reason recorded by Android is written instead (Android 11+).
++
++*/
++
++package com.exteragram.messenger.utils.system;
++
++import android.app.ActivityManager;
++import android.app.ApplicationExitInfo;
++import android.content.ContentResolver;
++import android.content.ContentValues;
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.net.Uri;
++import android.os.Build;
++import android.os.Environment;
++import android.provider.MediaStore;
++import android.util.Log;
++
++import java.io.OutputStream;
++import java.nio.charset.StandardCharsets;
++import java.util.List;
++
++public final class CrashLog {
++
++    private CrashLog() {
++    }
++
++    public static void install(Context context) {
++        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
++        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
++            save(context, "java", "thread: " + thread.getName() + "\n" + Log.getStackTraceString(error));
++            if (previous != null) {
++                previous.uncaughtException(thread, error);
++            }
++        });
++        saveLastExit(context);
++    }
++
++    private static void saveLastExit(Context context) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
++            return;
++        }
++        try {
++            final ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
++            final List<ApplicationExitInfo> exits = manager.getHistoricalProcessExitReasons(null, 0, 1);
++            if (exits.isEmpty()) {
++                return;
++            }
++            final ApplicationExitInfo exit = exits.get(0);
++            final int reason = exit.getReason();
++            if (reason != ApplicationExitInfo.REASON_CRASH_NATIVE && reason != ApplicationExitInfo.REASON_ANR
++                    && reason != ApplicationExitInfo.REASON_INITIALIZATION_FAILURE) {
++                return;
++            }
++            final SharedPreferences prefs = context.getSharedPreferences("deatew_crashlog", Context.MODE_PRIVATE);
++            if (prefs.getLong("last", 0) == exit.getTimestamp()) {
++                return;
++            }
++            prefs.edit().putLong("last", exit.getTimestamp()).commit();
++            save(context, "system", "reason: " + reason + "\nstatus: " + exit.getStatus() + "\n" + exit.getDescription());
++        } catch (Throwable ignore) {
++        }
++    }
++
++    private static void save(Context context, String kind, String text) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
++            return;
++        }
++        try {
++            final ContentResolver resolver = context.getContentResolver();
++            final ContentValues values = new ContentValues();
++            values.put(MediaStore.MediaColumns.DISPLAY_NAME, "deatew_crash_" + kind + "_" + System.currentTimeMillis() + ".txt");
++            values.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
++            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
++            final Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
++            if (uri == null) {
++                return;
++            }
++            final String header = "Android " + Build.VERSION.RELEASE + ", " + Build.MANUFACTURER + " " + Build.MODEL + "\n";
++            try (OutputStream out = resolver.openOutputStream(uri)) {
++                out.write((header + text).getBytes(StandardCharsets.UTF_8));
++            }
++        } catch (Throwable ignore) {
++            // logging must never cause a second crash
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index 552d2928f..6aafeb05d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -110,6 +110,7 @@ public class ApplicationLoader extends Application implements Provider {
+     @Override
+     protected void attachBaseContext(Context base) {
+         super.attachBaseContext(base);
++        com.exteragram.messenger.utils.system.CrashLog.install(this);
+     }
+ 
+     public static ILocationServiceProvider getLocationServiceProvider() {
