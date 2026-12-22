@@ -1,0 +1,45 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index 15e263ab6..ef1508c07 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -17,6 +17,7 @@ package com.exteragram.messenger.preferences
+ import android.view.View
+ import com.exteragram.messenger.*
+ import com.exteragram.messenger.ghost.GhostStore
++import com.exteragram.messenger.utils.addIf
+ import java.util.ArrayList
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+index 6162364e3..c4d943db0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/GlassMotion.java
+@@ -138,13 +138,14 @@ public final class GlassMotion {
+                 break;
+         }
+         blurred++;
++        final float radius = maxRadius; // the lambda below needs a value that is never reassigned
+         final ValueAnimator animator = ValueAnimator.ofFloat(1f, 0f);
+         animator.setDuration(duration);
+         animator.setInterpolator(SOFT);
+         final int[] lastStep = {-1};
+         animator.addUpdateListener(a -> {
+             // whole-pixel steps: a new RenderEffect is created only when the radius really changes
+-            final int step = Math.round(maxRadius * (float) a.getAnimatedValue());
++            final int step = Math.round(radius * (float) a.getAnimatedValue());
+             if (step != lastStep[0]) {
+                 lastStep[0] = step;
+                 setBlur(view, step);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 7964ad2f4..cec449c5e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -18989,7 +18989,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+         }
+         sendErrorPaint.setStrokeWidth(AndroidUtilities.dp(1.5f));
+         final float inset = AndroidUtilities.dp(1);
+-        AndroidUtilities.rectTmp.set(backgroundDrawableLeft + inset, backgroundDrawableTop + inset, backgroundDrawableRight - inset, backgroundDrawableBottom - inset);
++        AndroidUtilities.rectTmp.set(backgroundDrawableLeft + inset, backgroundDrawableTop + inset, backgroundDrawableLeft + backgroundDrawableRight - inset, backgroundDrawableBottom - inset);
+         canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(14), AndroidUtilities.dp(14), sendErrorPaint);
+     }
+     public void drawInternal(Canvas canvas) {
