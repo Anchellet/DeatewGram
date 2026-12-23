@@ -1,0 +1,2277 @@
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index 7dd2acaaf..aeb7e6b83 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -596,6 +596,18 @@
+             android:name=".voip.CallNotificationSoundProvider"
+             android:exported="true"/>
+ 
++        <receiver
++            android:name=".DeatewWidgetProvider"
++            android:exported="false"
++            android:label="DeatewGram">
++            <intent-filter>
++                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
++            </intent-filter>
++            <meta-data
++                android:name="android.appwidget.provider"
++                android:resource="@xml/deatew_widget_info" />
++        </receiver>
++
+         <receiver android:name=".ChatsWidgetProvider" android:exported="false">
+             <meta-data android:name="android.appwidget.provider"
+                 android:resource="@xml/chats_widget_info" />
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 3091652a6..be3907371 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -259,6 +259,7 @@ var glassReactions by BooleanPref(true)
+ var tabPrewarm by BooleanPref(true)
+ var deatewStatsPrivateOnly by BooleanPref(true)
+ var fullPlayer by BooleanPref(true)
++var fullPlayerCover by IntegerPref(2) // square, circle, vinyl, cd, cassette, rays
+ var neonIcons by BooleanPref(true)
+ var neonSplash by BooleanPref(true)
+ var ghostMode by BooleanPref(false)
+@@ -307,6 +308,8 @@ var neonLiteMode by LazyBooleanPref {
+     org.telegram.messenger.SharedConfig.getDevicePerformanceClass() != org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_HIGH
+ }
+ var draftKeepFailed by BooleanPref(true)
++var updateAutoCheck by BooleanPref(true) // look for a new release on launch
++var neonChatBackground by IntegerPref(0) // 0 off, 1 particles, 2 waves
+ var confirmSendMedia by BooleanPref(false) // ask before voice, round video and sticker are sent
+ var chatListBlur by IntegerPref(0) // 0 off, 1 weak, 2 medium, 3 strong
+ var neonCustomColor by IntegerPref(-4953089) // 0xFFB46BFF
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
+index 4d8ffa16f..f8fa2fc07 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
+@@ -60,7 +60,7 @@ object BadgesController {
+ 
+     // the DeatewGram developer: recognized by public username, visible to everyone who uses this client
+     private const val DEATEW_DEVELOPER = "Anchellet"
+-    private val DEATEW_BADGE = BadgeDTO(5359407509327085568L, "DeatewGram: разработчик клиента")
++    private val DEATEW_BADGE = BadgeDTO(DeatewBadgeIcons.DEVELOPER, "DeatewGram: разработчик клиента")
+ 
+     private fun isDeatewDeveloper(obj: TLObject?): Boolean {
+         return obj is TLRPC.User && DEATEW_DEVELOPER.equals(UserObject.getPublicUsername(obj), ignoreCase = true)
+@@ -107,6 +107,7 @@ object BadgesController {
+         if (isDeatewDeveloper(obj)) {
+             return DEATEW_BADGE
+         }
++        DeatewBadges.find(obj)?.let { return it }
+         try {
+             val (id, isUser) = when (obj) {
+                 is TLRPC.User -> obj.id to true
+@@ -243,8 +244,9 @@ object BadgesController {
+         enterFrom: SupporterEnterFrom? = null
+     ) {
+         user ?: return
+-        if (isDeatewDeveloper(user)) {
+-            showBadgeBulletin(fragment, DEATEW_BADGE, DEATEW_BADGE.text.orEmpty(), resourcesProvider, fragment.currentAccount, null, null)
++        val deatewBadge = if (isDeatewDeveloper(user)) DEATEW_BADGE else DeatewBadges.find(user)
++        if (deatewBadge != null) {
++            showBadgeBulletin(fragment, deatewBadge, deatewBadge.text.orEmpty(), resourcesProvider, fragment.currentAccount, null, null)
+             return
+         }
+         val isDev = isDeveloper(user)
+@@ -320,6 +322,11 @@ object BadgesController {
+         } else {
+             BulletinFactory.of(fragment)
+         }
++        if (DeatewBadgeIcons.isOurs(badge.documentId)) {
++            val icon = DeatewBadgeIcons.drawable(badge.documentId, AndroidUtilities.dp(28f))
++            bulletinFactory.createSimpleBulletin(icon, text).show()
++            return
++        }
+         val bulletin = bulletinFactory.createEmojiBulletin(
+             AnimatedEmojiDrawable.findDocument(account, badge.documentId),
+             text,
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
+new file mode 100644
+index 000000000..e4ea11655
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
+@@ -0,0 +1,150 @@
++package com.exteragram.messenger.badges;
++
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.Rect;
++import android.graphics.Shader;
++import android.graphics.drawable.Drawable;
++
++import androidx.annotation.NonNull;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++/**
++ * DeatewGram's own badges, drawn by the app. They travel through the same "custom emoji id"
++ * field as ordinary badges, with ids from a range Telegram does not use.
++ */
++public final class DeatewBadgeIcons {
++
++    private static final long BASE = 7_700_000_000_000_001L;
++    private static final String[] NAMES = {"dev", "star", "heart", "crown", "bolt", "diamond"};
++
++    public static final long DEVELOPER = BASE;
++
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Path path = new Path();
++
++    private DeatewBadgeIcons() {
++    }
++
++    public static boolean isOurs(long id) {
++        return id >= BASE && id < BASE + NAMES.length;
++    }
++
++    /** 0 if there is no icon with this name. */
++    public static long id(String name) {
++        for (int i = 0; i < NAMES.length; i++) {
++            if (NAMES[i].equalsIgnoreCase(name)) {
++                return BASE + i;
++            }
++        }
++        return 0;
++    }
++
++    public static Drawable drawable(long id, int size) {
++        return new Drawable() {
++            @Override
++            public void draw(@NonNull Canvas canvas) {
++                DeatewBadgeIcons.draw(canvas, getBounds(), id, 1f);
++            }
++
++            @Override
++            public int getIntrinsicWidth() {
++                return size;
++            }
++
++            @Override
++            public int getIntrinsicHeight() {
++                return size;
++            }
++
++            @Override
++            public void setAlpha(int alpha) {
++            }
++
++            @Override
++            public void setColorFilter(ColorFilter colorFilter) {
++            }
++
++            @Override
++            public int getOpacity() {
++                return PixelFormat.TRANSLUCENT;
++            }
++        };
++    }
++
++    public static void draw(Canvas canvas, Rect bounds, long id, float alpha) {
++        if (bounds.isEmpty() || alpha <= 0) {
++            return;
++        }
++        final float size = Math.min(bounds.width(), bounds.height());
++        canvas.save();
++        canvas.translate(bounds.centerX() - size / 2f, bounds.centerY() - size / 2f);
++        canvas.scale(size / 24f, size / 24f);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setShader(new LinearGradient(3, 3, 21, 21, NeonDesign.color(true), NeonDesign.color(false), Shader.TileMode.CLAMP));
++        paint.setAlpha((int) (255 * Math.min(1f, alpha)));
++        path.rewind();
++        switch ((int) (id - BASE)) {
++            case 0: // developer: hexagon with </>
++                polygon(12, 1, 21.5f, 6.5f, 21.5f, 17.5f, 12, 23, 2.5f, 17.5f, 2.5f, 6.5f);
++                break;
++            case 1:
++                polygon(12, 1.5f, 15, 8.5f, 22.5f, 9.2f, 16.8f, 14.2f, 18.5f, 21.8f, 12, 17.8f, 5.5f, 21.8f, 7.2f, 14.2f, 1.5f, 9.2f, 9, 8.5f);
++                break;
++            case 2:
++                path.moveTo(12, 21.5f);
++                path.cubicTo(5, 16.5f, 1.5f, 12.8f, 1.5f, 8.5f);
++                path.cubicTo(1.5f, 5.2f, 4, 2.8f, 7, 2.8f);
++                path.cubicTo(9.2f, 2.8f, 11, 4, 12, 6);
++                path.cubicTo(13, 4, 14.8f, 2.8f, 17, 2.8f);
++                path.cubicTo(20, 2.8f, 22.5f, 5.2f, 22.5f, 8.5f);
++                path.cubicTo(22.5f, 12.8f, 19, 16.5f, 12, 21.5f);
++                path.close();
++                break;
++            case 3:
++                polygon(2, 6, 7.5f, 11, 12, 3, 16.5f, 11, 22, 6, 20, 20, 4, 20);
++                break;
++            case 4:
++                polygon(14, 1, 3.5f, 13.5f, 10.5f, 13.5f, 9, 23, 20.5f, 9.5f, 13, 9.5f);
++                break;
++            default:
++                polygon(6, 3, 18, 3, 23, 9, 12, 22, 1, 9);
++                break;
++        }
++        canvas.drawPath(path, paint);
++        if (id == DEVELOPER) {
++            paint.setShader(null);
++            paint.setColor(0xFFFFFFFF);
++            paint.setAlpha((int) (255 * Math.min(1f, alpha)));
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(1.8f);
++            paint.setStrokeCap(Paint.Cap.ROUND);
++            paint.setStrokeJoin(Paint.Join.ROUND);
++            path.rewind();
++            path.moveTo(8.5f, 8.5f);
++            path.lineTo(5.5f, 12);
++            path.lineTo(8.5f, 15.5f);
++            path.moveTo(15.5f, 8.5f);
++            path.lineTo(18.5f, 12);
++            path.lineTo(15.5f, 15.5f);
++            path.moveTo(13.3f, 7.5f);
++            path.lineTo(10.7f, 16.5f);
++            canvas.drawPath(path, paint);
++        }
++        paint.setShader(null);
++        canvas.restore();
++    }
++
++    private static void polygon(float... points) {
++        path.moveTo(points[0], points[1]);
++        for (int i = 2; i < points.length; i += 2) {
++            path.lineTo(points[i], points[i + 1]);
++        }
++        path.close();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt
+new file mode 100644
+index 000000000..2baad6bcc
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt
+@@ -0,0 +1,98 @@
++package com.exteragram.messenger.badges
++
++import android.content.Context
++import android.widget.Toast
++import com.exteragram.messenger.api.dto.BadgeDTO
++import java.net.HttpURLConnection
++import java.net.URL
++import org.json.JSONObject
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.messenger.ApplicationLoader
++import org.telegram.messenger.FileLog
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.tgnet.TLObject
++import org.telegram.tgnet.TLRPC
++
++/**
++ * Badges given by the developer. The list is badges.json in the main branch of the repository,
++ * so it changes without a rebuild.
++ */
++object DeatewBadges {
++    private const val URL_LIST = "https://raw.githubusercontent.com/Anchellet/deatewgram/main/badges.json"
++    private const val INTERVAL = 60 * 60 * 1000L
++
++    private val prefs by lazy {
++        ApplicationLoader.applicationContext.getSharedPreferences("deatew_badges", Context.MODE_PRIVATE)
++    }
++
++    @Volatile private var byId: Map<Long, BadgeDTO> = emptyMap()
++    @Volatile private var byName: Map<String, BadgeDTO> = emptyMap()
++    @Volatile private var loaded = false
++    @Volatile private var checkedAt = 0L
++
++    // called while drawing names, so it must stay cheap
++    fun find(obj: TLObject?): BadgeDTO? {
++        if (!loaded) {
++            loaded = true
++            parse(prefs.getString("json", null))
++        }
++        if (System.currentTimeMillis() - checkedAt > INTERVAL) refresh(false)
++        return when (obj) {
++            is TLRPC.User -> byId[obj.id] ?: UserObject.getPublicUsername(obj)?.let { byName[it.lowercase()] }
++            is TLRPC.Chat -> byId[obj.id]
++            else -> null
++        }
++    }
++
++    private fun parse(json: String?): Boolean {
++        if (json.isNullOrEmpty()) return false
++        return try {
++            val list = JSONObject(json).getJSONArray("badges")
++            val ids = HashMap<Long, BadgeDTO>()
++            val names = HashMap<String, BadgeDTO>()
++            for (i in 0 until list.length()) {
++                val entry = list.getJSONObject(i)
++                // our own icon by name, or any custom emoji by id
++                val emoji = DeatewBadgeIcons.id(entry.optString("icon")).takeIf { it != 0L }
++                    ?: entry.optString("emoji").toLongOrNull()
++                    ?: DeatewBadgeIcons.id("star")
++                val badge = BadgeDTO(emoji, entry.optString("text", "DeatewGram"))
++                val id = entry.optLong("id", 0L)
++                val name = entry.optString("username").removePrefix("@").lowercase()
++                if (id != 0L) ids[id] = badge
++                if (name.isNotEmpty()) names[name] = badge
++            }
++            byId = ids
++            byName = names
++            true
++        } catch (e: Exception) {
++            FileLog.e(e)
++            false
++        }
++    }
++
++    fun refresh(manual: Boolean) {
++        checkedAt = System.currentTimeMillis()
++        kotlin.concurrent.thread(name = "deatew-badges") {
++            var ok = false
++            try {
++                val connection = URL(URL_LIST).openConnection() as HttpURLConnection
++                connection.connectTimeout = 15000
++                connection.readTimeout = 15000
++                val text = connection.inputStream.bufferedReader().use { it.readText() }
++                ok = parse(text)
++                if (ok) prefs.edit().putString("json", text).apply()
++            } catch (e: Exception) {
++                FileLog.e(e)
++            }
++            if (manual) {
++                AndroidUtilities.runOnUIThread {
++                    val message = getString(if (ok) R.string.DeatewBadgesDone else R.string.DeatewBadgesError)
++                    Toast.makeText(ApplicationLoader.applicationContext, message, Toast.LENGTH_SHORT).show()
++                }
++            }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAboutActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAboutActivity.kt
+new file mode 100644
+index 000000000..62841fcbd
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAboutActivity.kt
+@@ -0,0 +1,45 @@
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.badges.DeatewBadges
++import com.exteragram.messenger.updateAutoCheck
++import com.exteragram.messenger.updater.DeatewUpdater
++import java.util.ArrayList
++import org.telegram.messenger.BuildConfig
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewAboutActivity : BasePreferencesActivity() {
++
++    private companion object {
++        const val CHECK = 1
++        const val AUTO = 2
++        const val NEWS = 3
++        const val BADGES = 4
++    }
++
++    override fun skipSearchIndex() = true
++
++    override fun getTitle(): String = getString(R.string.DeatewAbout)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        items.add(UItem.asHeader("DeatewGram " + BuildConfig.DEATEW_BUILD))
++        items.add(uButton(CHECK, getString(R.string.DeatewUpdateCheck)))
++        items.add(uCheck(AUTO, getString(R.string.DeatewUpdateAuto), updateAutoCheck))
++        items.add(uButton(NEWS, getString(R.string.DeatewWhatsNew)))
++        items.add(uButton(BADGES, getString(R.string.DeatewBadgesRefresh)))
++        items.add(UItem.asShadow(getString(R.string.DeatewBadgesInfo)))
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        val activity = parentActivity ?: return
++        when (item.id) {
++            CHECK -> DeatewUpdater.check(activity, true)
++            AUTO -> toggleBooleanSettingAndRefresh(item) { updateAutoCheck = it }
++            NEWS -> DeatewUpdater.showWhatsNew(activity)
++            BADGES -> DeatewBadges.refresh(true)
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+index 86975cb15..84649c61b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+@@ -46,7 +46,8 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+         DOWNLOAD_SPEED,
+         CONFIRM_SEND,
+         CHAT_BLUR,
+-        ACCOUNT_GROUPS;
++        ACCOUNT_GROUPS,
++        ABOUT;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -82,6 +83,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+             items.add(uCheck(BasicItem.CONFIRM_SEND, getString(R.string.DeatewConfirmSend), confirmSendMedia, getString(R.string.DeatewConfirmSendInfo), linkAlias = "confirmSendMedia"))
+             items.add(uButton(BasicItem.CHAT_BLUR, getString(R.string.DeatewChatBlur), value = blurLevels()[chatListBlur.coerceIn(0, 3)], linkAlias = "chatListBlur"))
+             items.add(uButton(BasicItem.ACCOUNT_GROUPS, getString(R.string.DeatewAccountGroups), linkAlias = "accountGroups"))
++            items.add(uButton(BasicItem.ABOUT, getString(R.string.DeatewAbout), linkAlias = "deatewUpdates"))
+         }
+         if (shows(ONLY_NETWORK)) {
+             items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
+@@ -124,6 +126,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+                 parentLayout?.rebuildFragments(0)
+             }
+             BasicItem.ACCOUNT_GROUPS -> presentFragment(DeatewAccountGroupsActivity())
++            BasicItem.ABOUT -> presentFragment(DeatewAboutActivity())
+             BasicItem.DOWNLOAD_SPEED -> Unit // handled by the slider itself
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index 76268046a..865140b7f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -81,7 +81,8 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         GLASS_MESSAGES,
+         GLASS_REACTIONS,
+         GLASS_BLUR,
+-        NEON_CUSTOM;
++        NEON_CUSTOM,
++        NEON_BACKGROUND;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -201,6 +202,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(uButton(LookItem.NEON_GLOW, getString(R.string.DeatewNeonGlow), value = glowNames()[neonGlowLevel.coerceIn(0, 3)], linkAlias = "neonGlow"))
+         items.add(uButton(LookItem.NEON_WIDTH, getString(R.string.DeatewNeonWidth), value = widthNames()[neonLineWidth.coerceIn(0, 2)], linkAlias = "neonWidth"))
+         items.add(uCheck(LookItem.NEON_SWAP, getString(R.string.DeatewNeonSwap), neonSwapColors, linkAlias = "neonSwap"))
++        items.add(uButton(LookItem.NEON_BACKGROUND, getString(R.string.DeatewNeonBackground), value = backgroundNames()[neonChatBackground.coerceIn(0, 2)], linkAlias = "neonChatBackground"))
+         items.add(UItem.asShadow())
+         items.add(UItem.asHeader(getString(R.string.DeatewGlassTitle)))
+         items.add(uCheck(LookItem.GLASS_PRESS, getString(R.string.DeatewGlassPress), glassPress, linkAlias = "glassPress"))
+@@ -255,6 +257,12 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(UItem.asShadow())
+     }
+ 
++    private fun backgroundNames(): Array<CharSequence> = arrayOf(
++        getString(R.string.BlurOff),
++        getString(R.string.DeatewBackgroundParticles),
++        getString(R.string.DeatewBackgroundWaves),
++    )
++
+     private fun pickOwnColor() {
+         val context = context ?: return
+         com.exteragram.messenger.utils.ui.NeonColorPicker.show(context, resourceProvider) {
+@@ -281,6 +289,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 if (it == 7) pickOwnColor()
+             }
+             LookItem.NEON_CUSTOM -> pickOwnColor()
++            LookItem.NEON_BACKGROUND -> showListDialog(item, backgroundNames(), getString(R.string.DeatewNeonBackground), neonChatBackground.coerceIn(0, 2)) {
++                neonChatBackground = it
++                listView?.adapter?.update(true)
++            }
+             LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
+             LookItem.GLASS_PRESS -> toggleBooleanSettingAndRefresh(item) { glassPress = it }
+             LookItem.GLASS_MESSAGES -> toggleBooleanSettingAndRefresh(item) { glassMessages = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
+new file mode 100644
+index 000000000..5ec8d5aba
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
+@@ -0,0 +1,245 @@
++package com.exteragram.messenger.updater;
++
++import android.app.Activity;
++import android.app.PendingIntent;
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.IntentFilter;
++import android.content.SharedPreferences;
++import android.content.pm.PackageInstaller;
++import android.net.Uri;
++import android.os.Build;
++import android.provider.Settings;
++import android.widget.Toast;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.json.JSONArray;
++import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.BuildConfig;
++import org.telegram.messenger.FileLog;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.messenger.UserConfig;
++import org.telegram.ui.ActionBar.AlertDialog;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++
++/** Updates from the GitHub releases of the project, and the "what's new" window. */
++public final class DeatewUpdater {
++
++    private static final String RELEASES = "https://api.github.com/repos/Anchellet/deatewgram/releases?per_page=10";
++    private static final String ACTION = "com.anchellet.deatewgram.INSTALL_STATUS";
++    private static final long INTERVAL = 6 * 60 * 60 * 1000L;
++
++    private static boolean launched;
++    private static boolean busy;
++    private static boolean receiverRegistered;
++
++    private DeatewUpdater() {
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_updater", Context.MODE_PRIVATE);
++    }
++
++    public static void onLaunch(Activity activity) {
++        if (launched || !UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
++            return;
++        }
++        launched = true;
++        final String build = String.valueOf(BuildConfig.DEATEW_BUILD);
++        if (!build.equals(prefs().getString("seen", null))) {
++            prefs().edit().putString("seen", build).apply();
++            showWhatsNew(activity);
++        } else if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
++            check(activity, false);
++        }
++    }
++
++    public static void showWhatsNew(Context context) {
++        new AlertDialog.Builder(context)
++                .setTitle(LocaleController.getString(R.string.DeatewWhatsNew) + " · " + BuildConfig.DEATEW_BUILD)
++                .setMessage(LocaleController.getString(R.string.DeatewWhatsNewText))
++                .setPositiveButton(LocaleController.getString(R.string.OK), null)
++                .show();
++    }
++
++    private static int number(String tag) {
++        if (tag == null || !tag.startsWith("beta-")) {
++            return 0;
++        }
++        try {
++            return Integer.parseInt(tag.substring(5));
++        } catch (NumberFormatException e) {
++            return 0;
++        }
++    }
++
++    private static HttpURLConnection open(String url) throws Exception {
++        final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
++        connection.setConnectTimeout(15000);
++        connection.setReadTimeout(30000);
++        connection.setRequestProperty("User-Agent", "DeatewGram");
++        return connection;
++    }
++
++    /** manual: the user asked, so "no updates" and errors are reported too. */
++    public static void check(Activity activity, boolean manual) {
++        if (busy) {
++            return;
++        }
++        busy = true;
++        new Thread(() -> {
++            int newest = 0;
++            String link = null;
++            boolean failed = false;
++            try {
++                final HttpURLConnection connection = open(RELEASES);
++                final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
++                try (InputStream in = connection.getInputStream()) {
++                    final byte[] buffer = new byte[8192];
++                    int read;
++                    while ((read = in.read(buffer)) > 0) {
++                        bytes.write(buffer, 0, read);
++                    }
++                }
++                final JSONArray releases = new JSONArray(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
++                for (int i = 0; i < releases.length(); i++) {
++                    final JSONObject release = releases.getJSONObject(i);
++                    final int number = number(release.optString("tag_name"));
++                    final JSONArray assets = release.optJSONArray("assets");
++                    for (int a = 0; assets != null && a < assets.length(); a++) {
++                        final JSONObject asset = assets.getJSONObject(a);
++                        if (number > newest && asset.optString("name").endsWith(".apk")) {
++                            newest = number;
++                            link = asset.optString("browser_download_url");
++                        }
++                    }
++                }
++                prefs().edit().putLong("checked", System.currentTimeMillis()).apply();
++            } catch (Exception e) {
++                FileLog.e(e);
++                failed = true;
++            }
++            final int found = newest;
++            final String url = link;
++            final boolean error = failed;
++            AndroidUtilities.runOnUIThread(() -> {
++                busy = false;
++                if (activity.isFinishing()) {
++                    return;
++                }
++                if (!error && url != null && found > number(String.valueOf(BuildConfig.DEATEW_BUILD))) {
++                    new AlertDialog.Builder(activity)
++                            .setTitle(LocaleController.getString(R.string.DeatewUpdateFound) + " beta-" + found)
++                            .setPositiveButton(LocaleController.getString(R.string.DeatewUpdateInstall), (d, w) -> download(activity, url))
++                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
++                            .show();
++                } else if (manual) {
++                    Toast.makeText(activity, LocaleController.getString(error ? R.string.DeatewUpdateError : R.string.DeatewUpdateNone), Toast.LENGTH_LONG).show();
++                }
++            });
++        }, "deatew-update-check").start();
++    }
++
++    private static void download(Activity activity, String url) {
++        if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
++            Toast.makeText(activity, LocaleController.getString(R.string.DeatewUpdateAllow), Toast.LENGTH_LONG).show();
++            activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
++            prefs().edit().putLong("checked", 0).apply();
++            return;
++        }
++        final AlertDialog progress = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER);
++        progress.setCanCancel(false);
++        progress.show();
++        busy = true;
++        new Thread(() -> {
++            final File file = new File(ApplicationLoader.applicationContext.getCacheDir(), "deatew_update.apk");
++            boolean ok = false;
++            try {
++                try (InputStream in = open(url).getInputStream(); OutputStream out = new FileOutputStream(file)) {
++                    final byte[] buffer = new byte[65536];
++                    int read;
++                    while ((read = in.read(buffer)) > 0) {
++                        out.write(buffer, 0, read);
++                    }
++                }
++                install(file);
++                ok = true;
++            } catch (Exception e) {
++                FileLog.e(e);
++            }
++            final boolean done = ok;
++            AndroidUtilities.runOnUIThread(() -> {
++                busy = false;
++                try {
++                    progress.dismiss();
++                } catch (Exception e) {
++                    FileLog.e(e);
++                }
++                if (!done) {
++                    Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.DeatewUpdateError), Toast.LENGTH_LONG).show();
++                }
++            });
++        }, "deatew-update-download").start();
++    }
++
++    private static void install(File file) throws Exception {
++        final Context context = ApplicationLoader.applicationContext;
++        registerReceiver(context);
++        final PackageInstaller installer = context.getPackageManager().getPackageInstaller();
++        final PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
++        final int id = installer.createSession(params);
++        try (PackageInstaller.Session session = installer.openSession(id)) {
++            try (InputStream in = new FileInputStream(file); OutputStream out = session.openWrite("apk", 0, file.length())) {
++                final byte[] buffer = new byte[65536];
++                int read;
++                while ((read = in.read(buffer)) > 0) {
++                    out.write(buffer, 0, read);
++                }
++                session.fsync(out);
++            }
++            final int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
++            final Intent status = new Intent(ACTION).setPackage(context.getPackageName());
++            session.commit(PendingIntent.getBroadcast(context, id, status, flags).getIntentSender());
++        }
++    }
++
++    private static synchronized void registerReceiver(Context context) {
++        if (receiverRegistered) {
++            return;
++        }
++        final BroadcastReceiver receiver = new BroadcastReceiver() {
++            @Override
++            public void onReceive(Context c, Intent intent) {
++                final int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
++                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
++                    final Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
++                    if (confirm != null) {
++                        c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++                    }
++                } else if (status != PackageInstaller.STATUS_SUCCESS) {
++                    Toast.makeText(c, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), Toast.LENGTH_LONG).show();
++                }
++            }
++        };
++        if (Build.VERSION.SDK_INT >= 33) {
++            context.registerReceiver(receiver, new IntentFilter(ACTION), Context.RECEIVER_NOT_EXPORTED);
++        } else {
++            context.registerReceiver(receiver, new IntentFilter(ACTION));
++        }
++        receiverRegistered = true;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java
+deleted file mode 100644
+index e348e61ee..000000000
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java
++++ /dev/null
+@@ -1,275 +0,0 @@
+-package com.exteragram.messenger.utils.ui;
+-
+-import static org.telegram.messenger.AndroidUtilities.dp;
+-
+-import android.content.Context;
+-import android.content.res.ColorStateList;
+-import android.graphics.Canvas;
+-import android.graphics.Paint;
+-import android.graphics.Path;
+-import android.text.TextUtils;
+-import android.view.Gravity;
+-import android.view.View;
+-import android.widget.FrameLayout;
+-import android.widget.LinearLayout;
+-import android.widget.SeekBar;
+-import android.widget.TextView;
+-
+-import org.telegram.messenger.AndroidUtilities;
+-import org.telegram.messenger.FileLoader;
+-import org.telegram.messenger.ImageLocation;
+-import org.telegram.messenger.LocaleController;
+-import org.telegram.messenger.MediaController;
+-import org.telegram.messenger.MessageObject;
+-import org.telegram.messenger.R;
+-import org.telegram.tgnet.TLRPC;
+-import org.telegram.ui.ActionBar.BaseFragment;
+-import org.telegram.ui.ActionBar.Theme;
+-import org.telegram.ui.Components.BackupImageView;
+-import org.telegram.ui.Components.LayoutHelper;
+-
+-/** Full screen music player: big cover, seek bar and large buttons. */
+-public class DeatewFullPlayerActivity extends BaseFragment {
+-
+-    private BackupImageView cover;
+-    private TextView title;
+-    private TextView author;
+-    private TextView current;
+-    private TextView total;
+-    private SeekBar seek;
+-    private Button playButton;
+-    private MessageObject shown;
+-    private boolean dragging;
+-
+-    private final Runnable tick = new Runnable() {
+-        @Override
+-        public void run() {
+-            update();
+-            AndroidUtilities.runOnUIThread(this, 250);
+-        }
+-    };
+-
+-    @Override
+-    public View createView(Context context) {
+-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+-        actionBar.setAllowOverlayTitle(true);
+-        actionBar.setTitle(LocaleController.getString(R.string.DeatewPlayer));
+-        actionBar.setActionBarMenuOnItemClick(new org.telegram.ui.ActionBar.ActionBar.ActionBarMenuOnItemClick() {
+-            @Override
+-            public void onItemClick(int id) {
+-                if (id == -1) {
+-                    finishFragment();
+-                }
+-            }
+-        });
+-
+-        final FrameLayout root = new FrameLayout(context);
+-        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+-        final LinearLayout column = new LinearLayout(context);
+-        column.setOrientation(LinearLayout.VERTICAL);
+-        column.setGravity(Gravity.CENTER_HORIZONTAL);
+-        column.setPadding(dp(24), dp(12), dp(24), dp(32));
+-        root.addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+-
+-        // the cover takes all the free height and stays square
+-        final FrameLayout coverFrame = new FrameLayout(context) {
+-            @Override
+-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+-                final int side = Math.min(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
+-                final View child = getChildAt(0);
+-                child.getLayoutParams().width = side;
+-                child.getLayoutParams().height = side;
+-                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+-            }
+-        };
+-        cover = new BackupImageView(context);
+-        cover.setRoundRadius(dp(24));
+-        coverFrame.addView(cover, new FrameLayout.LayoutParams(0, 0, Gravity.CENTER));
+-        column.addView(coverFrame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+-
+-        title = text(context, 22, Theme.key_windowBackgroundWhiteBlackText);
+-        title.setTypeface(AndroidUtilities.bold());
+-        column.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 20, 0, 0));
+-        author = text(context, 16, Theme.key_windowBackgroundWhiteGrayText);
+-        column.addView(author, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 16));
+-
+-        seek = new SeekBar(context);
+-        seek.setMax(1000);
+-        final int accent = NeonDesign.color(true);
+-        seek.setProgressTintList(ColorStateList.valueOf(accent));
+-        seek.setThumbTintList(ColorStateList.valueOf(accent));
+-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+-            @Override
+-            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+-            }
+-
+-            @Override
+-            public void onStartTrackingTouch(SeekBar bar) {
+-                dragging = true;
+-            }
+-
+-            @Override
+-            public void onStopTrackingTouch(SeekBar bar) {
+-                dragging = false;
+-                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+-                if (playing != null) {
+-                    MediaController.getInstance().seekToProgress(playing, bar.getProgress() / 1000f);
+-                }
+-            }
+-        });
+-        column.addView(seek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 32));
+-
+-        final FrameLayout times = new FrameLayout(context);
+-        current = text(context, 13, Theme.key_windowBackgroundWhiteGrayText);
+-        total = text(context, 13, Theme.key_windowBackgroundWhiteGrayText);
+-        times.addView(current, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 16, 0, 0, 0));
+-        times.addView(total, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT, 0, 0, 16, 0));
+-        column.addView(times, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+-
+-        final LinearLayout buttons = new LinearLayout(context);
+-        buttons.setGravity(Gravity.CENTER);
+-        final Button previous = new Button(context, Button.PREVIOUS);
+-        previous.setOnClickListener(v -> MediaController.getInstance().playPreviousMessage());
+-        playButton = new Button(context, Button.PLAY);
+-        playButton.setOnClickListener(v -> {
+-            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+-            if (playing == null) {
+-                return;
+-            }
+-            if (MediaController.getInstance().isMessagePaused()) {
+-                MediaController.getInstance().playMessage(playing);
+-            } else {
+-                MediaController.getInstance().pauseMessage(playing);
+-            }
+-            update();
+-        });
+-        final Button next = new Button(context, Button.NEXT);
+-        next.setOnClickListener(v -> MediaController.getInstance().playNextMessage());
+-        buttons.addView(previous, LayoutHelper.createLinear(64, 64));
+-        buttons.addView(playButton, LayoutHelper.createLinear(80, 80, 24, 0, 24, 0));
+-        buttons.addView(next, LayoutHelper.createLinear(64, 64));
+-        column.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
+-
+-        shown = null;
+-        fragmentView = root;
+-        update();
+-        return fragmentView;
+-    }
+-
+-    private TextView text(Context context, int size, int colorKey) {
+-        final TextView view = new TextView(context);
+-        view.setTextSize(size);
+-        view.setTextColor(Theme.getColor(colorKey));
+-        view.setGravity(Gravity.CENTER);
+-        view.setSingleLine(true);
+-        view.setEllipsize(TextUtils.TruncateAt.END);
+-        return view;
+-    }
+-
+-    private void update() {
+-        if (title == null) {
+-            return;
+-        }
+-        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+-        if (playing == null) {
+-            title.setText(LocaleController.getString(R.string.NoAudioFound));
+-            author.setText("");
+-            return;
+-        }
+-        if (shown != playing) {
+-            shown = playing;
+-            title.setText(playing.getMusicTitle());
+-            author.setText(playing.getMusicAuthor());
+-            final TLRPC.Document document = playing.getDocument();
+-            final TLRPC.PhotoSize size = document == null ? null : FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360);
+-            final ImageLocation thumb = size == null ? null : ImageLocation.getForDocument(size, document);
+-            final String url = playing.getArtworkUrl(false);
+-            if (!TextUtils.isEmpty(url)) {
+-                cover.setImage(ImageLocation.getForPath(url), null, thumb, null, null, playing);
+-            } else if (thumb != null) {
+-                cover.setImage(thumb, null, null, null, null, playing);
+-            } else {
+-                cover.setImageResource(R.drawable.music_empty);
+-            }
+-        }
+-        final int duration = (int) playing.getDuration();
+-        total.setText(AndroidUtilities.formatShortDuration(duration));
+-        current.setText(AndroidUtilities.formatShortDuration(playing.audioProgressSec));
+-        if (!dragging) {
+-            seek.setProgress((int) (playing.audioProgress * 1000));
+-        }
+-        playButton.setPaused(MediaController.getInstance().isMessagePaused());
+-    }
+-
+-    @Override
+-    public void onResume() {
+-        super.onResume();
+-        AndroidUtilities.cancelRunOnUIThread(tick);
+-        tick.run();
+-    }
+-
+-    @Override
+-    public void onPause() {
+-        super.onPause();
+-        AndroidUtilities.cancelRunOnUIThread(tick);
+-    }
+-
+-    @Override
+-    public void onFragmentDestroy() {
+-        AndroidUtilities.cancelRunOnUIThread(tick);
+-        super.onFragmentDestroy();
+-    }
+-
+-    /** Previous, play/pause and next drawn by hand so that they follow the neon color. */
+-    private static class Button extends View {
+-
+-        static final int PREVIOUS = 0, PLAY = 1, NEXT = 2;
+-
+-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+-        private final Path path = new Path();
+-        private final int type;
+-        private boolean paused = true;
+-
+-        Button(Context context, int type) {
+-            super(context);
+-            this.type = type;
+-            paint.setColor(NeonDesign.color(true));
+-        }
+-
+-        void setPaused(boolean value) {
+-            if (paused != value) {
+-                paused = value;
+-                invalidate();
+-            }
+-        }
+-
+-        @Override
+-        protected void onDraw(Canvas canvas) {
+-            final float cx = getWidth() / 2f, cy = getHeight() / 2f, s = getWidth() / 5f;
+-            path.rewind();
+-            if (type == PLAY) {
+-                if (paused) {
+-                    triangle(cx - s * 0.7f, cy, s * 1.6f, s);
+-                } else {
+-                    canvas.drawRect(cx - s, cy - s, cx - s * 0.35f, cy + s, paint);
+-                    canvas.drawRect(cx + s * 0.35f, cy - s, cx + s, cy + s, paint);
+-                    return;
+-                }
+-            } else if (type == NEXT) {
+-                triangle(cx - s, cy, s * 1.5f, s);
+-                canvas.drawRect(cx + s * 0.6f, cy - s, cx + s, cy + s, paint);
+-            } else {
+-                triangle(cx + s, cy, -s * 1.5f, s);
+-                canvas.drawRect(cx - s, cy - s, cx - s * 0.6f, cy + s, paint);
+-            }
+-            canvas.drawPath(path, paint);
+-        }
+-
+-        private void triangle(float x, float cy, float width, float half) {
+-            path.moveTo(x, cy - half);
+-            path.lineTo(x + width, cy);
+-            path.lineTo(x, cy + half);
+-            path.close();
+-        }
+-    }
+-}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonBackground.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonBackground.java
+new file mode 100644
+index 000000000..a2261a05e
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonBackground.java
+@@ -0,0 +1,68 @@
++package com.exteragram.messenger.utils.ui;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.os.SystemClock;
++import android.view.View;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.LiteMode;
++
++/** Particles or waves over the chat wallpaper, under the messages. */
++public final class NeonBackground {
++
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Path path = new Path();
++
++    private NeonBackground() {
++    }
++
++    public static void draw(Canvas canvas, View view) {
++        final int mode = ExteraConfig.getNeonChatBackground();
++        final int width = view.getWidth(), height = view.getHeight();
++        if (mode == 0 || width == 0 || height == 0) {
++            return;
++        }
++        final boolean saving = LiteMode.isPowerSaverApplied();
++        // with battery saving on the picture stands still
++        final float time = saving ? 0 : (SystemClock.elapsedRealtime() % 3_600_000L) / 1000f;
++        if (mode == 1) {
++            paint.setStyle(Paint.Style.FILL);
++            for (int i = 0; i < 36; i++) {
++                final float speed = dp(8 + (i * 7) % 17);
++                final float x = (i * 0.6180339f % 1f) * width + (float) Math.sin(time * 0.6f + i) * dp(14);
++                float y = height - ((i * 0.3819660f % 1f) * height + time * speed) % height;
++                paint.setColor(NeonDesign.color(i % 2 == 0));
++                paint.setAlpha(40);
++                canvas.drawCircle(x, y, dp(5 + i % 3), paint);
++                paint.setAlpha(150);
++                canvas.drawCircle(x, y, dp(1.5f + i % 2), paint);
++            }
++        } else {
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(2));
++            for (int w = 0; w < 3; w++) {
++                final float base = height * (0.3f + 0.2f * w);
++                path.rewind();
++                for (int x = 0; x <= width + dp(12); x += dp(12)) {
++                    final float y = base + (float) Math.sin(x / (float) width * 6.28f * 1.5f + time * (0.7f + 0.25f * w) + w * 2) * dp(28);
++                    if (x == 0) {
++                        path.moveTo(x, y);
++                    } else {
++                        path.lineTo(x, y);
++                    }
++                }
++                paint.setColor(NeonDesign.color(w % 2 == 0));
++                paint.setAlpha(70);
++                canvas.drawPath(path, paint);
++            }
++        }
++        if (!saving) {
++            view.postInvalidateDelayed(33);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/DeatewWidgetProvider.java b/TMessagesProj/src/main/java/org/telegram/messenger/DeatewWidgetProvider.java
+new file mode 100644
+index 000000000..bbc6e370a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/DeatewWidgetProvider.java
+@@ -0,0 +1,72 @@
++package org.telegram.messenger;
++
++import android.app.PendingIntent;
++import android.appwidget.AppWidgetManager;
++import android.appwidget.AppWidgetProvider;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.widget.RemoteViews;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.ui.LaunchActivity;
++
++/** Neon widget with the number of unread messages of all accounts. */
++public class DeatewWidgetProvider extends AppWidgetProvider {
++
++    @Override
++    public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
++        render(context, manager, ids);
++    }
++
++    public static void onUnreadChanged(int count) {
++        try {
++            final Context context = ApplicationLoader.applicationContext;
++            context.getSharedPreferences("deatew_widget", Context.MODE_PRIVATE).edit().putInt("unread", count).apply();
++            final AppWidgetManager manager = AppWidgetManager.getInstance(context);
++            final int[] ids = manager.getAppWidgetIds(new ComponentName(context, DeatewWidgetProvider.class));
++            if (ids.length > 0) {
++                render(context, manager, ids);
++            }
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++    }
++
++    private static void render(Context context, AppWidgetManager manager, int[] ids) {
++        final int count = context.getSharedPreferences("deatew_widget", Context.MODE_PRIVATE).getInt("unread", 0);
++        final int first = NeonDesign.color(true);
++        final Bitmap bitmap = Bitmap.createBitmap(400, 200, Bitmap.Config.ARGB_8888);
++        final Canvas canvas = new Canvas(bitmap);
++        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        final RectF rect = new RectF(12, 12, 388, 188);
++        paint.setColor(0xF0000000);
++        canvas.drawRoundRect(rect, 48, 48, paint);
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setShader(new LinearGradient(0, 0, 400, 200, first, NeonDesign.color(false), Shader.TileMode.CLAMP));
++        paint.setStrokeWidth(16);
++        paint.setAlpha(70);
++        canvas.drawRoundRect(rect, 48, 48, paint);
++        paint.setStrokeWidth(5);
++        paint.setAlpha(255);
++        canvas.drawRoundRect(rect, 48, 48, paint);
++
++        final RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.deatew_widget);
++        views.setImageViewBitmap(R.id.deatew_widget_background, bitmap);
++        views.setTextViewText(R.id.deatew_widget_count, String.valueOf(count));
++        views.setTextColor(R.id.deatew_widget_count, first);
++        final Intent intent = new Intent(context, LaunchActivity.class);
++        intent.setAction(Intent.ACTION_MAIN);
++        views.setOnClickPendingIntent(R.id.deatew_widget_root, PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
++        for (int id : ids) {
++            manager.updateAppWidget(id, views);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+index 5128ba441..230039c8d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+@@ -1907,6 +1907,7 @@ public class NotificationsController extends BaseController implements Notificat
+         FileLog.d("setBadge " + count);
+         lastBadgeCount = count;
+         NotificationBadge.applyCount(count);
++        DeatewWidgetProvider.onUnreadChanged(count);
+     }
+ 
+     public String getShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 99be34f18..03afe807a 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -19188,6 +19188,11 @@ public class ChatActivity extends BaseFragment implements
+ 
+         @Override
+         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
++            if (child == backgroundView) {
++                final boolean drawn = drawChildUnpushed(canvas, child, drawingTime);
++                com.exteragram.messenger.utils.ui.NeonBackground.draw(canvas, this);
++                return drawn;
++            }
+             // the topics panel pushes the chat to the left
+             // the wallpaper and its top and bottom fades stay: they show behind the panel's rounded corners;
+             // the chat's menu stays too: it is opened over the panel, from its button
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+index 801b54585..939cb83dd 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiDrawable.java
+@@ -198,7 +198,7 @@ public class AnimatedEmojiDrawable extends Drawable {
+         }
+ 
+         public void fetchDocument(long id, ReceivedDocument onDone) {
+-            if (id == 0) return;
++            if (id == 0 || com.exteragram.messenger.badges.DeatewBadgeIcons.isOurs(id)) return;
+             synchronized (this) {
+                 if (emojiDocumentsCache != null) {
+                     TLRPC.Document cacheDocument = emojiDocumentsCache.get(id);
+@@ -819,6 +819,10 @@ public class AnimatedEmojiDrawable extends Drawable {
+ 
+     @Override
+     public void draw(@NonNull Canvas canvas) {
++        if (com.exteragram.messenger.badges.DeatewBadgeIcons.isOurs(documentId)) {
++            com.exteragram.messenger.badges.DeatewBadgeIcons.draw(canvas, getBounds(), documentId, alpha);
++            return;
++        }
+         if (imageReceiver == null) {
+             return;
+         }
+@@ -828,6 +832,10 @@ public class AnimatedEmojiDrawable extends Drawable {
+     }
+ 
+     public void draw(Canvas canvas, Rect drawableBounds, float alpha) {
++        if (com.exteragram.messenger.badges.DeatewBadgeIcons.isOurs(documentId)) {
++            com.exteragram.messenger.badges.DeatewBadgeIcons.draw(canvas, drawableBounds, documentId, alpha);
++            return;
++        }
+         if (imageReceiver == null) {
+             return;
+         }
+@@ -971,6 +979,9 @@ public class AnimatedEmojiDrawable extends Drawable {
+     private Boolean canOverrideColorCached = null;
+ 
+     public boolean canOverrideColor() {
++        if (com.exteragram.messenger.badges.DeatewBadgeIcons.isOurs(documentId)) {
++            return false;
++        }
+         if (cacheType == CACHE_TYPE_COLORABLE) {
+             return true;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiSpan.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiSpan.java
+index 966dc17c3..d451bdfb1 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiSpan.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AnimatedEmojiSpan.java
+@@ -491,7 +491,7 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
+                 }
+                 return;
+             }
+-            if (drawable.getImageReceiver() != null) {
++            if (drawable.getImageReceiver() != null || com.exteragram.messenger.badges.DeatewBadgeIcons.isOurs(drawable.getDocumentId())) {
+                 drawable.setColorFilter(colorFilter == null ? Theme.chat_animatedEmojiTextColorFilter : colorFilter);
+                 drawable.setTime(time);
+                 float scale = span.getExtraScale();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+index 4ab2ec6d5..2a70e5d07 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+@@ -2922,11 +2922,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
+ 
+         o.add(R.drawable.msg_media, getString(R.string.DeatewPlayer), () -> {
+             o.dismiss();
+-            final org.telegram.ui.ActionBar.BaseFragment last = org.telegram.ui.LaunchActivity.getLastFragment();
+-            dismiss();
+-            if (last != null) {
+-                last.presentFragment(new com.exteragram.messenger.utils.ui.DeatewFullPlayerActivity());
+-            }
++            new DeatewFullPlayer(getContext(), () -> coverContainer.getImageReceiver().getBitmap()).show();
+         });
+         o.addIf(!noforwards, R.drawable.msg_forward, getString(R.string.Forward), () -> {
+             o.dismiss();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewCoverView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewCoverView.java
+new file mode 100644
+index 000000000..d8a75cde2
+--- /dev/null
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewCoverView.java
+@@ -0,0 +1,259 @@
++package org.telegram.ui.Components;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.content.Context;
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Matrix;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.SweepGradient;
++import android.os.SystemClock;
++import android.view.View;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.LiteMode;
++
++/** Album cover of the full screen player in several looks. */
++class DeatewCoverView extends View {
++
++    static final int SQUARE = 0, CIRCLE = 1, VINYL = 2, CD = 3, CASSETTE = 4, RAYS = 5;
++
++    private static final int SIDE = 640;
++
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Paint picture = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++    private final Matrix matrix = new Matrix();
++    private final RectF rect = new RectF();
++    private Bitmap source;
++    private Bitmap own;
++    private BitmapShader shader;
++    private int style;
++    private boolean playing;
++    private float angle;
++    private long last;
++    private int average = 0xFF3A2A66;
++
++    DeatewCoverView(Context context) {
++        super(context);
++    }
++
++    void setStyle(int value) {
++        style = value;
++        invalidate();
++    }
++
++    void setPlaying(boolean value) {
++        if (playing != value) {
++            playing = value;
++            last = 0;
++            invalidate();
++        }
++    }
++
++    /** Takes its own copy: the bitmap of the player may be recycled at any moment. Returns true on a new picture. */
++    boolean setCover(Bitmap bitmap) {
++        if (bitmap != null && bitmap.isRecycled()) {
++            bitmap = null;
++        }
++        if (bitmap == source) {
++            return false;
++        }
++        source = bitmap;
++        own = null;
++        shader = null;
++        average = 0xFF3A2A66;
++        if (bitmap != null) {
++            own = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888);
++            final float scale = Math.max(SIDE / (float) bitmap.getWidth(), SIDE / (float) bitmap.getHeight());
++            matrix.setScale(scale, scale);
++            matrix.postTranslate((SIDE - bitmap.getWidth() * scale) / 2f, (SIDE - bitmap.getHeight() * scale) / 2f);
++            new Canvas(own).drawBitmap(bitmap, matrix, picture);
++            shader = new BitmapShader(own, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
++            average = Bitmap.createScaledBitmap(own, 1, 1, true).getPixel(0, 0);
++        }
++        invalidate();
++        return true;
++    }
++
++    /** Average color of the cover, used to tint the background. */
++    int color() {
++        return average;
++    }
++
++    private void fill(float left, float top, float right, float bottom, float radius) {
++        rect.set(left, top, right, bottom);
++        if (shader != null) {
++            final float scale = Math.max(rect.width(), rect.height()) / SIDE;
++            matrix.setScale(scale, scale);
++            matrix.postTranslate(rect.centerX() - SIDE * scale / 2f, rect.centerY() - SIDE * scale / 2f);
++            shader.setLocalMatrix(matrix);
++            picture.setShader(shader);
++        } else {
++            picture.setShader(new LinearGradient(left, top, right, bottom, NeonDesign.color(true), NeonDesign.color(false), Shader.TileMode.CLAMP));
++        }
++        canvas.drawRoundRect(rect, radius, radius, picture);
++    }
++
++    private Canvas canvas;
++
++    @Override
++    protected void onDraw(Canvas c) {
++        canvas = c;
++        final boolean saving = LiteMode.isPowerSaverApplied();
++        final long now = SystemClock.elapsedRealtime();
++        if (playing && !saving && last != 0) {
++            angle = (angle + Math.min(now - last, 50) * 0.03f) % 3600f;
++        }
++        last = now;
++
++        final float cx = getWidth() / 2f, cy = getHeight() / 2f;
++        final float r = Math.min(cx, cy) - dp(8);
++        if (r <= 0) {
++            return;
++        }
++        paint.setShader(null);
++        paint.setStyle(Paint.Style.FILL);
++        switch (style) {
++            case SQUARE:
++                fill(cx - r, cy - r, cx + r, cy + r, dp(24));
++                outlineRect(dp(24));
++                break;
++            case CIRCLE:
++                fill(cx - r, cy - r, cx + r, cy + r, r);
++                outlineRect(r);
++                break;
++            case VINYL:
++                drawVinyl(cx, cy, r);
++                break;
++            case CD:
++                drawDisc(cx, cy, r);
++                break;
++            case CASSETTE:
++                drawCassette(cx, cy, r);
++                break;
++            default:
++                drawRays(cx, cy, r);
++                break;
++        }
++        if (playing && !saving && style >= VINYL) {
++            postInvalidateDelayed(style == RAYS ? 33 : 16);
++        }
++    }
++
++    private void stroke(int color, float width) {
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(width);
++        paint.setColor(color);
++    }
++
++    private void outlineRect(float radius) {
++        stroke(NeonDesign.color(true), dp(2));
++        canvas.drawRoundRect(rect, radius, radius, paint);
++        paint.setStyle(Paint.Style.FILL);
++    }
++
++    private void drawVinyl(float cx, float cy, float r) {
++        paint.setColor(0xFF0B0910);
++        canvas.drawCircle(cx, cy, r, paint);
++        stroke(0x22FFFFFF, dp(1));
++        for (float k = 0.94f; k > 0.6f; k -= 0.06f) {
++            canvas.drawCircle(cx, cy, r * k, paint);
++        }
++        paint.setStyle(Paint.Style.FILL);
++        canvas.save();
++        canvas.rotate(angle, cx, cy);
++        final float label = r * 0.56f;
++        fill(cx - label, cy - label, cx + label, cy + label, label);
++        canvas.restore();
++        paint.setColor(0xFF0B0910);
++        canvas.drawCircle(cx, cy, r * 0.05f, paint);
++        // tonearm rests on the record while playing
++        canvas.save();
++        final float px = cx + r * 0.9f, py = cy - r * 0.9f;
++        canvas.rotate(playing ? 22 : 0, px, py);
++        stroke(0xFFCFCBDA, dp(5));
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        canvas.drawLine(px, py, px - r * 0.06f, py + r * 0.72f, paint);
++        paint.setStrokeCap(Paint.Cap.BUTT);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(NeonDesign.color(true));
++        canvas.drawCircle(px, py, dp(10), paint);
++        canvas.drawCircle(px - r * 0.06f, py + r * 0.72f, dp(8), paint);
++        canvas.restore();
++    }
++
++    private void drawDisc(float cx, float cy, float r) {
++        canvas.save();
++        canvas.rotate(angle * 2, cx, cy);
++        fill(cx - r, cy - r, cx + r, cy + r, r);
++        paint.setShader(new SweepGradient(cx, cy, new int[]{0x00FFFFFF, 0x66FF7AD9, 0x667AE7FF, 0x00FFFFFF, 0x66B6FF7A, 0x00FFFFFF}, null));
++        paint.setColor(0xFFFFFFFF);
++        canvas.drawCircle(cx, cy, r, paint);
++        paint.setShader(null);
++        canvas.restore();
++        paint.setColor(0xCCDCDCE6);
++        canvas.drawCircle(cx, cy, r * 0.22f, paint);
++        paint.setColor(0xFF0B0910);
++        canvas.drawCircle(cx, cy, r * 0.1f, paint);
++        stroke(0x88FFFFFF, dp(1.5f));
++        canvas.drawCircle(cx, cy, r, paint);
++        paint.setStyle(Paint.Style.FILL);
++    }
++
++    private void drawCassette(float cx, float cy, float r) {
++        final float w = r, h = r * 0.66f;
++        rect.set(cx - w, cy - h, cx + w, cy + h);
++        paint.setColor(0xFF1B1826);
++        canvas.drawRoundRect(rect, dp(16), dp(16), paint);
++        outlineRect(dp(16));
++        fill(cx - w * 0.86f, cy - h * 0.82f, cx + w * 0.86f, cy + h * 0.5f, dp(10));
++        rect.set(cx - w * 0.62f, cy - h * 0.34f, cx + w * 0.62f, cy + h * 0.14f);
++        paint.setColor(0xE60B0910);
++        canvas.drawRoundRect(rect, h * 0.24f, h * 0.24f, paint);
++        for (int side = -1; side <= 1; side += 2) {
++            final float x = cx + side * w * 0.4f, y = cy - h * 0.1f;
++            paint.setColor(0xFFE9E6F2);
++            canvas.drawCircle(x, y, h * 0.19f, paint);
++            paint.setColor(0xFF0B0910);
++            canvas.drawCircle(x, y, h * 0.11f, paint);
++            canvas.save();
++            canvas.rotate(angle * 3, x, y);
++            stroke(0xFFE9E6F2, dp(3));
++            for (int i = 0; i < 3; i++) {
++                canvas.rotate(60, x, y);
++                canvas.drawLine(x - h * 0.12f, y, x + h * 0.12f, y, paint);
++            }
++            paint.setStyle(Paint.Style.FILL);
++            canvas.restore();
++        }
++        paint.setColor(0xFF6E6A7C);
++        for (int i = -1; i <= 1; i += 2) {
++            canvas.drawCircle(cx + i * w * 0.34f, cy + h * 0.76f, dp(4), paint);
++            canvas.drawCircle(cx + i * w * 0.9f, cy + h * 0.84f, dp(3), paint);
++        }
++    }
++
++    /** Decoration: the rays move on their own, they do not follow the sound. */
++    private void drawRays(float cx, float cy, float r) {
++        final float inner = r * 0.72f;
++        final float t = angle / 12f;
++        stroke(NeonDesign.color(true), dp(3));
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        for (int i = 0; i < 64; i++) {
++            final double a = i * Math.PI * 2 / 64;
++            final float wave = playing ? (float) Math.abs(Math.sin(t + i * 0.7f) * Math.cos(t * 0.6f + i * 0.23f)) : 0.1f;
++            final float from = inner + dp(8), to = from + (r - from) * (0.15f + 0.85f * wave);
++            paint.setColor(NeonDesign.color(i % 2 == 0));
++            canvas.drawLine(cx + (float) Math.cos(a) * from, cy + (float) Math.sin(a) * from, cx + (float) Math.cos(a) * to, cy + (float) Math.sin(a) * to, paint);
++        }
++        paint.setStrokeCap(Paint.Cap.BUTT);
++        paint.setStyle(Paint.Style.FILL);
++        fill(cx - inner, cy - inner, cx + inner, cy + inner, inner);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
+index 8e538c568..d68fb47f3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/DeatewFullPlayer.java
+@@ -4,167 +4,432 @@ import static org.telegram.messenger.AndroidUtilities.dp;
+ 
+ import android.app.Dialog;
+ import android.content.Context;
++import android.content.res.ColorStateList;
+ import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
+ import android.graphics.drawable.GradientDrawable;
++import android.text.TextUtils;
++import android.view.GestureDetector;
+ import android.view.Gravity;
++import android.view.MotionEvent;
+ import android.view.View;
+-import android.view.ViewGroup;
+ import android.widget.FrameLayout;
+-import android.widget.ImageView;
++import android.widget.HorizontalScrollView;
+ import android.widget.LinearLayout;
+ import android.widget.SeekBar;
+ import android.widget.TextView;
+ 
++import androidx.annotation.NonNull;
++import androidx.core.graphics.ColorUtils;
++
++import com.exteragram.messenger.ExteraConfig;
+ import com.exteragram.messenger.utils.ui.NeonDesign;
+ 
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.MediaController;
+ import org.telegram.messenger.MessageObject;
+-import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.R;
++import org.telegram.messenger.SharedConfig;
+ 
+ import java.util.function.Supplier;
+ 
+ /** Full screen player. Polls MediaController only while it is on screen. */
+ public class DeatewFullPlayer extends Dialog {
++
++    private static final float[] SPEEDS = {1f, 1.25f, 1.5f, 2f, 0.75f};
++
+     private final Supplier<Bitmap> cover;
+-    private ImageView image;
+-    private Bitmap shown;
+-    private TextView title, author, play;
+-    private TextView elapsed, remaining;
+-    private TextView close;
+-    private FrameLayout root;
++    private final FrameLayout root;
++    private DeatewCoverView image;
++    private TextView title, author, elapsed, remaining, speed, flash;
+     private SeekBar seek;
++    private Glyph play, shuffle, repeat;
++    private final TextView[] styles = new TextView[6];
+     private boolean dragging;
++    private int tint;
+     private final Runnable tick = this::update;
+ 
+     public DeatewFullPlayer(Context context, Supplier<Bitmap> cover) {
+         super(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+         this.cover = cover;
+         root = new FrameLayout(context);
+-        LinearLayout content = new LinearLayout(context);
++        final LinearLayout content = new LinearLayout(context);
+         content.setOrientation(LinearLayout.VERTICAL);
+-        content.setGravity(Gravity.CENTER);
+-        content.setPadding(dp(24), dp(48), dp(24), dp(24));
+-        content.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+-        root.addView(content);
+-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1B0F33, 0xFF07060A}));
+-
+-        close = text(context, 18, NeonDesign.color(false));
+-        close.setText("\u2715");
+-        close.setGravity(Gravity.CENTER);
+-        close.setBackground(createButtonBackground());
+-        close.setOnClickListener(v -> dismiss());
+-        FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP | Gravity.END);
+-        closeParams.setMargins(0, dp(12), dp(12), 0);
++        content.setGravity(Gravity.CENTER_HORIZONTAL);
++        content.setPadding(dp(20), dp(56), dp(20), dp(16));
++        root.addView(content, new FrameLayout.LayoutParams(-1, -1));
++
++        final TextView close = pill(context, "\u2715", this::dismiss);
++        final FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.END);
++        closeParams.setMargins(0, dp(8), dp(12), 0);
+         root.addView(close, closeParams);
+ 
+-        image = new ImageView(context);
+-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+-        GradientDrawable frame = new GradientDrawable();
+-        frame.setColor(0xFF15131D);
+-        frame.setCornerRadius(dp(24));
+-        frame.setStroke(dp(2), NeonDesign.color(true));
+-        image.setBackground(frame);
+-        image.setClipToOutline(true);
+-        int size = Math.min(context.getResources().getDisplayMetrics().widthPixels - dp(48), context.getResources().getDisplayMetrics().heightPixels / 2);
+-        content.addView(image, new LinearLayout.LayoutParams(size, size));
++        // the cover takes whatever height is left
++        image = new DeatewCoverView(context);
++        final GestureDetector gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
++            @Override
++            public boolean onDown(@NonNull MotionEvent e) {
++                return true;
++            }
++
++            @Override
++            public boolean onDoubleTap(@NonNull MotionEvent e) {
++                skip(e.getX() < image.getWidth() / 2f ? -10 : 10);
++                return true;
++            }
++
++            @Override
++            public boolean onFling(MotionEvent from, @NonNull MotionEvent to, float vx, float vy) {
++                if (from == null || Math.abs(to.getX() - from.getX()) < dp(60) || Math.abs(vx) < Math.abs(vy)) {
++                    return false;
++                }
++                if (to.getX() < from.getX()) {
++                    MediaController.getInstance().playNextMessage();
++                } else {
++                    MediaController.getInstance().playPreviousMessage();
++                }
++                return true;
++            }
++        });
++        image.setOnTouchListener((v, event) -> gestures.onTouchEvent(event));
++        final FrameLayout coverFrame = new FrameLayout(context);
++        coverFrame.addView(image, new FrameLayout.LayoutParams(-1, -1));
++        flash = text(context, 28, 0xFFFFFFFF);
++        flash.setTypeface(AndroidUtilities.bold());
++        flash.setShadowLayer(dp(6), 0, 0, 0xFF000000);
++        flash.setAlpha(0);
++        coverFrame.addView(flash, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
++        content.addView(coverFrame, new LinearLayout.LayoutParams(-1, 0, 1));
+ 
+         title = text(context, 22, 0xFFFFFFFF);
+-        title.setGravity(Gravity.CENTER);
+-        content.addView(title, LayoutHelper.createLinear(-1, -2, 0, 28, 0, 0));
+-        author = text(context, 15, 0xFF8E8A99);
+-        author.setGravity(Gravity.CENTER);
+-        content.addView(author, LayoutHelper.createLinear(-1, -2, 0, 6, 0, 16));
++        title.setTypeface(AndroidUtilities.bold());
++        marquee(title);
++        content.addView(title, LayoutHelper.createLinear(-1, -2, 0, 12, 0, 0));
++        author = text(context, 15, 0xFFAAA6B4);
++        content.addView(author, LayoutHelper.createLinear(-1, -2, 0, 4, 0, 8));
+ 
++        final int accent = NeonDesign.color(true);
+         seek = new SeekBar(context);
+         seek.setMax(1000);
+-        seek.getProgressDrawable().setTint(NeonDesign.color(true));
+-        seek.getThumb().setTint(NeonDesign.color(false));
++        seek.setProgressTintList(ColorStateList.valueOf(accent));
++        seek.setThumbTintList(ColorStateList.valueOf(accent));
+         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+-            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {}
+-            @Override public void onStartTrackingTouch(SeekBar s) { dragging = true; }
+-            @Override public void onStopTrackingTouch(SeekBar s) {
++            @Override
++            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
++                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++                if (fromUser && playing != null) {
++                    elapsed.setText(AndroidUtilities.formatShortDuration((int) (playing.getDuration() * progress / 1000f)));
++                }
++            }
++
++            @Override
++            public void onStartTrackingTouch(SeekBar bar) {
++                dragging = true;
++            }
++
++            @Override
++            public void onStopTrackingTouch(SeekBar bar) {
+                 dragging = false;
+-                MessageObject m = MediaController.getInstance().getPlayingMessageObject();
+-                if (m != null) MediaController.getInstance().seekToProgress(m, s.getProgress() / 1000f);
++                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++                if (playing != null) {
++                    MediaController.getInstance().seekToProgress(playing, bar.getProgress() / 1000f);
++                }
+             }
+         });
+-        content.addView(seek, LayoutHelper.createLinear(-1, 40));
++        content.addView(seek, LayoutHelper.createLinear(-1, 32));
+ 
+-        LinearLayout times = new LinearLayout(context);
+-        times.setOrientation(LinearLayout.HORIZONTAL);
++        final LinearLayout times = new LinearLayout(context);
+         elapsed = text(context, 12, 0xFFAAA6B4);
+         remaining = text(context, 12, 0xFFAAA6B4);
+         elapsed.setGravity(Gravity.START);
+         remaining.setGravity(Gravity.END);
+         times.addView(elapsed, new LinearLayout.LayoutParams(0, -2, 1));
+         times.addView(remaining, new LinearLayout.LayoutParams(0, -2, 1));
+-        content.addView(times, LayoutHelper.createLinear(-1, -2));
+-
+-        LinearLayout buttons = new LinearLayout(context);
+-        button(buttons, "\u23EE\uFE0E", () -> MediaController.getInstance().playPreviousMessage());
+-        play = button(buttons, "", () -> {
+-            MediaController c = MediaController.getInstance();
+-            MessageObject m = c.getPlayingMessageObject();
+-            if (m == null) return;
+-            if (c.isMessagePaused()) c.playMessage(m); else c.pauseMessage(m);
++        content.addView(times, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
++
++        final LinearLayout skips = new LinearLayout(context);
++        for (final int seconds : new int[]{-10, -5, 5, 10}) {
++            final TextView button = pill(context, (seconds > 0 ? "+" : "\u2212") + Math.abs(seconds), () -> skip(seconds));
++            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(40), 1);
++            params.setMargins(dp(4), 0, dp(4), 0);
++            skips.addView(button, params);
++        }
++        content.addView(skips, LayoutHelper.createLinear(-1, -2, 0, 0, 0, 8));
++
++        final LinearLayout transport = new LinearLayout(context);
++        transport.setGravity(Gravity.CENTER);
++        shuffle = glyph(context, transport, Glyph.SHUFFLE, 48, () ->
++                MediaController.getInstance().setPlaybackOrderType(SharedConfig.shuffleMusic ? 0 : 2));
++        glyph(context, transport, Glyph.PREVIOUS, 60, () -> MediaController.getInstance().playPreviousMessage());
++        play = glyph(context, transport, Glyph.PLAY, 76, () -> {
++            final MediaController controller = MediaController.getInstance();
++            final MessageObject playing = controller.getPlayingMessageObject();
++            if (playing == null) {
++                return;
++            }
++            if (controller.isMessagePaused()) {
++                controller.playMessage(playing);
++            } else {
++                controller.pauseMessage(playing);
++            }
++        });
++        glyph(context, transport, Glyph.NEXT, 60, () -> MediaController.getInstance().playNextMessage());
++        // off -> whole list -> one track
++        repeat = glyph(context, transport, Glyph.REPEAT, 48, () -> SharedConfig.setRepeatMode((SharedConfig.repeatMode + 1) % 3));
++        content.addView(transport, LayoutHelper.createLinear(-1, 84));
++
++        final LinearLayout bottom = new LinearLayout(context);
++        speed = pill(context, "", () -> {
++            final float now = MediaController.getInstance().getPlaybackSpeed(true);
++            int next = 0;
++            for (int i = 0; i < SPEEDS.length; i++) {
++                if (Math.abs(SPEEDS[i] - now) < 0.05f) {
++                    next = (i + 1) % SPEEDS.length;
++                    break;
++                }
++            }
++            MediaController.getInstance().setPlaybackSpeed(true, SPEEDS[next]);
+         });
+-        button(buttons, "\u23ED\uFE0E", () -> MediaController.getInstance().playNextMessage());
+-        content.addView(buttons, LayoutHelper.createLinear(-1, 80, 0, 16, 0, 0));
++        bottom.addView(speed, LayoutHelper.createLinear(64, 36, 0, 0, 8, 0));
++        final int[] names = {R.string.DeatewCoverSquare, R.string.DeatewCoverCircle, R.string.DeatewCoverVinyl,
++                R.string.DeatewCoverDisc, R.string.DeatewCoverCassette, R.string.DeatewCoverRays};
++        final LinearLayout chips = new LinearLayout(context);
++        for (int i = 0; i < names.length; i++) {
++            final int index = i;
++            styles[i] = pill(context, LocaleController.getString(names[i]), () -> {
++                ExteraConfig.setFullPlayerCover(index);
++                selectStyle();
++            });
++            styles[i].setTextSize(13);
++            styles[i].setPadding(dp(14), 0, dp(14), 0);
++            chips.addView(styles[i], LayoutHelper.createLinear(-2, 36, 0, 0, 6, 0));
++        }
++        final HorizontalScrollView scroll = new HorizontalScrollView(context);
++        scroll.setHorizontalScrollBarEnabled(false);
++        scroll.addView(chips);
++        bottom.addView(scroll, new LinearLayout.LayoutParams(0, -2, 1));
++        content.addView(bottom, LayoutHelper.createLinear(-1, -2, 0, 4, 0, 0));
++
++        applyTint(0xFF3A2A66);
++        selectStyle();
+         setContentView(root);
+     }
+ 
+-    private GradientDrawable createButtonBackground() {
+-        GradientDrawable drawable = new GradientDrawable();
+-        drawable.setColor(0x26FFFFFF);
+-        drawable.setCornerRadius(dp(24));
+-        drawable.setStroke(dp(1), NeonDesign.color(true));
++    private void selectStyle() {
++        final int selected = Math.max(0, Math.min(styles.length - 1, ExteraConfig.getFullPlayerCover()));
++        for (int i = 0; i < styles.length; i++) {
++            styles[i].setBackground(background(i == selected ? ColorUtils.setAlphaComponent(NeonDesign.color(true), 0x99) : 0x1FFFFFFF));
++        }
++        image.setStyle(selected);
++    }
++
++    private void applyTint(int color) {
++        if (color == tint) {
++            return;
++        }
++        tint = color;
++        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
++                new int[]{ColorUtils.blendARGB(color | 0xFF000000, 0xFF000000, 0.45f), 0xFF07060A}));
++    }
++
++    private void skip(int seconds) {
++        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++        if (playing == null || playing.getDuration() <= 0) {
++            return;
++        }
++        final double duration = playing.getDuration();
++        final float progress = (float) Math.max(0, Math.min(0.999, (playing.audioProgress * duration + seconds) / duration));
++        MediaController.getInstance().seekToProgress(playing, progress);
++        flash.setText((seconds > 0 ? "+" : "\u2212") + Math.abs(seconds));
++        flash.animate().cancel();
++        flash.setAlpha(1);
++        flash.animate().alpha(0).setStartDelay(250).setDuration(300).start();
++        update();
++    }
++
++    private static void marquee(TextView view) {
++        view.setEllipsize(TextUtils.TruncateAt.MARQUEE);
++        view.setMarqueeRepeatLimit(-1);
++        view.setHorizontallyScrolling(true);
++        view.setSelected(true);
++    }
++
++    private GradientDrawable background(int color) {
++        final GradientDrawable drawable = new GradientDrawable();
++        drawable.setColor(color);
++        drawable.setCornerRadius(dp(22));
+         return drawable;
+     }
+ 
+     private TextView text(Context context, int sp, int color) {
+-        TextView v = new TextView(context);
+-        v.setTextSize(sp);
+-        v.setTextColor(color);
+-        v.setGravity(Gravity.CENTER);
+-        v.setSingleLine(true);
+-        return v;
++        final TextView view = new TextView(context);
++        view.setTextSize(sp);
++        view.setTextColor(color);
++        view.setGravity(Gravity.CENTER);
++        view.setSingleLine(true);
++        view.setEllipsize(TextUtils.TruncateAt.END);
++        return view;
+     }
+ 
+-    private TextView button(LinearLayout row, String label, Runnable action) {
+-        TextView v = text(row.getContext(), 36, NeonDesign.color(false));
+-        v.setText(label);
+-        v.setBackground(createButtonBackground());
+-        v.setOnClickListener(x -> { action.run(); x.removeCallbacks(tick); update(); });
+-        row.addView(v, new LinearLayout.LayoutParams(0, -1, 1));
+-        return v;
++    private TextView pill(Context context, CharSequence label, Runnable action) {
++        final TextView view = text(context, 15, 0xFFFFFFFF);
++        view.setText(label);
++        view.setBackground(background(0x1FFFFFFF));
++        view.setOnClickListener(v -> action.run());
++        return view;
++    }
++
++    private Glyph glyph(Context context, LinearLayout row, int type, int size, Runnable action) {
++        final Glyph view = new Glyph(context, type);
++        view.setOnClickListener(v -> {
++            action.run();
++            update();
++        });
++        final FrameLayout cell = new FrameLayout(context);
++        cell.addView(view, new FrameLayout.LayoutParams(dp(size), dp(size), Gravity.CENTER));
++        row.addView(cell, new LinearLayout.LayoutParams(0, -1, 1));
++        return view;
+     }
+ 
+     private void update() {
+-        MediaController c = MediaController.getInstance();
+-        MessageObject m = c.getPlayingMessageObject();
+-        if (m == null) { dismiss(); return; }
+-        title.setText(m.getMusicTitle());
+-        author.setText(m.getMusicAuthor());
+-        final Bitmap bitmap = cover.get();
+-        final Bitmap next = bitmap == null || bitmap.isRecycled() ? null : bitmap;
+-        if (next != shown) image.setImageBitmap(shown = next);
+-        play.setText(c.isMessagePaused() ? "\u25B6\uFE0E" : "\u23F8\uFE0E");
+-        if (!dragging) seek.setProgress((int) (m.audioProgress * 1000));
+-        int duration = (int) m.getDuration();
+-        int current = (int) (duration * m.audioProgress);
+-        elapsed.setText(formatTime(current));
+-        remaining.setText("-" + formatTime(Math.max(0, duration - current)));
+         seek.removeCallbacks(tick);
+-        seek.postDelayed(tick, 500);
++        final MediaController controller = MediaController.getInstance();
++        final MessageObject playing = controller.getPlayingMessageObject();
++        if (playing == null) {
++            dismiss();
++            return;
++        }
++        final String name = playing.getMusicTitle();
++        if (!TextUtils.equals(title.getText(), name)) {
++            title.setText(name);
++        }
++        author.setText(playing.getMusicAuthor());
++        if (image.setCover(cover.get())) {
++            applyTint(image.color());
++        }
++        final boolean paused = controller.isMessagePaused();
++        image.setPlaying(!paused);
++        play.set(paused, 0);
++        shuffle.set(SharedConfig.shuffleMusic, 0);
++        repeat.set(SharedConfig.repeatMode != 0, SharedConfig.repeatMode);
++        final float rate = controller.getPlaybackSpeed(true);
++        speed.setText((rate == Math.round(rate) ? String.valueOf(Math.round(rate)) : String.valueOf(rate)) + "\u00d7");
++        if (!dragging) {
++            final int duration = (int) playing.getDuration();
++            final int current = (int) (duration * playing.audioProgress);
++            seek.setProgress((int) (playing.audioProgress * 1000));
++            elapsed.setText(AndroidUtilities.formatShortDuration(current));
++            remaining.setText("-" + AndroidUtilities.formatShortDuration(Math.max(0, duration - current)));
++        }
++        seek.postDelayed(tick, 250);
+     }
+ 
+-    private String formatTime(int seconds) {
+-        seconds = Math.max(0, seconds);
+-        return String.format(java.util.Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60);
++    @Override
++    protected void onStart() {
++        super.onStart();
++        update();
+     }
+ 
+-    @Override protected void onStart() { super.onStart(); update(); }
++    @Override
++    protected void onStop() {
++        seek.removeCallbacks(tick);
++        super.onStop();
++    }
++
++    /** Transport buttons drawn by hand, so they follow the neon color and never turn into emoji. */
++    private static class Glyph extends View {
++
++        static final int PREVIOUS = 0, PLAY = 1, NEXT = 2, SHUFFLE = 3, REPEAT = 4;
++
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path path = new Path();
++        private final RectF rect = new RectF();
++        private final int type;
++        private boolean on = true;
++        private int mode;
++
++        Glyph(Context context, int type) {
++            super(context);
++            this.type = type;
++        }
+ 
+-    @Override protected void onStop() { seek.removeCallbacks(tick); super.onStop(); }
++        /** on: for play "paused", for the others "enabled". */
++        void set(boolean value, int repeatMode) {
++            if (on != value || mode != repeatMode) {
++                on = value;
++                mode = repeatMode;
++                invalidate();
++            }
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            canvas.scale(getWidth() / 24f, getHeight() / 24f);
++            paint.setStyle(Paint.Style.FILL);
++            path.rewind();
++            if (type == PLAY) {
++                paint.setColor(NeonDesign.color(true));
++                canvas.drawCircle(12, 12, 12, paint);
++                paint.setColor(0xFFFFFFFF);
++                if (on) {
++                    triangle(9, 12, 8, 5);
++                    canvas.drawPath(path, paint);
++                } else {
++                    canvas.drawRect(8.2f, 7.5f, 10.8f, 16.5f, paint);
++                    canvas.drawRect(13.2f, 7.5f, 15.8f, 16.5f, paint);
++                }
++            } else if (type == NEXT || type == PREVIOUS) {
++                paint.setColor(0xFFFFFFFF);
++                if (type == PREVIOUS) {
++                    canvas.scale(-1, 1, 12, 12);
++                }
++                triangle(6, 12, 9, 6);
++                canvas.drawPath(path, paint);
++                canvas.drawRect(16, 6, 18.5f, 18, paint);
++            } else {
++                paint.setColor(on ? NeonDesign.color(false) : 0xFF77728A);
++                paint.setStyle(Paint.Style.STROKE);
++                paint.setStrokeWidth(1.8f);
++                paint.setStrokeCap(Paint.Cap.ROUND);
++                paint.setStrokeJoin(Paint.Join.ROUND);
++                if (type == SHUFFLE) {
++                    path.moveTo(4, 7);
++                    path.cubicTo(11, 7, 12, 17, 20, 17);
++                    path.moveTo(4, 17);
++                    path.cubicTo(11, 17, 12, 7, 20, 7);
++                    path.moveTo(17.5f, 4.5f);
++                    path.lineTo(20, 7);
++                    path.lineTo(17.5f, 9.5f);
++                    path.moveTo(17.5f, 14.5f);
++                    path.lineTo(20, 17);
++                    path.lineTo(17.5f, 19.5f);
++                    canvas.drawPath(path, paint);
++                } else {
++                    rect.set(4, 7, 20, 17);
++                    canvas.drawRoundRect(rect, 5, 5, paint);
++                    path.moveTo(12, 4.5f);
++                    path.lineTo(14.8f, 7);
++                    path.lineTo(12, 9.5f);
++                    canvas.drawPath(path, paint);
++                    if (mode == 2) {
++                        paint.setStyle(Paint.Style.FILL);
++                        paint.setTextSize(8);
++                        paint.setTextAlign(Paint.Align.CENTER);
++                        canvas.drawText("1", 12, 15, paint);
++                    }
++                }
++            }
++        }
++
++        private void triangle(float x, float cy, float width, float half) {
++            path.moveTo(x, cy - half);
++            path.lineTo(x + width, cy);
++            path.lineTo(x, cy + half);
++            path.close();
++        }
++    }
+ }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index e882bec3b..0468006a9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -7475,6 +7475,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+             // with the privacy blur on, the recent apps screen must not show the chats either
+             setRecentsScreenshotEnabled(com.exteragram.messenger.ExteraConfig.getChatListBlur() == 0);
+         }
++        com.exteragram.messenger.updater.DeatewUpdater.onLaunch(this);
+         WidgetMedia.onAppPaused(false);
+         isResumed = true;
+         PipCoordinator.getInstance().onActivityResume(this);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index d945257d3..674e39d98 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -827,7 +827,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+                 accountNumbers.add(a);
+             }
+         }
+-        Collections.sort(accountNumbers, (o1, o2) -> Long.compare(UserConfig.getInstance(o1).loginTime, UserConfig.getInstance(o2).loginTime));
++        // accounts of one group stand together, inside a group the oldest login is first
++        Collections.sort(accountNumbers, (o1, o2) -> {
++            final int byGroup = Integer.compare(com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.order(o1), com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.order(o2));
++            return byGroup != 0 ? byGroup : Long.compare(UserConfig.getInstance(o1).loginTime, UserConfig.getInstance(o2).loginTime);
++        });
+     }
+ 
+     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+@@ -894,8 +898,24 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+ 
+         updateAccounts();
+         if (!accountNumbers.isEmpty()) {
+-            items.add(UItem.asHeader(getString(R.string.SettingsAccounts)));
++            boolean grouped = false;
++            for (int account : accountNumbers) {
++                grouped |= com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.of(account) != 0;
++            }
++            if (!grouped) {
++                items.add(UItem.asHeader(getString(R.string.SettingsAccounts)));
++            }
++            int group = -1;
+             for (int i = 0; i < accountNumbers.size(); ++i) {
++                // every group gets its own block with its name on top
++                final int next = com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.of(accountNumbers.get(i));
++                if (grouped && next != group) {
++                    if (group != -1) {
++                        items.add(UItem.asShadow(null));
++                    }
++                    group = next;
++                    items.add(UItem.asHeader(com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.names()[group]));
++                }
+                 items.add(AccountCell.Factory.of(ACCOUNT_ITEM_BASE + i, accountNumbers.get(i)));
+             }
+             items.add(UItem.asShadow(null));
+@@ -1213,6 +1233,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         private SimpleTextView textView;
+         private TextView counterView;
+         private ImageView arrowView;
++        private final View groupDot;
+ 
+         private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botDrawable;
+         private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatusDrawable;
+@@ -1257,6 +1278,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             ThemeBind.textColor(counterView, Theme.key_featuredStickers_buttonText, resourcesProvider);
+             ThemeBind.fillBackground(counterView, Theme.createRoundRectDrawable(dp(10), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+ 
++            groupDot = new View(context);
++
+             arrowView = new ImageView(context);
+             arrowView.setImageResource(R.drawable.msg_arrowright);
+             arrowView.setScaleType(ImageView.ScaleType.CENTER);
+@@ -1267,6 +1290,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+                 arrowView.setScaleX(-1);
+ 
+                 addView(arrowView, LayoutHelper.createLinear(24, 24, 0, Gravity.CENTER_VERTICAL | Gravity.LEFT, 12, 0, 0, 0));
++                addView(groupDot, LayoutHelper.createLinear(8, 8, 0, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+                 addView(counterView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
+                 addView(textView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, Gravity.FILL, 18, 0, 0, 0));
+                 addView(avatarView, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 18, 0, 18, 0));
+@@ -1276,6 +1300,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+ 
+                 addView(avatarView, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.LEFT, 18, 0, 18, 0));
+                 addView(textView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, Gravity.FILL, 0, 0, 18, 0));
++                addView(groupDot, LayoutHelper.createLinear(8, 8, 0, Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+                 addView(counterView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 20, 0, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
+                 addView(arrowView, LayoutHelper.createLinear(24, 24, 0, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 12, 0));
+             }
+@@ -1353,6 +1378,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+             textView.setLeftDrawable(!botDrawable.isEmpty() ? botDrawable : null);
+             textView.setRightDrawable(!emojiStatusDrawable.isEmpty() ? emojiStatusDrawable : null);
+ 
++            final int group = com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.of(account);
++            groupDot.setVisibility(group != 0 ? View.VISIBLE : View.GONE);
++            if (group != 0) {
++                groupDot.setBackground(Theme.createCircleDrawable(dp(8), com.exteragram.messenger.utils.ui.AccountGroups.INSTANCE.color(group)));
++            }
++
+             int counter = MessagesStorage.getInstance(account).getMainUnreadCount();
+             counterView.setVisibility(counter > 0 ? View.VISIBLE : View.GONE);
+             counterView.setText(LocaleController.formatNumber(counter, ','));
+diff --git a/TMessagesProj/src/main/res/layout/deatew_widget.xml b/TMessagesProj/src/main/res/layout/deatew_widget.xml
+new file mode 100644
+index 000000000..18a6b451a
+--- /dev/null
++++ b/TMessagesProj/src/main/res/layout/deatew_widget.xml
+@@ -0,0 +1,34 @@
++<?xml version="1.0" encoding="utf-8"?>
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/deatew_widget_root"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent">
++
++    <ImageView
++        android:id="@+id/deatew_widget_background"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:contentDescription="@null"
++        android:scaleType="fitXY" />
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:gravity="center"
++        android:orientation="vertical">
++
++        <TextView
++            android:id="@+id/deatew_widget_count"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:textSize="26sp"
++            android:textStyle="bold" />
++
++        <TextView
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:text="@string/DeatewWidgetUnread"
++            android:textColor="#FFFFFFFF"
++            android:textSize="12sp" />
++    </LinearLayout>
++</FrameLayout>
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 668061daa..2256bb582 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1734,4 +1734,25 @@
+     <string name="DeatewGroupWork">Рабочие</string>
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
++    <string name="DeatewWhatsNew">Что нового</string>
++    <string name="DeatewWhatsNewText">• Свои значки для разработчика и друзей\n• Улучшенный полноэкранный плеер\n• Живой неоновый фон в чатах\n• Виджет с непрочитанными\n• Обновление прямо из приложения\n• Заметки, группы аккаунтов, полноэкранный плеер\n• Подтверждение отправки, размытие списка, свой цвет неона</string>
++    <string name="DeatewAbout">О сборке и обновления</string>
++    <string name="DeatewUpdateCheck">Проверить обновления</string>
++    <string name="DeatewUpdateAuto">Проверять при запуске</string>
++    <string name="DeatewUpdateFound">Новая версия</string>
++    <string name="DeatewUpdateInstall">Обновить</string>
++    <string name="DeatewUpdateNone">Установлена последняя версия</string>
++    <string name="DeatewUpdateError">Не удалось получить обновление</string>
++    <string name="DeatewUpdateAllow">Разреши установку приложений и проверь снова</string>
++    <string name="DeatewBadgesRefresh">Обновить значки</string>
++    <string name="DeatewBadgesDone">Значки обновлены</string>
++    <string name="DeatewBadgesError">Не удалось загрузить badges.json</string>
++    <string name="DeatewBadgesInfo">Список значков лежит в файле badges.json в ветке main проекта.</string>
++    <string name="DeatewNeonBackground">Живой фон в чатах</string>
++    <string name="DeatewBackgroundParticles">Частицы</string>
++    <string name="DeatewBackgroundWaves">Волны</string>
++    <string name="DeatewWidgetUnread">непрочитанных</string>
++    <string name="DeatewCoverDisc">Диск</string>
++    <string name="DeatewCoverCassette">Кассета</string>
++    <string name="DeatewCoverRays">Лучи</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index f55eec2f1..cc4ae05a7 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1780,4 +1780,25 @@
+     <string name="DeatewGroupWork">Work</string>
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
++    <string name="DeatewWhatsNew">What\'s new</string>
++    <string name="DeatewWhatsNewText">• Own badges and badges for friends\n• Better full screen player\n• Live neon background in chats\n• Unread widget\n• Updates inside the app\n• Chat notes, account groups, full screen player\n• Send confirmation, chat list blur, own neon color</string>
++    <string name="DeatewAbout">About and updates</string>
++    <string name="DeatewUpdateCheck">Check for updates</string>
++    <string name="DeatewUpdateAuto">Check on launch</string>
++    <string name="DeatewUpdateFound">New version</string>
++    <string name="DeatewUpdateInstall">Update</string>
++    <string name="DeatewUpdateNone">You have the latest version</string>
++    <string name="DeatewUpdateError">Could not get the update</string>
++    <string name="DeatewUpdateAllow">Allow installing apps, then check again</string>
++    <string name="DeatewBadgesRefresh">Refresh badges</string>
++    <string name="DeatewBadgesDone">Badges refreshed</string>
++    <string name="DeatewBadgesError">Could not load badges.json</string>
++    <string name="DeatewBadgesInfo">Badges are listed in badges.json in the main branch of the project.</string>
++    <string name="DeatewNeonBackground">Live chat background</string>
++    <string name="DeatewBackgroundParticles">Particles</string>
++    <string name="DeatewBackgroundWaves">Waves</string>
++    <string name="DeatewWidgetUnread">unread</string>
++    <string name="DeatewCoverDisc">CD</string>
++    <string name="DeatewCoverCassette">Cassette</string>
++    <string name="DeatewCoverRays">Neon rays</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/xml/deatew_widget_info.xml b/TMessagesProj/src/main/res/xml/deatew_widget_info.xml
+new file mode 100644
+index 000000000..79a7528f8
+--- /dev/null
++++ b/TMessagesProj/src/main/res/xml/deatew_widget_info.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
++    android:initialLayout="@layout/deatew_widget"
++    android:minWidth="110dp"
++    android:minHeight="50dp"
++    android:resizeMode="horizontal|vertical"
++    android:updatePeriodMillis="1800000"
++    android:widgetCategory="home_screen" />
