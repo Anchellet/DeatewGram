@@ -1,0 +1,360 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/media/DeatewMetadata.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/media/DeatewMetadata.java
+new file mode 100644
+index 000000000..c61898c87
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/media/DeatewMetadata.java
+@@ -0,0 +1,302 @@
++package com.exteragram.messenger.utils.media;
++
++import androidx.annotation.Nullable;
++
++import org.telegram.messenger.FileLoader;
++import org.telegram.messenger.FileLog;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.RandomAccessFile;
++import java.nio.charset.StandardCharsets;
++import java.util.UUID;
++
++/**
++ * Removes location, camera and author metadata from files before they are sent as documents.
++ * Pixels and streams are not re-encoded.
++ */
++public final class DeatewMetadata {
++
++    private static final long MAX_IMAGE_SIZE = 64L * 1024 * 1024;
++
++    private DeatewMetadata() {
++    }
++
++    /**
++     * Returns the path of a cleaned copy, the same path if the format is not a photo or video,
++     * or null if the file is a photo or video that could not be cleaned.
++     */
++    @Nullable
++    public static String strip(@Nullable String path) {
++        if (path == null) {
++            return null;
++        }
++        File source = new File(path);
++        if (!source.isFile() || source.length() < 12) {
++            return path;
++        }
++        File target = null;
++        try {
++            byte[] head = new byte[12];
++            try (RandomAccessFile in = new RandomAccessFile(source, "r")) {
++                in.readFully(head);
++            }
++            String start = new String(head, StandardCharsets.ISO_8859_1);
++            boolean jpeg = start.startsWith("\u00FF\u00D8\u00FF");
++            boolean png = start.startsWith("\u0089PNG");
++            boolean webp = start.startsWith("RIFF") && start.startsWith("WEBP", 8);
++            boolean ftyp = start.startsWith("ftyp", 4);
++            boolean tiff = start.startsWith("II*\0") || start.startsWith("MM\0*");
++            if (tiff) {
++                return null; // TIFF and most RAW formats keep metadata inside the image structure
++            }
++            if (ftyp) {
++                String brand = start.substring(8);
++                if (brand.startsWith("M4A") || brand.startsWith("M4B")) {
++                    return path; // music tags are wanted
++                }
++                if (brand.startsWith("hei") || brand.startsWith("hev") || brand.equals("mif1")
++                        || brand.equals("msf1") || brand.startsWith("avi") || brand.equals("crx ")) {
++                    return null; // HEIC, AVIF, CR3: not supported
++                }
++            } else if (!jpeg && !png && !webp) {
++                return path;
++            }
++
++            File dir = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "clean_" + UUID.randomUUID());
++            if (!dir.mkdirs()) {
++                return null;
++            }
++            target = new File(dir, source.getName()); // the file name is visible to the recipient
++
++            if (ftyp) {
++                try (FileInputStream in = new FileInputStream(source); FileOutputStream out = new FileOutputStream(target)) {
++                    byte[] buffer = new byte[65536];
++                    for (int n; (n = in.read(buffer)) > 0; ) {
++                        out.write(buffer, 0, n);
++                    }
++                }
++                try (RandomAccessFile file = new RandomAccessFile(target, "rw")) {
++                    cleanBoxes(file, 0, file.length(), 0);
++                }
++            } else {
++                if (source.length() > MAX_IMAGE_SIZE) {
++                    return null;
++                }
++                byte[] data = new byte[(int) source.length()]; // java.nio.file needs API 26, minSdk is 24
++                try (RandomAccessFile in = new RandomAccessFile(source, "r")) {
++                    in.readFully(data);
++                }
++                byte[] clean = jpeg ? cleanJpeg(data) : png ? cleanPng(data) : cleanWebp(data);
++                try (FileOutputStream out = new FileOutputStream(target)) {
++                    out.write(clean);
++                }
++            }
++            return target.getAbsolutePath();
++        } catch (Exception e) {
++            FileLog.e(e);
++            if (target != null) {
++                //noinspection ResultOfMethodCallIgnored
++                target.delete();
++            }
++            return null;
++        }
++    }
++
++    private static byte[] cleanJpeg(byte[] d) throws IOException {
++        ByteArrayOutputStream out = new ByteArrayOutputStream(d.length);
++        out.write(d, 0, 2);
++        int i = 2;
++        boolean orientationWritten = false;
++        while (i + 1 < d.length) {
++            if ((d[i] & 0xFF) != 0xFF) {
++                throw new IOException("bad JPEG");
++            }
++            int marker = d[i + 1] & 0xFF;
++            if (marker == 0xFF) {
++                i++;
++                continue;
++            }
++            if (marker == 0xD9) {
++                // anything after the end marker (motion photo video, extra images) is dropped
++                out.write(d, i, 2);
++                return out.toByteArray();
++            }
++            if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
++                out.write(d, i, 2);
++                i += 2;
++                continue;
++            }
++            int length = u16(d, i + 2, false);
++            int end = i + 2 + length;
++            if (length < 2 || end > d.length) {
++                throw new IOException("bad JPEG segment");
++            }
++            boolean icc = marker == 0xE2 && matches(d, i + 4, "ICC_PROFILE");
++            boolean drop = marker == 0xFE || (marker >= 0xE1 && marker <= 0xEF && marker != 0xEE && !icc);
++            if (marker == 0xE1 && !orientationWritten && matches(d, i + 4, "Exif\0\0")) {
++                int orientation = orientation(d, i + 10, end);
++                if (orientation > 1 && orientation <= 8) {
++                    // without it the photo would appear rotated
++                    out.write(new byte[]{
++                            (byte) 0xFF, (byte) 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0,
++                            'M', 'M', 0, 42, 0, 0, 0, 8,
++                            0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, (byte) orientation, 0, 0,
++                            0, 0, 0, 0});
++                    orientationWritten = true;
++                }
++            }
++            if (!drop) {
++                out.write(d, i, end - i);
++            }
++            i = end;
++            if (marker == 0xDA) { // copy the compressed data up to the next marker
++                int j = i;
++                while (j + 1 < d.length) {
++                    int next = d[j + 1] & 0xFF;
++                    if ((d[j] & 0xFF) == 0xFF && next != 0 && next != 0xFF && !(next >= 0xD0 && next <= 0xD7)) {
++                        break;
++                    }
++                    j++;
++                }
++                if (j + 1 >= d.length) {
++                    throw new IOException("truncated JPEG");
++                }
++                out.write(d, i, j - i);
++                i = j;
++            }
++        }
++        throw new IOException("truncated JPEG");
++    }
++
++    private static int orientation(byte[] d, int tiff, int end) {
++        if (tiff + 8 > end) {
++            return 0;
++        }
++        boolean little = d[tiff] == 'I';
++        int offset = u16(d, tiff + (little ? 4 : 6), little);
++        int ifd = tiff + offset;
++        if (offset < 8 || ifd + 2 > end) {
++            return 0;
++        }
++        int count = u16(d, ifd, little);
++        for (int e = ifd + 2; count > 0 && e + 12 <= end; count--, e += 12) {
++            if (u16(d, e, little) == 0x0112) {
++                return u16(d, e + 8, little);
++            }
++        }
++        return 0;
++    }
++
++    private static byte[] cleanPng(byte[] d) throws IOException {
++        ByteArrayOutputStream out = new ByteArrayOutputStream(d.length);
++        out.write(d, 0, 8);
++        int i = 8;
++        while (i + 12 <= d.length) {
++            long length = u32(d, i, false);
++            if (length > d.length - i - 12) {
++                break;
++            }
++            String type = new String(d, i + 4, 4, StandardCharsets.ISO_8859_1);
++            int size = (int) length + 12;
++            if (!type.equals("eXIf") && !type.equals("tEXt") && !type.equals("zTXt")
++                    && !type.equals("iTXt") && !type.equals("tIME")) {
++                out.write(d, i, size);
++            }
++            i += size;
++            if (type.equals("IEND")) {
++                return out.toByteArray();
++            }
++        }
++        throw new IOException("truncated PNG");
++    }
++
++    private static byte[] cleanWebp(byte[] d) throws IOException {
++        ByteArrayOutputStream out = new ByteArrayOutputStream(d.length);
++        out.write(d, 0, 12);
++        int i = 12;
++        while (i + 8 <= d.length) {
++            long length = u32(d, i + 4, true);
++            long size = 8 + length + (length & 1);
++            if (size > d.length - i) {
++                throw new IOException("truncated WebP");
++            }
++            String type = new String(d, i, 4, StandardCharsets.ISO_8859_1);
++            if (!type.equals("EXIF") && !type.equals("XMP ")) {
++                if (type.equals("VP8X") && length > 0) {
++                    d[i + 8] &= ~0x0C; // clear the "has EXIF / XMP" flags
++                }
++                out.write(d, i, (int) size);
++            }
++            i += (int) size;
++        }
++        byte[] result = out.toByteArray();
++        for (int b = 0; b < 4; b++) {
++            result[4 + b] = (byte) ((result.length - 8) >>> (8 * b));
++        }
++        return result;
++    }
++
++    /** Turns metadata boxes into zeroed "free" boxes, so that media offsets do not move. */
++    private static void cleanBoxes(RandomAccessFile file, long from, long to, int depth) throws IOException {
++        long position = from;
++        while (position + 8 <= to) {
++            file.seek(position);
++            long size = file.readInt() & 0xFFFFFFFFL;
++            byte[] name = new byte[4];
++            file.readFully(name);
++            int header = 8;
++            if (size == 1) {
++                size = file.readLong();
++                header = 16;
++            } else if (size == 0) {
++                size = to - position;
++            }
++            if (size < header || size > to - position) {
++                throw new IOException("bad MP4 box");
++            }
++            String type = new String(name, StandardCharsets.ISO_8859_1);
++            if (type.equals("udta") || type.equals("meta") || type.equals("uuid")) {
++                file.seek(position + 4);
++                file.write(new byte[]{'f', 'r', 'e', 'e'});
++                file.seek(position + header);
++                byte[] zeros = new byte[4096];
++                for (long left = size - header; left > 0; left -= zeros.length) {
++                    file.write(zeros, 0, (int) Math.min(left, zeros.length));
++                }
++            } else if (depth < 4 && (type.equals("moov") || type.equals("trak") || type.equals("mdia"))) {
++                cleanBoxes(file, position + header, position + size, depth + 1);
++            }
++            position += size;
++        }
++    }
++
++    private static boolean matches(byte[] d, int offset, String text) {
++        if (offset + text.length() > d.length) {
++            return false;
++        }
++        for (int i = 0; i < text.length(); i++) {
++            if (d[offset + i] != (byte) text.charAt(i)) {
++                return false;
++            }
++        }
++        return true;
++    }
++
++    private static int u16(byte[] d, int i, boolean little) {
++        if (i + 2 > d.length) {
++            return 0;
++        }
++        int a = d[i] & 0xFF, b = d[i + 1] & 0xFF;
++        return little ? b << 8 | a : a << 8 | b;
++    }
++
++    private static long u32(byte[] d, int i, boolean little) {
++        long high = u16(d, little ? i + 2 : i, little);
++        long low = u16(d, little ? i : i + 2, little);
++        return high << 16 | low;
++    }
++}
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 12388cfb0..09697f8f3 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1756,4 +1756,21 @@
+     <string name="DeatewCoverDisc">Диск</string>
+     <string name="DeatewCoverCassette">Кассета</string>
+     <string name="DeatewCoverRays">Лучи</string>
++    <string name="DeatewPluginDisabled">Плагин отключён</string>
++    <string name="DeatewPluginDisabledInfo">Приложение упало из-за плагина «%s», поэтому он отключён.</string>
++    <string name="DeatewStripMetadata">Удалять метаданные из файлов</string>
++    <string name="DeatewStripMetadataInfo">Убирает геолокацию и данные камеры из фото и видео, отправляемых файлом. Форматы, которые очистить нельзя (например HEIC или RAW), не отправляются.</string>
++    <string name="DeatewKeepMedia">Использование памяти</string>
++    <string name="DeatewAutoDownload">Автозагрузка медиа</string>
++    <string name="DeatewKeepMediaInfo">Настройки Telegram: сколько хранить медиа и что скачивать автоматически.</string>
++    <string name="DeatewFavorites">Избранное</string>
++    <string name="DeatewFavoriteHint">Удерживайте пункт, чтобы закрепить или открепить его.</string>
++    <string name="DeatewFavoriteAdded">Добавлено в избранное</string>
++    <string name="DeatewFavoriteRemoved">Убрано из избранного</string>
++    <string name="DeatewExport">Экспорт настроек</string>
++    <string name="DeatewExportInfo">Сохраните настройки в файл, чтобы восстановить их позже.</string>
++    <string name="DeatewPresetNormal">Обычный</string>
++    <string name="DeatewPresetInvisible">Невидимка</string>
++    <string name="DeatewPresetSaver">Экономный</string>
++    <string name="DeatewPresetApplied">Режим применён</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index c62944e3e..b6ce06891 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1802,4 +1802,21 @@
+     <string name="DeatewCoverDisc">CD</string>
+     <string name="DeatewCoverCassette">Cassette</string>
+     <string name="DeatewCoverRays">Neon rays</string>
++    <string name="DeatewPluginDisabled">Plugin disabled</string>
++    <string name="DeatewPluginDisabledInfo">The app crashed because of the plugin “%s”, so it was turned off.</string>
++    <string name="DeatewStripMetadata">Remove metadata from files</string>
++    <string name="DeatewStripMetadataInfo">Removes location and camera data from photos and videos sent as files. Formats that cannot be cleaned, such as HEIC or RAW, will not be sent.</string>
++    <string name="DeatewKeepMedia">Storage usage</string>
++    <string name="DeatewAutoDownload">Media auto-download</string>
++    <string name="DeatewKeepMediaInfo">Telegram settings for how long media is kept and what is downloaded automatically.</string>
++    <string name="DeatewFavorites">Favorites</string>
++    <string name="DeatewFavoriteHint">Press and hold an item to pin or unpin it.</string>
++    <string name="DeatewFavoriteAdded">Added to favorites</string>
++    <string name="DeatewFavoriteRemoved">Removed from favorites</string>
++    <string name="DeatewExport">Export settings</string>
++    <string name="DeatewExportInfo">Save your settings to a file to restore them later.</string>
++    <string name="DeatewPresetNormal">Normal</string>
++    <string name="DeatewPresetInvisible">Invisible</string>
++    <string name="DeatewPresetSaver">Saver</string>
++    <string name="DeatewPresetApplied">Preset applied</string>
+ </resources>
