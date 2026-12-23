@@ -1,0 +1,576 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAccountGroupsActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAccountGroupsActivity.kt
+new file mode 100644
+index 000000000..8cc46a2f9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAccountGroupsActivity.kt
+@@ -0,0 +1,36 @@
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.utils.ui.AccountGroups
++import com.exteragram.messenger.utils.ui.AccountsUiHelper
++import java.util.ArrayList
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserConfig
++import org.telegram.messenger.UserObject
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewAccountGroupsActivity : BasePreferencesActivity() {
++
++    override fun skipSearchIndex() = true
++
++    override fun getTitle(): String = getString(R.string.DeatewAccountGroups)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        for (account in AccountsUiHelper.activated()) {
++            val name = UserObject.getUserName(UserConfig.getInstance(account).currentUser)
++            items.add(uButton(account + 1, name, value = AccountGroups.names()[AccountGroups.of(account)]))
++        }
++        items.add(UItem.asShadow(getString(R.string.DeatewAccountGroupsInfo)))
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        val account = item.id - 1
++        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) return
++        showListDialog(item, AccountGroups.names(), getString(R.string.DeatewAccountGroups), AccountGroups.of(account)) {
++            AccountGroups.set(account, it)
++            listView?.adapter?.update(true)
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+index 2035fd5d6..86975cb15 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+@@ -45,7 +45,8 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+         DNS_RESOLVER,
+         DOWNLOAD_SPEED,
+         CONFIRM_SEND,
+-        CHAT_BLUR;
++        CHAT_BLUR,
++        ACCOUNT_GROUPS;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -80,6 +81,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+             items.add(uCheck(BasicItem.DRAFT_KEEP_FAILED, getString(R.string.DeatewDraftKeepFailed), draftKeepFailed, getString(R.string.DeatewDraftKeepFailedInfo), linkAlias = "draftKeepFailed"))
+             items.add(uCheck(BasicItem.CONFIRM_SEND, getString(R.string.DeatewConfirmSend), confirmSendMedia, getString(R.string.DeatewConfirmSendInfo), linkAlias = "confirmSendMedia"))
+             items.add(uButton(BasicItem.CHAT_BLUR, getString(R.string.DeatewChatBlur), value = blurLevels()[chatListBlur.coerceIn(0, 3)], linkAlias = "chatListBlur"))
++            items.add(uButton(BasicItem.ACCOUNT_GROUPS, getString(R.string.DeatewAccountGroups), linkAlias = "accountGroups"))
+         }
+         if (shows(ONLY_NETWORK)) {
+             items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
+@@ -121,6 +123,7 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+                 listView?.adapter?.update(true)
+                 parentLayout?.rebuildFragments(0)
+             }
++            BasicItem.ACCOUNT_GROUPS -> presentFragment(DeatewAccountGroupsActivity())
+             BasicItem.DOWNLOAD_SPEED -> Unit // handled by the slider itself
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatNotes.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatNotes.java
+new file mode 100644
+index 000000000..b0d0b7a07
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/chats/ChatNotes.java
+@@ -0,0 +1,65 @@
++package com.exteragram.messenger.utils.chats;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.text.InputType;
++import android.widget.EditText;
++import android.widget.FrameLayout;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.messenger.UserConfig;
++import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.LayoutHelper;
++
++/** Private note about a chat. Stored only on this device. */
++public final class ChatNotes {
++
++    private ChatNotes() {
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_notes", Context.MODE_PRIVATE);
++    }
++
++    public static void show(BaseFragment fragment, long dialogId) {
++        final Context context = fragment.getParentActivity();
++        if (context == null) {
++            return;
++        }
++        final String key = UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId() + "_" + dialogId;
++        final EditText input = new EditText(context);
++        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
++        input.setMaxLines(8);
++        input.setTextSize(16);
++        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
++        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
++        input.setHint(LocaleController.getString(R.string.DeatewNoteHint));
++        input.setText(prefs().getString(key, ""));
++        input.setSelection(input.length());
++        final FrameLayout frame = new FrameLayout(context);
++        frame.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 20, 0, 20, 0));
++        final AlertDialog dialog = new AlertDialog.Builder(context)
++                .setTitle(LocaleController.getString(R.string.DeatewNote))
++                .setView(frame)
++                .setPositiveButton(LocaleController.getString(R.string.Save), (d, w) -> {
++                    final String text = input.getText().toString().trim();
++                    if (text.isEmpty()) {
++                        prefs().edit().remove(key).apply();
++                    } else {
++                        prefs().edit().putString(key, text).apply();
++                    }
++                })
++                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
++                .create();
++        fragment.showDialog(dialog);
++        AndroidUtilities.runOnUIThread(() -> {
++            input.requestFocus();
++            AndroidUtilities.showKeyboard(input);
++        }, 200);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountGroups.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountGroups.kt
+new file mode 100644
+index 000000000..ae7ac580b
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountGroups.kt
+@@ -0,0 +1,35 @@
++package com.exteragram.messenger.utils.ui
++
++import android.content.Context
++import org.telegram.messenger.ApplicationLoader
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserConfig
++
++/** Groups of accounts: 0 none, 1 personal, 2 work, 3 other. */
++object AccountGroups {
++    private val prefs by lazy {
++        ApplicationLoader.applicationContext.getSharedPreferences("deatew_account_groups", Context.MODE_PRIVATE)
++    }
++
++    private val colors = intArrayOf(0, 0xFF22E5FF.toInt(), 0xFFFFB020.toInt(), 0xFFB46BFF.toInt())
++
++    fun of(account: Int): Int =
++        prefs.getInt(UserConfig.getInstance(account).getClientUserId().toString(), 0).coerceIn(0, 3)
++
++    fun set(account: Int, group: Int) {
++        prefs.edit().putInt(UserConfig.getInstance(account).getClientUserId().toString(), group).apply()
++    }
++
++    fun color(group: Int): Int = colors[group]
++
++    fun names(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewGroupNone),
++        getString(R.string.DeatewGroupPersonal),
++        getString(R.string.DeatewGroupWork),
++        getString(R.string.DeatewGroupOther),
++    )
++
++    /** Accounts without a group go last. */
++    fun order(account: Int): Int = of(account).let { if (it == 0) 4 else it }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+index be881ca62..31a6d1495 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+@@ -63,7 +63,7 @@ object AccountsUiHelper {
+     fun activated(filter: IntPredicate? = null): List<Int> =
+         (0 until UserConfig.MAX_ACCOUNT_COUNT)
+             .filter { UserConfig.getInstance(it).isClientActivated && filter?.test(it) != false }
+-            .sortedBy { UserConfig.getInstance(it).loginTime }
++            .sortedWith(compareBy({ AccountGroups.order(it) }, { UserConfig.getInstance(it).loginTime }))
+ 
+     @JvmStatic
+     fun switchTo(account: Int) {
+@@ -180,6 +180,13 @@ object AccountsUiHelper {
+             LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 13, 0, 14, 0)
+         )
+ 
++        val group = AccountGroups.of(account)
++        if (group != 0) {
++            val dot = View(context)
++            dot.background = Theme.createCircleDrawable(dp(8f), AccountGroups.color(group))
++            btn.addView(dot, LayoutHelper.createLinear(8, 8, Gravity.CENTER_VERTICAL, 0, 0, 14, 0))
++        }
++
+         return btn
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java
+new file mode 100644
+index 000000000..e348e61ee
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewFullPlayerActivity.java
+@@ -0,0 +1,275 @@
++package com.exteragram.messenger.utils.ui;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.content.Context;
++import android.content.res.ColorStateList;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.text.TextUtils;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.SeekBar;
++import android.widget.TextView;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.FileLoader;
++import org.telegram.messenger.ImageLocation;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.MediaController;
++import org.telegram.messenger.MessageObject;
++import org.telegram.messenger.R;
++import org.telegram.tgnet.TLRPC;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.BackupImageView;
++import org.telegram.ui.Components.LayoutHelper;
++
++/** Full screen music player: big cover, seek bar and large buttons. */
++public class DeatewFullPlayerActivity extends BaseFragment {
++
++    private BackupImageView cover;
++    private TextView title;
++    private TextView author;
++    private TextView current;
++    private TextView total;
++    private SeekBar seek;
++    private Button playButton;
++    private MessageObject shown;
++    private boolean dragging;
++
++    private final Runnable tick = new Runnable() {
++        @Override
++        public void run() {
++            update();
++            AndroidUtilities.runOnUIThread(this, 250);
++        }
++    };
++
++    @Override
++    public View createView(Context context) {
++        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
++        actionBar.setAllowOverlayTitle(true);
++        actionBar.setTitle(LocaleController.getString(R.string.DeatewPlayer));
++        actionBar.setActionBarMenuOnItemClick(new org.telegram.ui.ActionBar.ActionBar.ActionBarMenuOnItemClick() {
++            @Override
++            public void onItemClick(int id) {
++                if (id == -1) {
++                    finishFragment();
++                }
++            }
++        });
++
++        final FrameLayout root = new FrameLayout(context);
++        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
++        final LinearLayout column = new LinearLayout(context);
++        column.setOrientation(LinearLayout.VERTICAL);
++        column.setGravity(Gravity.CENTER_HORIZONTAL);
++        column.setPadding(dp(24), dp(12), dp(24), dp(32));
++        root.addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++
++        // the cover takes all the free height and stays square
++        final FrameLayout coverFrame = new FrameLayout(context) {
++            @Override
++            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
++                final int side = Math.min(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
++                final View child = getChildAt(0);
++                child.getLayoutParams().width = side;
++                child.getLayoutParams().height = side;
++                super.onMeasure(widthMeasureSpec, heightMeasureSpec);
++            }
++        };
++        cover = new BackupImageView(context);
++        cover.setRoundRadius(dp(24));
++        coverFrame.addView(cover, new FrameLayout.LayoutParams(0, 0, Gravity.CENTER));
++        column.addView(coverFrame, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
++
++        title = text(context, 22, Theme.key_windowBackgroundWhiteBlackText);
++        title.setTypeface(AndroidUtilities.bold());
++        column.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 20, 0, 0));
++        author = text(context, 16, Theme.key_windowBackgroundWhiteGrayText);
++        column.addView(author, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 16));
++
++        seek = new SeekBar(context);
++        seek.setMax(1000);
++        final int accent = NeonDesign.color(true);
++        seek.setProgressTintList(ColorStateList.valueOf(accent));
++        seek.setThumbTintList(ColorStateList.valueOf(accent));
++        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
++            @Override
++            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
++            }
++
++            @Override
++            public void onStartTrackingTouch(SeekBar bar) {
++                dragging = true;
++            }
++
++            @Override
++            public void onStopTrackingTouch(SeekBar bar) {
++                dragging = false;
++                final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++                if (playing != null) {
++                    MediaController.getInstance().seekToProgress(playing, bar.getProgress() / 1000f);
++                }
++            }
++        });
++        column.addView(seek, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 32));
++
++        final FrameLayout times = new FrameLayout(context);
++        current = text(context, 13, Theme.key_windowBackgroundWhiteGrayText);
++        total = text(context, 13, Theme.key_windowBackgroundWhiteGrayText);
++        times.addView(current, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 16, 0, 0, 0));
++        times.addView(total, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT, 0, 0, 16, 0));
++        column.addView(times, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        final LinearLayout buttons = new LinearLayout(context);
++        buttons.setGravity(Gravity.CENTER);
++        final Button previous = new Button(context, Button.PREVIOUS);
++        previous.setOnClickListener(v -> MediaController.getInstance().playPreviousMessage());
++        playButton = new Button(context, Button.PLAY);
++        playButton.setOnClickListener(v -> {
++            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++            if (playing == null) {
++                return;
++            }
++            if (MediaController.getInstance().isMessagePaused()) {
++                MediaController.getInstance().playMessage(playing);
++            } else {
++                MediaController.getInstance().pauseMessage(playing);
++            }
++            update();
++        });
++        final Button next = new Button(context, Button.NEXT);
++        next.setOnClickListener(v -> MediaController.getInstance().playNextMessage());
++        buttons.addView(previous, LayoutHelper.createLinear(64, 64));
++        buttons.addView(playButton, LayoutHelper.createLinear(80, 80, 24, 0, 24, 0));
++        buttons.addView(next, LayoutHelper.createLinear(64, 64));
++        column.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
++
++        shown = null;
++        fragmentView = root;
++        update();
++        return fragmentView;
++    }
++
++    private TextView text(Context context, int size, int colorKey) {
++        final TextView view = new TextView(context);
++        view.setTextSize(size);
++        view.setTextColor(Theme.getColor(colorKey));
++        view.setGravity(Gravity.CENTER);
++        view.setSingleLine(true);
++        view.setEllipsize(TextUtils.TruncateAt.END);
++        return view;
++    }
++
++    private void update() {
++        if (title == null) {
++            return;
++        }
++        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++        if (playing == null) {
++            title.setText(LocaleController.getString(R.string.NoAudioFound));
++            author.setText("");
++            return;
++        }
++        if (shown != playing) {
++            shown = playing;
++            title.setText(playing.getMusicTitle());
++            author.setText(playing.getMusicAuthor());
++            final TLRPC.Document document = playing.getDocument();
++            final TLRPC.PhotoSize size = document == null ? null : FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360);
++            final ImageLocation thumb = size == null ? null : ImageLocation.getForDocument(size, document);
++            final String url = playing.getArtworkUrl(false);
++            if (!TextUtils.isEmpty(url)) {
++                cover.setImage(ImageLocation.getForPath(url), null, thumb, null, null, playing);
++            } else if (thumb != null) {
++                cover.setImage(thumb, null, null, null, null, playing);
++            } else {
++                cover.setImageResource(R.drawable.music_empty);
++            }
++        }
++        final int duration = (int) playing.getDuration();
++        total.setText(AndroidUtilities.formatShortDuration(duration));
++        current.setText(AndroidUtilities.formatShortDuration(playing.audioProgressSec));
++        if (!dragging) {
++            seek.setProgress((int) (playing.audioProgress * 1000));
++        }
++        playButton.setPaused(MediaController.getInstance().isMessagePaused());
++    }
++
++    @Override
++    public void onResume() {
++        super.onResume();
++        AndroidUtilities.cancelRunOnUIThread(tick);
++        tick.run();
++    }
++
++    @Override
++    public void onPause() {
++        super.onPause();
++        AndroidUtilities.cancelRunOnUIThread(tick);
++    }
++
++    @Override
++    public void onFragmentDestroy() {
++        AndroidUtilities.cancelRunOnUIThread(tick);
++        super.onFragmentDestroy();
++    }
++
++    /** Previous, play/pause and next drawn by hand so that they follow the neon color. */
++    private static class Button extends View {
++
++        static final int PREVIOUS = 0, PLAY = 1, NEXT = 2;
++
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path path = new Path();
++        private final int type;
++        private boolean paused = true;
++
++        Button(Context context, int type) {
++            super(context);
++            this.type = type;
++            paint.setColor(NeonDesign.color(true));
++        }
++
++        void setPaused(boolean value) {
++            if (paused != value) {
++                paused = value;
++                invalidate();
++            }
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float cx = getWidth() / 2f, cy = getHeight() / 2f, s = getWidth() / 5f;
++            path.rewind();
++            if (type == PLAY) {
++                if (paused) {
++                    triangle(cx - s * 0.7f, cy, s * 1.6f, s);
++                } else {
++                    canvas.drawRect(cx - s, cy - s, cx - s * 0.35f, cy + s, paint);
++                    canvas.drawRect(cx + s * 0.35f, cy - s, cx + s, cy + s, paint);
++                    return;
++                }
++            } else if (type == NEXT) {
++                triangle(cx - s, cy, s * 1.5f, s);
++                canvas.drawRect(cx + s * 0.6f, cy - s, cx + s, cy + s, paint);
++            } else {
++                triangle(cx + s, cy, -s * 1.5f, s);
++                canvas.drawRect(cx - s, cy - s, cx - s * 0.6f, cy + s, paint);
++            }
++            canvas.drawPath(path, paint);
++        }
++
++        private void triangle(float x, float cy, float width, float half) {
++            path.moveTo(x, cy - half);
++            path.lineTo(x + width, cy);
++            path.lineTo(x, cy + half);
++            path.close();
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index bf2c41142..99be34f18 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1945,6 +1945,7 @@ public class ChatActivity extends BaseFragment implements
+ 
+     private final static int search = 40;
+     private final static int deatew_plugins = 9001;
++    private final static int deatew_note = 9002;
+ 
+     private final static int topic_close = 60;
+     private final static int open_forum = 61;
+@@ -4359,6 +4360,8 @@ public class ChatActivity extends BaseFragment implements
+                     });
+                 } else if (id == deatew_plugins) {
+                     com.exteragram.messenger.utils.ui.PluginMenu.show(ChatActivity.this);
++                } else if (id == deatew_note) {
++                    com.exteragram.messenger.utils.chats.ChatNotes.show(ChatActivity.this, getDialogId());
+                 } else if (id == share_contact) {
+                     if (currentUser == null || getParentActivity() == null) {
+                         return;
+@@ -4871,6 +4874,7 @@ public class ChatActivity extends BaseFragment implements
+             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
+             updateTranslateItemVisibility();
+             headerItem.lazilyAddSubItem(to_beginning, R.drawable.msg_to_beginning, LocaleController.getString(R.string.ToBeginning));
++            headerItem.lazilyAddSubItem(deatew_note, R.drawable.msg_edit, LocaleController.getString(R.string.DeatewNote));
+             headerItem.lazilyAddSubItem(deatew_plugins, R.drawable.msg_plugins, LocaleController.getString(R.string.DeatewPlugins));
+ 
+             boolean allowShowPinned = currentChat != null ? (ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_PIN) || ChatObject.isChannel(currentChat)) : (currentEncryptedChat == null ? (currentUser != null) : false);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+index 43151d0a9..4ab2ec6d5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java
+@@ -2920,6 +2920,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
+             o.addGap();
+         }
+ 
++        o.add(R.drawable.msg_media, getString(R.string.DeatewPlayer), () -> {
++            o.dismiss();
++            final org.telegram.ui.ActionBar.BaseFragment last = org.telegram.ui.LaunchActivity.getLastFragment();
++            dismiss();
++            if (last != null) {
++                last.presentFragment(new com.exteragram.messenger.utils.ui.DeatewFullPlayerActivity());
++            }
++        });
+         o.addIf(!noforwards, R.drawable.msg_forward, getString(R.string.Forward), () -> {
+             o.dismiss();
+             onSubItemClick(1);
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 501d47a55..668061daa 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1725,4 +1725,13 @@
+     <string name="DeatewColorOwn">Свой цвет</string>
+     <string name="DeatewColorPick">Выбрать цвет</string>
+     <string name="DeatewPluginsAll">Все плагины</string>
++    <string name="DeatewNote">Заметка</string>
++    <string name="DeatewNoteHint">Видно только вам</string>
++    <string name="DeatewAccountGroups">Группы аккаунтов</string>
++    <string name="DeatewAccountGroupsInfo">Аккаунты одной группы стоят в списке рядом и помечены её цветом.</string>
++    <string name="DeatewGroupNone">Без группы</string>
++    <string name="DeatewGroupPersonal">Личные</string>
++    <string name="DeatewGroupWork">Рабочие</string>
++    <string name="DeatewGroupOther">Прочие</string>
++    <string name="DeatewPlayer">Полноэкранный плеер</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index fb1a0f384..f55eec2f1 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1771,4 +1771,13 @@
+     <string name="DeatewColorOwn">Own color</string>
+     <string name="DeatewColorPick">Pick the color</string>
+     <string name="DeatewPluginsAll">All plugins</string>
++    <string name="DeatewNote">Note</string>
++    <string name="DeatewNoteHint">Visible only to you</string>
++    <string name="DeatewAccountGroups">Account groups</string>
++    <string name="DeatewAccountGroupsInfo">Accounts of one group are listed together and marked with its color.</string>
++    <string name="DeatewGroupNone">No group</string>
++    <string name="DeatewGroupPersonal">Personal</string>
++    <string name="DeatewGroupWork">Work</string>
++    <string name="DeatewGroupOther">Other</string>
++    <string name="DeatewPlayer">Full screen player</string>
+ </resources>
