@@ -1,0 +1,330 @@
+diff --git a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/PluginsController.kt b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/PluginsController.kt
+index b3a28849..651363f3 100644
+--- a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/PluginsController.kt
++++ b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/PluginsController.kt
+@@ -209,7 +209,7 @@ class PluginsController private constructor() : PluginsHooks {
+                     AndroidUtilities.runOnUIThread({
+                         val fragment = LaunchActivity.getLastFragment()
+                         if (fragment != null) {
+-                            SafeModeBottomSheet(fragment).show()
++                            SafeModeBottomSheet(fragment, crashedPluginId).show()
+                         }
+                     }, 800)
+                 }
+diff --git a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/components/SafeModeBottomSheet.kt b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/components/SafeModeBottomSheet.kt
+index 558ea52a..c6089fd1 100644
+--- a/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/components/SafeModeBottomSheet.kt
++++ b/TMessagesProj/src/full/java/com/exteragram/messenger/plugins/ui/components/SafeModeBottomSheet.kt
+@@ -34,7 +34,7 @@ import org.telegram.ui.Components.LayoutHelper
+ import org.telegram.ui.Components.StickerImageView
+ import org.telegram.ui.Stories.recorder.ButtonWithCounterView
+ 
+-class SafeModeBottomSheet(fragment: BaseFragment) :
++class SafeModeBottomSheet @JvmOverloads constructor(fragment: BaseFragment, disabledPlugin: String? = null) :
+     BottomSheet(fragment.parentActivity, false, fragment.resourceProvider) {
+     init {
+         val activity = fragment.parentActivity as Activity
+@@ -62,7 +62,7 @@ class SafeModeBottomSheet(fragment: BaseFragment) :
+             setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText))
+             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
+             typeface = AndroidUtilities.bold()
+-            text = LocaleController.getString(R.string.PluginsSafeMode)
++            text = LocaleController.getString(if (disabledPlugin != null) R.string.DeatewPluginDisabled else R.string.PluginsSafeMode)
+         }
+         linearLayout.addView(
+             title,
+@@ -82,7 +82,11 @@ class SafeModeBottomSheet(fragment: BaseFragment) :
+             typeface = AndroidUtilities.regular()
+             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+             setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText))
+-            text = LocaleController.getString(R.string.PluginsSafeModeInfo)
++            text = if (disabledPlugin != null) {
++                LocaleController.getString(R.string.DeatewPluginDisabledInfo).format(disabledPlugin)
++            } else {
++                LocaleController.getString(R.string.PluginsSafeModeInfo)
++            }
+         }
+         linearLayout.addView(
+             description,
+@@ -99,7 +103,7 @@ class SafeModeBottomSheet(fragment: BaseFragment) :
+ 
+         val button = ButtonWithCounterView(activity, true, resourcesProvider).apply {
+             setRound()
+-            setText(LocaleController.getString(R.string.Disable), false)
++            setText(LocaleController.getString(if (disabledPlugin != null) R.string.OK else R.string.Disable), false)
+             setOnClickListener {
+                 dismiss()
+                 editor.putBoolean(
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index be390737..6094a229 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -315,6 +315,8 @@ var chatListBlur by IntegerPref(0) // 0 off, 1 weak, 2 medium, 3 strong
+ var neonCustomColor by IntegerPref(-4953089) // 0xFFB46BFF
+ var dataSaverPreview by BooleanPref(false)
+ var prewarmWifiOnly by BooleanPref(false)
++var deatewStripMetadata by BooleanPref(false)
++var deatewFavorites by StringPref("")
+ 
+ // -------------------------------------------------------------- v31 additions
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+index abd6d041..1423ad67 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+@@ -8,10 +8,13 @@ package com.exteragram.messenger.preferences
+ 
+ import android.view.View
+ import com.exteragram.messenger.dataSaverPreview
++import com.exteragram.messenger.deatewStripMetadata
+ import com.exteragram.messenger.prewarmWifiOnly
+ import java.util.ArrayList
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
++import org.telegram.ui.CacheControlActivity
++import org.telegram.ui.DataSettingsActivity
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ 
+@@ -20,6 +23,9 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+     private enum class Item {
+         PREVIEW,
+         PREWARM_WIFI,
++        STRIP_METADATA,
++        KEEP_MEDIA,
++        AUTO_DOWNLOAD,
+     }
+ 
+     override fun getTitle(): String = getString(R.string.DeatewDataSaverTitle)
+@@ -31,6 +37,14 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+ 
+         items.add(uCheck(Item.PREWARM_WIFI, getString(R.string.DeatewPrewarmWifiOnly), prewarmWifiOnly, linkAlias = "prewarmWifiOnly"))
+         items.add(UItem.asShadow(getString(R.string.DeatewPrewarmWifiOnlyInfo)))
++
++        items.add(uCheck(Item.STRIP_METADATA, getString(R.string.DeatewStripMetadata), deatewStripMetadata, linkAlias = "stripMetadata"))
++        items.add(UItem.asShadow(getString(R.string.DeatewStripMetadataInfo)))
++
++        // both are built into Telegram, these are shortcuts
++        items.add(uButton(Item.KEEP_MEDIA, getString(R.string.DeatewKeepMedia), icon = R.drawable.msg_folders))
++        items.add(uButton(Item.AUTO_DOWNLOAD, getString(R.string.DeatewAutoDownload), icon = R.drawable.msg_data))
++        items.add(UItem.asShadow(getString(R.string.DeatewKeepMediaInfo)))
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+@@ -40,6 +54,9 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+                 if (it) com.exteragram.messenger.utils.network.DataSaver.apply() // turning it off needs a restart to restore the mask
+             }
+             Item.PREWARM_WIFI -> toggleBooleanSettingAndRefresh(item) { prewarmWifiOnly = it }
++            Item.STRIP_METADATA -> toggleBooleanSettingAndRefresh(item) { deatewStripMetadata = it }
++            Item.KEEP_MEDIA -> presentFragment(CacheControlActivity())
++            Item.AUTO_DOWNLOAD -> presentFragment(DataSettingsActivity())
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+index 25b7f416..d2149500 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+@@ -2,6 +2,8 @@ package com.exteragram.messenger.preferences
+ 
+ import android.view.View
+ import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.Components.BulletinFactory
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ import java.util.ArrayList
+@@ -22,7 +24,7 @@ class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.CHATS.name) : Ba
+         shown.forEachIndexed { index, leaf ->
+             items.add(uButton(index + 1, getString(leaf.title), leaf.icon, searchable = false))
+         }
+-        items.add(UItem.asShadow())
++        items.add(UItem.asShadow(getString(R.string.DeatewFavoriteHint)))
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+@@ -31,6 +33,15 @@ class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.CHATS.name) : Ba
+         presentFragment(leaf.open())
+     }
+ 
++    override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {
++        val leaf = shown.getOrNull(item.id - 1) ?: return false
++        val pinned = DeatewSettingsMap.toggleFavorite(leaf.key)
++        BulletinFactory.of(this)
++            .createSimpleBulletin(R.raw.contact_check, getString(if (pinned) R.string.DeatewFavoriteAdded else R.string.DeatewFavoriteRemoved))
++            .show()
++        return true
++    }
++
+     override fun onResume() {
+         super.onResume()
+         listView?.adapter?.update(false) // usage counts changed, the "frequent" order may too
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 4d45b158..747b3c1e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -17,7 +17,12 @@ package com.exteragram.messenger.preferences
+ import android.content.Context
+ import android.view.View
+ import android.widget.EditText
++import com.exteragram.messenger.backup.PreferencesUtils
++import com.exteragram.messenger.dataSaverPreview
++import com.exteragram.messenger.downloadSpeedBoost
+ import com.exteragram.messenger.ghostMode
++import com.exteragram.messenger.prewarmWifiOnly
++import com.exteragram.messenger.uploadSpeedBoost
+ import com.exteragram.messenger.plugins.PluginsController
+ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+@@ -30,6 +35,7 @@ import org.telegram.messenger.R
+ import org.telegram.messenger.browser.Browser
+ import org.telegram.ui.ActionBar.ActionBarMenuItem
+ import org.telegram.ui.ActionBar.BaseFragment
++import org.telegram.ui.Components.BulletinFactory
+ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ import java.util.ArrayList
+@@ -65,6 +71,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val basedOnId = 300
+     private val quickStatsId = 50
+     private val channelId = basedOnId + 1
++    private val favoriteIdBase = 400
++    private val presetId = 500
++    private val exportId = 501
++    private var favorites: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+     private var pluginsItem: ActionBarMenuItem? = null
+     private var sortItem: ActionBarMenuItem? = null
+@@ -224,6 +234,17 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             items.add(UItem.asHeader(getString(R.string.DeatewSections)))
+             items.add(UItem.asCustomShadow(view, DeatewTilesView.heightDp(grid.size, wide.isNotEmpty())))
+         }
++        favorites = DeatewSettingsMap.favorites()
++        if (favorites.isNotEmpty()) {
++            items.add(UItem.asHeader(getString(R.string.DeatewFavorites)))
++            favorites.forEachIndexed { index, leaf ->
++                items.add(uButton(favoriteIdBase + index, getString(leaf.title), leaf.icon, searchable = false))
++            }
++            items.add(UItem.asShadow(getString(R.string.DeatewFavoriteHint)))
++        }
++        items.add(uButton(presetId, getString(R.string.DeatewPreset), R.drawable.msg_customize, searchable = false))
++        items.add(uButton(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, searchable = false))
++        items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+@@ -234,6 +255,21 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             hits.getOrNull(item.id - SEARCH_BASE)?.let { it.open() }
+             return
+         }
++        if (item.id == presetId) {
++            showPresetDialog()
++            return
++        }
++        if (item.id == exportId) {
++            PreferencesUtils.getInstance().exportSettings(this)
++            return
++        }
++        if (item.id >= favoriteIdBase && item.id < presetId) {
++            favorites.getOrNull(item.id - favoriteIdBase)?.let {
++                DeatewSettingsMap.markUsed(it.key)
++                presentFragment(it.open())
++            }
++            return
++        }
+         if (item.id == quickStatsId) {
+             DeatewSettingsMap.markUsed("stats")
+             presentFragment(DeatewStatsActivity())
+@@ -256,6 +292,37 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         }
+     }
+ 
++    override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean {
++        if (searching || item.id < favoriteIdBase || item.id >= presetId) return false
++        val leaf = favorites.getOrNull(item.id - favoriteIdBase) ?: return false
++        DeatewSettingsMap.toggleFavorite(leaf.key)
++        listView?.adapter?.update(true)
++        return true
++    }
++
++    private fun showPresetDialog() {
++        val options = arrayOf<CharSequence>(
++            getString(R.string.DeatewPresetNormal),
++            getString(R.string.DeatewPresetInvisible),
++            getString(R.string.DeatewPresetSaver),
++        )
++        PopupUtils.showDialog(options, getString(R.string.DeatewPreset), -1, context) { index ->
++            // each preset sets all three switches, so the result does not depend on the previous one
++            ghostMode = index == 1
++            dataSaverPreview = index == 2
++            prewarmWifiOnly = index == 2
++            if (index == 2) {
++                downloadSpeedBoost = 0
++                uploadSpeedBoost = false
++                com.exteragram.messenger.utils.network.DataSaver.apply()
++            }
++            listView?.adapter?.update(true)
++            BulletinFactory.of(this)
++                .createSimpleBulletin(R.raw.contact_check, getString(R.string.DeatewPresetApplied))
++                .show()
++        }
++    }
++
+     private fun openHub(hub: DeatewSettingsMap.Hub) {
+         DeatewSettingsMap.markHubUsed(hub)
+         val only = DeatewSettingsMap.leavesOf(hub).singleOrNull()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index 3fb9ab1b..9ce807c7 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -9,6 +9,7 @@
+ package com.exteragram.messenger.preferences
+ 
+ import android.content.Context
++import com.exteragram.messenger.deatewFavorites
+ import com.exteragram.messenger.plugins.PluginsController
+ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import org.telegram.messenger.ApplicationLoader
+@@ -90,6 +91,20 @@ object DeatewSettingsMap {
+         prefs.edit().putInt("use:$key", count(key) + 1).apply()
+     }
+ 
++    // ------------------------------------------------------------------ favorites
++
++    private fun favoriteKeys(): List<String> = deatewFavorites.split(',').filter { it.isNotEmpty() }
++
++    fun favorites(): List<Leaf> = favoriteKeys().mapNotNull { key -> leaves.firstOrNull { it.key == key && it.visible() } }
++
++    /** Returns true when the entry is now pinned. */
++    fun toggleFavorite(key: String): Boolean {
++        val keys = favoriteKeys()
++        val pin = key !in keys
++        deatewFavorites = (if (pin) keys + key else keys - key).joinToString(",")
++        return pin
++    }
++
+     fun markHubUsed(hub: Hub) = markUsed("hub:${hub.name}")
+ 
+     private fun alphabetical(): Comparator<String> = Comparator { a, b -> a.compareTo(b, ignoreCase = true) }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index d31e004e..72c8cf1d 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -9526,6 +9526,17 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
+                 extension = null;
+             }
+         }
++        if (com.exteragram.messenger.ExteraConfig.getDeatewStripMetadata()) {
++            String clean = com.exteragram.messenger.utils.media.DeatewMetadata.strip(path);
++            if (clean == null) {
++                // never send the original when the user asked for it to be cleaned
++                return ERROR_TYPE_UNSUPPORTED;
++            }
++            if (!clean.equals(path)) {
++                path = clean;
++                originalPath = clean; // do not reuse an earlier upload that still has the metadata
++            }
++        }
+         final File f = new File(path);
+         if (!f.exists() || f.length() == 0) {
+             return ERROR_TYPE_UNSUPPORTED;

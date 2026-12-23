@@ -1,0 +1,297 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+index 65fc0719..25b7f416 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+@@ -6,10 +6,10 @@ import org.telegram.ui.Components.UItem
+ import org.telegram.ui.Components.UniversalAdapter
+ import java.util.ArrayList
+ 
+-/** One of the six DeatewGram sections: a list of the screens that belong to it. */
+-class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.ACCOUNT.name) : BasePreferencesActivity() {
++/** One of the DeatewGram sections: a list of the screens that belong to it. */
++class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.CHATS.name) : BasePreferencesActivity() {
+ 
+-    private val hub = DeatewSettingsMap.Hub.entries.firstOrNull { it.name == hubName } ?: DeatewSettingsMap.Hub.ACCOUNT
++    private val hub = DeatewSettingsMap.Hub.entries.firstOrNull { it.name == hubName } ?: DeatewSettingsMap.Hub.CHATS
+ 
+     private var shown: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 6e780896..4d45b158 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -22,6 +22,7 @@ import com.exteragram.messenger.plugins.PluginsController
+ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import com.exteragram.messenger.plugins.ui.DeatewPluginsActivity
+ import com.exteragram.messenger.preferences.components.DeatewHeaderCell
++import com.exteragram.messenger.preferences.components.DeatewTilesView
+ import com.exteragram.messenger.preferences.utils.SettingsRegistry
+ import com.exteragram.messenger.utils.ui.PopupUtils
+ import org.telegram.messenger.LocaleController.getString
+@@ -59,7 +60,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     }
+ 
+     private var header: DeatewHeaderCell? = null
+-    private val hubIdBase = 100
++    private var tiles: DeatewTilesView? = null
+     private val frequentIdBase = 200
+     private val basedOnId = 300
+     private val quickStatsId = 50
+@@ -70,13 +71,13 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private var searching = false
+     private var query = ""
+     private var hits: List<Hit> = emptyList()
+-    private var sections: List<DeatewSettingsMap.Hub> = emptyList()
+     private var frequent: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+     override fun getTitle(): String = "DeatewGram"
+ 
+     override fun createView(context: Context): View {
+         header = DeatewHeaderCell(context)
++        tiles = DeatewTilesView(context)
+         val view = super.createView(context)
+         val menu = actionBar.createMenu()
+ 
+@@ -158,10 +159,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         DeatewSettingsMap.visibleHubs().forEach { hub ->
+             val title = getString(hub.title)
+             if (title.lowercase(Locale.getDefault()).contains(q)) {
+-                result.add(Hit(title, "DeatewGram", hub.icon) {
+-                    DeatewSettingsMap.markHubUsed(hub)
+-                    presentFragment(DeatewHubActivity(hub.name))
+-                })
++                // plugins is a single screen, its own entry below is enough
++                if (hub != DeatewSettingsMap.Hub.PLUGINS) {
++                    result.add(Hit(title, "DeatewGram", hub.icon) { openHub(hub) })
++                }
+             }
+             DeatewSettingsMap.leavesOf(hub).forEach { leaf ->
+                 val leafTitle = getString(leaf.title)
+@@ -216,12 +217,13 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         } else {
+             frequent = emptyList()
+         }
+-        sections = DeatewSettingsMap.sortedHubs()
+-        items.add(UItem.asHeader(getString(R.string.DeatewSections)))
+-        sections.forEachIndexed { index, hub ->
+-            items.add(uButton(hubIdBase + index, getString(hub.title), hub.icon, searchable = false))
++        tiles?.let { view ->
++            // plugins always stay last, as a separate wide tile
++            val (wide, grid) = DeatewSettingsMap.sortedHubs().partition { it == DeatewSettingsMap.Hub.PLUGINS }
++            view.bind(grid, wide.firstOrNull(), ::openHub)
++            items.add(UItem.asHeader(getString(R.string.DeatewSections)))
++            items.add(UItem.asCustomShadow(view, DeatewTilesView.heightDp(grid.size, wide.isNotEmpty())))
+         }
+-        items.add(UItem.asShadow())
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+@@ -252,9 +254,11 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             }
+             return
+         }
+-        sections.getOrNull(item.id - hubIdBase)?.let {
+-            DeatewSettingsMap.markHubUsed(it)
+-            presentFragment(DeatewHubActivity(it.name))
+-        }
++    }
++
++    private fun openHub(hub: DeatewSettingsMap.Hub) {
++        DeatewSettingsMap.markHubUsed(hub)
++        val only = DeatewSettingsMap.leavesOf(hub).singleOrNull()
++        presentFragment(only?.open?.invoke() ?: DeatewHubActivity(hub.name))
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index 7ead9818..3fb9ab1b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -1,6 +1,6 @@
+ /*
+ 
+- DeatewGram settings map: six sections, each one lists the screens (or parts of screens) that belong to it.
++ DeatewGram settings map: four sections plus a separate one for plugins, each one lists the screens (or parts of screens) that belong to it.
+  Every setting lives in exactly one place. Also keeps how often each entry is opened for the
+  "frequent" sort, and the chosen sort order.
+ 
+@@ -20,12 +20,11 @@ import java.util.Locale
+ object DeatewSettingsMap {
+ 
+     enum class Hub(val title: Int, val icon: Int) {
+-        ACCOUNT(R.string.DeatewHubAccount, R.drawable.msg_contacts),
+         CHATS(R.string.DeatewHubChats, R.drawable.msg_discussion),
+-        LOOK(R.string.DeatewHubLook, R.drawable.msg_theme),
+-        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.ic_ghost),
+-        FILES(R.string.DeatewHubFiles, R.drawable.msg_folders),
+-        ADVANCED(R.string.DeatewHubAdvanced, R.drawable.msg_customize),
++        LOOK(R.string.DeatewHubLook, R.drawable.msg_palette),
++        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.msg_secret),
++        SYSTEM(R.string.DeatewHubSystem, R.drawable.msg_settings),
++        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins),
+     }
+ 
+     class Leaf(
+@@ -39,10 +38,10 @@ object DeatewSettingsMap {
+ 
+     /** Order here is the default order, both of the sections and of the rows inside a section. */
+     val leaves: List<Leaf> = listOf(
+-        Leaf("profile", Hub.ACCOUNT, R.string.MainTabsProfile, R.drawable.msg_contacts) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_PROFILE) },
+-        Leaf("archive", Hub.ACCOUNT, R.string.ArchivedChats, R.drawable.msg_archive) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_ARCHIVE) },
++        Leaf("profile", Hub.SYSTEM, R.string.MainTabsProfile, R.drawable.msg_contacts) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_PROFILE) },
++        Leaf("archive", Hub.CHATS, R.string.ArchivedChats, R.drawable.msg_archive) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_ARCHIVE) },
+         // the real, safe way to manage logged-in devices — not a raw session-file import
+-        Leaf("sessions", Hub.ACCOUNT, R.string.Devices, R.drawable.msg2_devices) { org.telegram.ui.SessionsActivity(0) },
++        Leaf("sessions", Hub.SYSTEM, R.string.Devices, R.drawable.msg2_devices) { org.telegram.ui.SessionsActivity(0) },
+ 
+         Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
+         Leaf("translate", Hub.CHATS, R.string.TranslateMessages, R.drawable.msg_translate) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_TRANSLATE) },
+@@ -56,13 +55,13 @@ object DeatewSettingsMap {
+         Leaf("stats", Hub.PRIVACY, R.string.DeatewStats, R.drawable.msg_stats) { DeatewStatsActivity() },
+         Leaf("typing", Hub.PRIVACY, R.string.GhostTypingLog, R.drawable.msg_contacts_time) { DeatewTypingLogActivity() },
+ 
+-        Leaf("storage", Hub.FILES, R.string.StorageSettings, R.drawable.msg_folders) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_STORAGE) },
+-        Leaf("network", Hub.FILES, R.string.DeatewNetwork, R.drawable.msg_data) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_NETWORK) },
+-        Leaf("datasaver", Hub.FILES, R.string.DeatewDataSaverTitle, R.drawable.msg_filled_datausage) { DeatewDataSaverActivity() },
++        Leaf("storage", Hub.SYSTEM, R.string.StorageSettings, R.drawable.msg_folders) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_STORAGE) },
++        Leaf("network", Hub.SYSTEM, R.string.DeatewNetwork, R.drawable.msg_data) { DeatewGeneralActivity(DeatewGeneralActivity.ONLY_NETWORK) },
++        Leaf("datasaver", Hub.SYSTEM, R.string.DeatewDataSaverTitle, R.drawable.msg_filled_datausage) { DeatewDataSaverActivity() },
+ 
+-        Leaf("control", Hub.ADVANCED, R.string.DeatewControlCenter, R.drawable.msg_customize) { DeatewControlCenterActivity() },
+-        Leaf("plugins", Hub.ADVANCED, R.string.DeatewPlugins, R.drawable.msg_plugins, { PluginsController.isPluginEngineSupported() }) { DeatewPluginsSectionActivity() },
+-        Leaf("other", Hub.ADVANCED, R.string.LocalOther, R.drawable.msg_fave) { OtherPreferencesActivity() },
++        Leaf("control", Hub.SYSTEM, R.string.DeatewControlCenter, R.drawable.msg_customize) { DeatewControlCenterActivity() },
++        Leaf("plugins", Hub.PLUGINS, R.string.DeatewPlugins, R.drawable.msg_plugins, { PluginsController.isPluginEngineSupported() }) { DeatewPluginsSectionActivity() },
++        Leaf("other", Hub.SYSTEM, R.string.LocalOther, R.drawable.msg_fave) { OtherPreferencesActivity() },
+     )
+ 
+     fun leavesOf(hub: Hub): List<Leaf> = leaves.filter { it.hub == hub && it.visible() }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+new file mode 100644
+index 00000000..45c44776
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+@@ -0,0 +1,91 @@
++package com.exteragram.messenger.preferences.components
++
++import android.annotation.SuppressLint
++import android.content.Context
++import android.graphics.PorterDuff
++import android.graphics.PorterDuffColorFilter
++import android.text.TextUtils
++import android.widget.ImageView
++import android.widget.LinearLayout
++import android.widget.TextView
++import com.exteragram.messenger.preferences.DeatewSettingsMap
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.messenger.AndroidUtilities.dp
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.ui.ActionBar.Theme
++import org.telegram.ui.Components.LayoutHelper
++
++/** Sections of the DeatewGram settings as a two-column grid, with an optional wide tile below. */
++@SuppressLint("ViewConstructor")
++class DeatewTilesView(context: Context) : LinearLayout(context) {
++
++    companion object {
++        private const val TILE = 116
++        private const val GAP = 8
++
++        fun heightDp(gridCount: Int, hasWide: Boolean): Int {
++            val rows = (gridCount + 1) / 2 + if (hasWide) 1 else 0
++            return rows * TILE + (rows + 1) * GAP
++        }
++    }
++
++    init {
++        orientation = VERTICAL
++    }
++
++    fun bind(grid: List<DeatewSettingsMap.Hub>, wide: DeatewSettingsMap.Hub?, onOpen: (DeatewSettingsMap.Hub) -> Unit) {
++        removeAllViews()
++        setPadding(dp(8f), dp(GAP / 2f), dp(8f), dp(GAP / 2f))
++        val rows = grid.chunked(2) + listOfNotNull(wide?.let { listOf(it) })
++        rows.forEach { hubs ->
++            val row = LinearLayout(context)
++            hubs.forEach { hub ->
++                row.addView(tile(hub, onOpen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
++                    setMargins(dp(4f), 0, dp(4f), 0)
++                })
++            }
++            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(TILE.toFloat())).apply {
++                setMargins(0, dp(GAP / 2f), 0, dp(GAP / 2f))
++            })
++        }
++    }
++
++    private fun tile(hub: DeatewSettingsMap.Hub, onOpen: (DeatewSettingsMap.Hub) -> Unit): LinearLayout {
++        val accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText)
++        val tile = LinearLayout(context)
++        tile.orientation = VERTICAL
++        tile.setPadding(dp(14f), dp(12f), dp(14f), dp(10f))
++        tile.background = Theme.createSimpleSelectorRoundRectDrawable(
++            dp(18f),
++            Theme.getColor(Theme.key_windowBackgroundWhite),
++            Theme.getColor(Theme.key_listSelector),
++        )
++        tile.setOnClickListener { onOpen(hub) }
++
++        val icon = ImageView(context)
++        icon.setImageResource(hub.icon)
++        icon.colorFilter = PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN)
++        tile.addView(icon, LayoutHelper.createLinear(28, 28))
++
++        val title = text(15f, Theme.key_windowBackgroundWhiteBlackText, 1)
++        title.typeface = AndroidUtilities.bold()
++        title.text = getString(hub.title)
++        tile.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 2f))
++
++        // what is inside; a one-screen section has nothing to list
++        val leaves = DeatewSettingsMap.leavesOf(hub)
++        if (leaves.size > 1) {
++            val inside = text(12f, Theme.key_windowBackgroundWhiteGrayText, 2)
++            inside.text = leaves.joinToString(", ") { getString(it.title) }
++            tile.addView(inside, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
++        }
++        return tile
++    }
++
++    private fun text(size: Float, colorKey: Int, lines: Int) = TextView(context).apply {
++        textSize = size
++        setTextColor(Theme.getColor(colorKey))
++        maxLines = lines
++        ellipsize = TextUtils.TruncateAt.END
++    }
++}
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 2256bb58..12388cfb 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -430,9 +430,10 @@
+     <string name="DeatewBasedOn">Основано на exteraGram</string>
+     <string name="DeatewNetwork">Сеть и загрузка</string>
+     <string name="DeatewHubAccount">Аккаунт</string>
++    <string name="DeatewHubSystem">Аккаунт и система</string>
+     <string name="DeatewHubChats">Чаты</string>
+-    <string name="DeatewHubLook">Внешний вид</string>
+-    <string name="DeatewHubPrivacy">Приватность и призрак</string>
++    <string name="DeatewHubLook">Оформление</string>
++    <string name="DeatewHubPrivacy">Приватность</string>
+     <string name="DeatewHubFiles">Файлы и память</string>
+     <string name="DeatewHubAdvanced">Расширенное</string>
+     <string name="DeatewSections">Разделы</string>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index cc4ae05a..c62944e3 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -291,9 +291,10 @@
+     <string name="DeatewBasedOn">Based on exteraGram</string>
+     <string name="DeatewNetwork">Network and downloads</string>
+     <string name="DeatewHubAccount">Account</string>
++    <string name="DeatewHubSystem">Account and system</string>
+     <string name="DeatewHubChats">Chats</string>
+     <string name="DeatewHubLook">Appearance</string>
+-    <string name="DeatewHubPrivacy">Privacy and ghost</string>
++    <string name="DeatewHubPrivacy">Privacy</string>
+     <string name="DeatewHubFiles">Files and storage</string>
+     <string name="DeatewHubAdvanced">Advanced</string>
+     <string name="DeatewSections">Sections</string>
