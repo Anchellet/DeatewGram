@@ -1,0 +1,586 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 182c01207..3091652a6 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -307,6 +307,9 @@ var neonLiteMode by LazyBooleanPref {
+     org.telegram.messenger.SharedConfig.getDevicePerformanceClass() != org.telegram.messenger.SharedConfig.PERFORMANCE_CLASS_HIGH
+ }
+ var draftKeepFailed by BooleanPref(true)
++var confirmSendMedia by BooleanPref(false) // ask before voice, round video and sticker are sent
++var chatListBlur by IntegerPref(0) // 0 off, 1 weak, 2 medium, 3 strong
++var neonCustomColor by IntegerPref(-4953089) // 0xFFB46BFF
+ var dataSaverPreview by BooleanPref(false)
+ var prewarmWifiOnly by BooleanPref(false)
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
+index b50390eac..4d8ffa16f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/BadgesController.kt
+@@ -58,6 +58,14 @@ object BadgesController {
+     val SUPPORTER_BADGE = BadgeDTO(5391059537102927631L, null)
+     val TRUSTED_BADGE = BadgeDTO(5452008215409629764L, null) // TODO: update emoji
+ 
++    // the DeatewGram developer: recognized by public username, visible to everyone who uses this client
++    private const val DEATEW_DEVELOPER = "Anchellet"
++    private val DEATEW_BADGE = BadgeDTO(5359407509327085568L, "DeatewGram: разработчик клиента")
++
++    private fun isDeatewDeveloper(obj: TLObject?): Boolean {
++        return obj is TLRPC.User && DEATEW_DEVELOPER.equals(UserObject.getPublicUsername(obj), ignoreCase = true)
++    }
++
+     init {
+         val profileDao = ExteraDatabase.getInstance().profileDao()
+         apiBadgeSource = ApiBadgeSource(profileDao)
+@@ -96,6 +104,9 @@ object BadgesController {
+ 
+     @JvmOverloads
+     fun getBadge(obj: TLObject? = UserConfig.getInstance(UserConfig.selectedAccount).currentUser): BadgeDTO? {
++        if (isDeatewDeveloper(obj)) {
++            return DEATEW_BADGE
++        }
+         try {
+             val (id, isUser) = when (obj) {
+                 is TLRPC.User -> obj.id to true
+@@ -232,6 +243,10 @@ object BadgesController {
+         enterFrom: SupporterEnterFrom? = null
+     ) {
+         user ?: return
++        if (isDeatewDeveloper(user)) {
++            showBadgeBulletin(fragment, DEATEW_BADGE, DEATEW_BADGE.text.orEmpty(), resourcesProvider, fragment.currentAccount, null, null)
++            return
++        }
+         val isDev = isDeveloper(user)
+         if (!isDev && user.id == UserConfig.getInstance(fragment.currentAccount).clientUserId && isSupporter(user.id)) {
+             SupporterBottomSheet.showAlert(fragment, null, resourcesProvider, enterFrom)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+index 86e8c158d..2035fd5d6 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGeneralActivity.kt
+@@ -43,7 +43,9 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+         UPLOAD_SPEED,
+         PREFER_IPV6,
+         DNS_RESOLVER,
+-        DOWNLOAD_SPEED;
++        DOWNLOAD_SPEED,
++        CONFIRM_SEND,
++        CHAT_BLUR;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -60,6 +62,13 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+ 
+     private fun dnsNames(): Array<CharSequence> = arrayOf("Google", "Cloudflare", getString(R.string.DeatewDnsSystem))
+ 
++    private fun blurLevels(): Array<CharSequence> = arrayOf(
++        getString(R.string.BlurOff),
++        getString(R.string.DeatewLevelLight),
++        getString(R.string.DeatewLevelNormal),
++        getString(R.string.DeatewLevelStrong),
++    )
++
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+         if (shows(ONLY_BASIC)) {
+             items.add(UItem.asHeader(getString(R.string.General)))
+@@ -69,6 +78,8 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+             items.add(uCheck(BasicItem.FILTER_ZALGO, getString(R.string.FilterZalgo), filterZalgo, linkAlias = "filterZalgo"))
+             items.add(UItem.asShadow(LocaleController.formatString(R.string.FilterZalgoInfo, ZalgoFilter.filter("Z̷͍͌ā̸̜l̸̞̂g̷͍̝o̶̩̓"))))
+             items.add(uCheck(BasicItem.DRAFT_KEEP_FAILED, getString(R.string.DeatewDraftKeepFailed), draftKeepFailed, getString(R.string.DeatewDraftKeepFailedInfo), linkAlias = "draftKeepFailed"))
++            items.add(uCheck(BasicItem.CONFIRM_SEND, getString(R.string.DeatewConfirmSend), confirmSendMedia, getString(R.string.DeatewConfirmSendInfo), linkAlias = "confirmSendMedia"))
++            items.add(uButton(BasicItem.CHAT_BLUR, getString(R.string.DeatewChatBlur), value = blurLevels()[chatListBlur.coerceIn(0, 3)], linkAlias = "chatListBlur"))
+         }
+         if (shows(ONLY_NETWORK)) {
+             items.add(UItem.asHeader(getString(R.string.DeatewNetwork)))
+@@ -104,6 +115,12 @@ class DeatewGeneralActivity @JvmOverloads constructor(private val only: Int = 0)
+                 }
+             }
+             BasicItem.DNS_RESOLVER -> showListDialog(item, dnsNames(), getString(R.string.DeatewDns), dnsResolver.coerceIn(0, 2)) { dnsResolver = it }
++            BasicItem.CONFIRM_SEND -> toggleBooleanSettingAndRefresh(item) { confirmSendMedia = it }
++            BasicItem.CHAT_BLUR -> showListDialog(item, blurLevels(), getString(R.string.DeatewChatBlur), chatListBlur.coerceIn(0, 3)) {
++                chatListBlur = it
++                listView?.adapter?.update(true)
++                parentLayout?.rebuildFragments(0)
++            }
+             BasicItem.DOWNLOAD_SPEED -> Unit // handled by the slider itself
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index f8faf1a88..76268046a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -80,7 +80,8 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         GLASS_PRESS,
+         GLASS_MESSAGES,
+         GLASS_REACTIONS,
+-        GLASS_BLUR;
++        GLASS_BLUR,
++        NEON_CUSTOM;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -146,7 +147,8 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         getString(R.string.DeatewColorBlue),
+         getString(R.string.DeatewColorRed),
+         getString(R.string.DeatewColorGold),
+-        getString(R.string.DeatewColorWhite)
++        getString(R.string.DeatewColorWhite),
++        getString(R.string.DeatewColorOwn)
+     )
+ 
+     private fun glowNames(): Array<CharSequence> = arrayOf(
+@@ -192,7 +194,10 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         neonPreview?.let { items.add(UItem.asCustom(it)) }
+         neonDesign.fill(items)
+         items.add(uButton(LookItem.PLAYER_VIEW, getString(R.string.DeatewPlayerView), linkAlias = "playerView"))
+-        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 6)], linkAlias = "neonColor"))
++        items.add(uButton(LookItem.NEON_COLOR, getString(R.string.DeatewNeonColor), value = colorNames()[neonColor.coerceIn(0, 7)], linkAlias = "neonColor"))
++        if (neonColor == 7) {
++            items.add(uButton(LookItem.NEON_CUSTOM, getString(R.string.DeatewColorPick), linkAlias = "neonCustomColor"))
++        }
+         items.add(uButton(LookItem.NEON_GLOW, getString(R.string.DeatewNeonGlow), value = glowNames()[neonGlowLevel.coerceIn(0, 3)], linkAlias = "neonGlow"))
+         items.add(uButton(LookItem.NEON_WIDTH, getString(R.string.DeatewNeonWidth), value = widthNames()[neonLineWidth.coerceIn(0, 2)], linkAlias = "neonWidth"))
+         items.add(uCheck(LookItem.NEON_SWAP, getString(R.string.DeatewNeonSwap), neonSwapColors, linkAlias = "neonSwap"))
+@@ -250,6 +255,14 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(UItem.asShadow())
+     }
+ 
++    private fun pickOwnColor() {
++        val context = context ?: return
++        com.exteragram.messenger.utils.ui.NeonColorPicker.show(context, resourceProvider) {
++            redraw()
++            listView?.adapter?.update(true)
++        }
++    }
++
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+         if (item.id <= 0 || item.id > LookItem.entries.size) return
+         when (LookItem.entries[item.id - 1]) {
+@@ -261,10 +274,13 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 parentLayout.rebuildFragments(REBUILD_FLAG_REBUILD_LAST)
+             }
+             LookItem.PLAYER_VIEW -> presentFragment(DeatewPlayerActivity())
+-            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 6)) {
++            LookItem.NEON_COLOR -> showListDialog(item, colorNames(), getString(R.string.DeatewNeonColor), neonColor.coerceIn(0, 7)) {
+                 neonColor = it
+                 redraw()
++                listView?.adapter?.update(true)
++                if (it == 7) pickOwnColor()
+             }
++            LookItem.NEON_CUSTOM -> pickOwnColor()
+             LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
+             LookItem.GLASS_PRESS -> toggleBooleanSettingAndRefresh(item) { glassPress = it }
+             LookItem.GLASS_MESSAGES -> toggleBooleanSettingAndRefresh(item) { glassMessages = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index e3e47cdee..7ead98183 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -42,7 +42,7 @@ object DeatewSettingsMap {
+         Leaf("profile", Hub.ACCOUNT, R.string.MainTabsProfile, R.drawable.msg_contacts) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_PROFILE) },
+         Leaf("archive", Hub.ACCOUNT, R.string.ArchivedChats, R.drawable.msg_archive) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_ARCHIVE) },
+         // the real, safe way to manage logged-in devices — not a raw session-file import
+-        Leaf("sessions", Hub.ACCOUNT, R.string.Devices, R.drawable.sms_devices) { org.telegram.ui.SessionsActivity(0) },
++        Leaf("sessions", Hub.ACCOUNT, R.string.Devices, R.drawable.msg2_devices) { org.telegram.ui.SessionsActivity(0) },
+ 
+         Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
+         Leaf("translate", Hub.CHATS, R.string.TranslateMessages, R.drawable.msg_translate) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_TRANSLATE) },
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonColorPicker.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonColorPicker.java
+new file mode 100644
+index 000000000..811091f27
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonColorPicker.java
+@@ -0,0 +1,66 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.content.Context;
++import android.graphics.Bitmap;
++import android.graphics.Canvas;
++import android.view.View;
++import android.view.ViewGroup;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.Paint.ColorPickerBottomSheet;
++
++/** Palette for the user's own neon color. */
++public final class NeonColorPicker {
++
++    private NeonColorPicker() {
++    }
++
++    public static void show(Context context, Theme.ResourcesProvider resourcesProvider, Runnable onPicked) {
++        new ColorPickerBottomSheet(context, resourcesProvider)
++                .setColor(ExteraConfig.getNeonCustomColor())
++                .setPipetteDelegate(new ColorPickerBottomSheet.PipetteDelegate() {
++                    @Override
++                    public void onStartColorPipette() {
++                    }
++
++                    @Override
++                    public void onStopColorPipette() {
++                    }
++
++                    @Override
++                    public ViewGroup getContainerView() {
++                        return null;
++                    }
++
++                    @Override
++                    public View getSnapshotDrawingView() {
++                        return null;
++                    }
++
++                    @Override
++                    public void onDrawImageOverCanvas(Bitmap bitmap, Canvas canvas) {
++                    }
++
++                    @Override
++                    public boolean isPipetteVisible() {
++                        return false;
++                    }
++
++                    @Override
++                    public boolean isPipetteAvailable() {
++                        return false;
++                    }
++
++                    @Override
++                    public void onColorSelected(int color) {
++                    }
++                })
++                .setColorListener(color -> {
++                    ExteraConfig.setNeonCustomColor(color | 0xFF000000);
++                    onPicked.run();
++                })
++                .show();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+index 26ec6d554..ff8bb768f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+@@ -16,7 +16,21 @@ public final class NeonDesign {
+             {0xFF3D8BFF, 0xFF22E5FF}, {0xFFFF3B55, 0xFFFF8A3D}, {0xFFFFC93D, 0xFFFF8A3D}, {0xFFFFFFFF, 0xFFB8C4D6}};
+     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+ 
++    /** Index of "own color" in the settings list, right after the built-in palettes. */
++    public static final int CUSTOM = 7;
++
+     public static int color(boolean primary) {
++        if (ExteraConfig.getNeonColor() == CUSTOM) {
++            final int own = ExteraConfig.getNeonCustomColor();
++            if (primary != ExteraConfig.getNeonSwapColors()) {
++                return own;
++            }
++            // the second tone is the same color with the hue turned, so the gradient stays visible
++            final float[] hsv = new float[3];
++            android.graphics.Color.colorToHSV(own, hsv);
++            hsv[0] = (hsv[0] + 60f) % 360f;
++            return android.graphics.Color.HSVToColor(hsv);
++        }
+         final int index = Math.max(0, Math.min(COLORS.length - 1, ExteraConfig.getNeonColor()));
+         return COLORS[index][primary != ExteraConfig.getNeonSwapColors() ? 0 : 1];
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PluginMenu.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PluginMenu.kt
+new file mode 100644
+index 000000000..51cbf738a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PluginMenu.kt
+@@ -0,0 +1,33 @@
++package com.exteragram.messenger.utils.ui
++
++import com.exteragram.messenger.plugins.PluginsController
++import com.exteragram.messenger.plugins.ui.PluginsActivity
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.ui.ActionBar.AlertDialog
++import org.telegram.ui.ActionBar.BaseFragment
++
++/** Quick access to plugins from the chat menu. */
++object PluginMenu {
++    @JvmStatic
++    fun show(fragment: BaseFragment) {
++        val context = fragment.parentActivity ?: return
++        val controller = PluginsController.getInstance()
++        val withSettings = controller.plugins.values
++            .filter { it.isEnabled() && controller.hasPluginSettings(it.getId()) }
++            .sortedBy { it.getName().lowercase() }
++        val names = withSettings.map { it.getName() as CharSequence } + getString(R.string.DeatewPluginsAll)
++        fragment.showDialog(
++            AlertDialog.Builder(context)
++                .setTitle(getString(R.string.DeatewPlugins))
++                .setItems(names.toTypedArray()) { _, which ->
++                    if (which < withSettings.size) {
++                        PluginsController.openPluginSettings(withSettings[which].getId())
++                    } else {
++                        fragment.presentFragment(PluginsActivity())
++                    }
++                }
++                .create()
++        )
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PrivacyBlur.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PrivacyBlur.java
+new file mode 100644
+index 000000000..9f1b904b9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/PrivacyBlur.java
+@@ -0,0 +1,50 @@
++package com.exteragram.messenger.utils.ui;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.graphics.Canvas;
++import android.graphics.RecordingCanvas;
++import android.graphics.RenderEffect;
++import android.graphics.RenderNode;
++import android.graphics.Shader;
++import android.os.Build;
++import android.text.Layout;
++
++import androidx.annotation.RequiresApi;
++
++import com.exteragram.messenger.ExteraConfig;
++
++/** Draws message previews of the chat list blurred. Below Android 12 they are simply not drawn. */
++public final class PrivacyBlur {
++
++    private PrivacyBlur() {
++    }
++
++    public static boolean enabled() {
++        return ExteraConfig.getChatListBlur() > 0;
++    }
++
++    public static void draw(Canvas canvas, Layout layout, float x, float y) {
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && canvas.isHardwareAccelerated()) {
++            drawBlurred(canvas, layout, x, y);
++        }
++    }
++
++    @RequiresApi(api = Build.VERSION_CODES.S)
++    private static void drawBlurred(Canvas canvas, Layout layout, float x, float y) {
++        final int level = Math.max(1, Math.min(3, ExteraConfig.getChatListBlur()));
++        final float radius = dp(level == 1 ? 3 : level == 2 ? 5 : 9);
++        final int pad = dp(12);
++        final RenderNode node = new RenderNode("deatewBlur");
++        node.setPosition(0, 0, layout.getWidth() + pad * 2, layout.getHeight() + pad * 2);
++        node.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL));
++        final RecordingCanvas recording = node.beginRecording();
++        recording.translate(pad, pad);
++        layout.draw(recording);
++        node.endRecording();
++        canvas.save();
++        canvas.translate(x - pad, y - pad);
++        canvas.drawRenderNode(node);
++        canvas.restore();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/SendConfirm.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/SendConfirm.java
+new file mode 100644
+index 000000000..8d5e70f1e
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/SendConfirm.java
+@@ -0,0 +1,37 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.content.Context;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.LaunchActivity;
++
++/** "Send this?" question before a voice message, round video or sticker goes out. */
++public final class SendConfirm {
++
++    private SendConfirm() {
++    }
++
++    public static void run(int textRes, Runnable send, Runnable cancel) {
++        final Context context = LaunchActivity.instance;
++        if (!ExteraConfig.getConfirmSendMedia() || context == null || LaunchActivity.instance.isFinishing()) {
++            send.run();
++            return;
++        }
++        final AlertDialog dialog = new AlertDialog.Builder(context)
++                .setTitle(LocaleController.getString(R.string.DeatewConfirmSendTitle))
++                .setMessage(LocaleController.getString(textRes))
++                .setPositiveButton(LocaleController.getString(R.string.Send), (d, w) -> send.run())
++                .setNegativeButton(LocaleController.getString(R.string.Cancel), (d, w) -> {
++                    if (cancel != null) {
++                        cancel.run();
++                    }
++                })
++                .create();
++        dialog.setCancelable(false);
++        dialog.show();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index fb35b1c0f..fc5d17110 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -4973,7 +4973,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+             params.replyToStoryItem = recordReplyingStory;
+             params.sendMessageChatArguments = recordSendMessageChatArguments;
+             params.payStars = sendAfterDonePayStars;
+-            SendMessagesHelper.getInstance(recordingCurrentAccount).sendMessage(params);
++            final int account = recordingCurrentAccount;
++            final File recorded = new File(file.getAbsolutePath());
++            com.exteragram.messenger.utils.ui.SendConfirm.run(R.string.DeatewConfirmVoice, () -> SendMessagesHelper.getInstance(account).sendMessage(params), recorded::delete);
+         }
+         NotificationCenter.getInstance(recordingCurrentAccount).postNotificationName(
+                 NotificationCenter.audioDidSent,
+@@ -5702,7 +5704,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                             params.replyToStoryItem = recordReplyingStory;
+                             params.sendMessageChatArguments = recordSendMessageChatArguments;
+                             params.payStars = payStars;
+-                            SendMessagesHelper.getInstance(recordingCurrentAccount).sendMessage(params);
++                            final int account = recordingCurrentAccount;
++                            com.exteragram.messenger.utils.ui.SendConfirm.run(R.string.DeatewConfirmVoice, () -> SendMessagesHelper.getInstance(account).sendMessage(params), recordingAudioFileToSend::delete);
+                         }
+                         NotificationCenter.getInstance(recordingCurrentAccount).postNotificationName(NotificationCenter.audioDidSent, recordingGuid, send == 2 ? audioToSend : null, send == 2 ? recordingAudioFileToSend.getAbsolutePath() : null);
+                     } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+index fcd26504b..b74311379 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/DialogCell.java
+@@ -4540,7 +4540,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                 if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
+                     top -= dp(isForumCell() ? 10 : 11);
+                 }
+-                if (updateHelper.typingProgres != 1f) {
++                if (updateHelper.typingProgres != 1f && com.exteragram.messenger.utils.ui.PrivacyBlur.enabled()) {
++                    com.exteragram.messenger.utils.ui.PrivacyBlur.draw(canvas, messageLayout, messageLeft, top);
++                } else if (updateHelper.typingProgres != 1f) {
+                     canvas.save();
+                     canvas.translate(messageLeft, top);
+                     int oldAlpha = messageLayout.getPaint().getAlpha();
+@@ -4977,6 +4979,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
+                     //        thumbImage[i].getRoundRadius()[1],
+                     //        thumbBackgroundPaint
+                     //);
++                    if (com.exteragram.messenger.utils.ui.PrivacyBlur.enabled()) {
++                        continue;
++                    }
+                     thumbImage[i].draw(canvas);
+                     if (drawSpoiler[i]) {
+                         if (thumbPath == null) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index c8b5955f7..bf2c41142 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1944,6 +1944,7 @@ public class ChatActivity extends BaseFragment implements
+     private final static int view_as_topics = 59;
+ 
+     private final static int search = 40;
++    private final static int deatew_plugins = 9001;
+ 
+     private final static int topic_close = 60;
+     private final static int open_forum = 61;
+@@ -4356,6 +4357,8 @@ public class ChatActivity extends BaseFragment implements
+                             }
+                         }
+                     });
++                } else if (id == deatew_plugins) {
++                    com.exteragram.messenger.utils.ui.PluginMenu.show(ChatActivity.this);
+                 } else if (id == share_contact) {
+                     if (currentUser == null || getParentActivity() == null) {
+                         return;
+@@ -4868,6 +4871,7 @@ public class ChatActivity extends BaseFragment implements
+             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
+             updateTranslateItemVisibility();
+             headerItem.lazilyAddSubItem(to_beginning, R.drawable.msg_to_beginning, LocaleController.getString(R.string.ToBeginning));
++            headerItem.lazilyAddSubItem(deatew_plugins, R.drawable.msg_plugins, LocaleController.getString(R.string.DeatewPlugins));
+ 
+             boolean allowShowPinned = currentChat != null ? (ChatObject.canUserDoAction(currentChat, ChatObject.ACTION_PIN) || ChatObject.isChannel(currentChat)) : (currentEncryptedChat == null ? (currentUser != null) : false);
+             if (allowShowPinned && !ChatObject.isMonoForum(currentChat)) {
+@@ -39317,6 +39321,14 @@ public class ChatActivity extends BaseFragment implements
+     }
+ 
+     public void sendMedia(MediaController.PhotoEntry photoEntry, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, long stars) {
++        if (videoEditedInfo != null && videoEditedInfo.roundVideo && com.exteragram.messenger.ExteraConfig.getConfirmSendMedia()) {
++            com.exteragram.messenger.utils.ui.SendConfirm.run(R.string.DeatewConfirmRound, () -> sendMediaConfirmed(photoEntry, videoEditedInfo, notify, scheduleDate, scheduleRepeatPeriod, forceDocument, stars), null);
++            return;
++        }
++        sendMediaConfirmed(photoEntry, videoEditedInfo, notify, scheduleDate, scheduleRepeatPeriod, forceDocument, stars);
++    }
++
++    private void sendMediaConfirmed(MediaController.PhotoEntry photoEntry, VideoEditedInfo videoEditedInfo, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, long stars) {
+         if (photoEntry == null) {
+             return;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+index e33d8aa25..428b262df 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatActivityEnterView.java
+@@ -13450,9 +13450,11 @@ public class ChatActivityEnterView extends FrameLayout implements
+                     }
+                     MediaDataController.getInstance(currentAccount).addRecentSticker(MediaDataController.TYPE_IMAGE, parent, sticker, (int) (System.currentTimeMillis() / 1000), false);
+                 };
+-                if (!showConfirmAlert(runnable)) {
+-                    runnable.run();
+-                }
++                com.exteragram.messenger.utils.ui.SendConfirm.run(R.string.DeatewConfirmSticker, () -> {
++                    if (!showConfirmAlert(runnable)) {
++                        runnable.run();
++                    }
++                }, null);
+             });
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 2060b62ba..e882bec3b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -7471,6 +7471,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+     @Override
+     protected void onResume() {
+         super.onResume();
++        if (Build.VERSION.SDK_INT >= 33) {
++            // with the privacy blur on, the recent apps screen must not show the chats either
++            setRecentsScreenshotEnabled(com.exteragram.messenger.ExteraConfig.getChatListBlur() == 0);
++        }
+         WidgetMedia.onAppPaused(false);
+         isResumed = true;
+         PipCoordinator.getInstance().onActivityResume(this);
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 8df06667b..501d47a55 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1715,4 +1715,14 @@
+     <string name="DeatewStartupTime">Запуск до списка чатов</string>
+     <string name="DeatewStartupNone">пока нет данных</string>
+     <string name="DeatewSecondsFmt">%1$.1f с</string>
++    <string name="DeatewConfirmSend">Подтверждать отправку</string>
++    <string name="DeatewConfirmSendInfo">Голосовые, кружки и стикеры</string>
++    <string name="DeatewConfirmSendTitle">Отправить?</string>
++    <string name="DeatewConfirmVoice">Отправить это голосовое?</string>
++    <string name="DeatewConfirmRound">Отправить этот кружок?</string>
++    <string name="DeatewConfirmSticker">Отправить этот стикер?</string>
++    <string name="DeatewChatBlur">Размытие в списке чатов</string>
++    <string name="DeatewColorOwn">Свой цвет</string>
++    <string name="DeatewColorPick">Выбрать цвет</string>
++    <string name="DeatewPluginsAll">Все плагины</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index bb0a71260..fb1a0f384 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1761,4 +1761,14 @@
+     <string name="DeatewStartupTime">Launch to chat list</string>
+     <string name="DeatewStartupNone">no data yet</string>
+     <string name="DeatewSecondsFmt">%1$.1f s</string>
++    <string name="DeatewConfirmSend">Confirm before sending</string>
++    <string name="DeatewConfirmSendInfo">Voice messages, round videos and stickers</string>
++    <string name="DeatewConfirmSendTitle">Send?</string>
++    <string name="DeatewConfirmVoice">Send this voice message?</string>
++    <string name="DeatewConfirmRound">Send this round video?</string>
++    <string name="DeatewConfirmSticker">Send this sticker?</string>
++    <string name="DeatewChatBlur">Blur chat previews</string>
++    <string name="DeatewColorOwn">Own color</string>
++    <string name="DeatewColorPick">Pick the color</string>
++    <string name="DeatewPluginsAll">All plugins</string>
+ </resources>
