@@ -1,0 +1,15 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+index 02ec5a03d..0bedea94e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+@@ -112,8 +112,8 @@ class DeatewSupportActivity : BaseFragment() {
+             }
+             row.addView(button, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, if (i == 0) 0 else 8, 0, 0, 0))
+         }
+-        box.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0))
+-        list.addView(box, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0))
++        box.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 10f, 0f, 0f))
++        list.addView(box, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 14f, 0f, 0f))
+ 
+         box.alpha = 0f
+         box.translationY = dp(40f).toFloat()
