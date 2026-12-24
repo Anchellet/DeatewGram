@@ -1,0 +1,413 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 3106cfb73..522aa8896 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -318,6 +318,7 @@ var prewarmWifiOnly by BooleanPref(false)
+ var deatewStripMetadata by BooleanPref(false)
+ var deatewFavorites by StringPref("")
+ var downloadsWifiOnly by BooleanPref(false)
++var deatewPlayerDesign by IntegerPref(0) // 0 standard, 1 vinyl, 2 wave, 3 cover, 4 orbit
+ 
+ // -------------------------------------------------------------- v31 additions
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+index a6d41b103..390da5c2f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+@@ -63,6 +63,7 @@ import com.exteragram.messenger.player.motion.MotionCoverRepository;
+ import com.exteragram.messenger.player.motion.CanvasRepository;
+ import com.exteragram.messenger.player.rhythm.RhythmTap;
+ import com.exteragram.messenger.player.ui.ExpressiveStateDrawable;
++import com.exteragram.messenger.player.ui.DeatewPlayerStyles;
+ import com.exteragram.messenger.player.ui.LyricsView;
+ import com.exteragram.messenger.player.ui.PlayerControlsView;
+ import com.exteragram.messenger.player.ui.PlayerCoverView;
+@@ -1776,6 +1777,11 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
+     }
+ 
+     private void updateCoverColors(boolean animated) {
++        final int design = DeatewPlayerStyles.current();
++        if (design != 0) {
++            animateColors(PlayerColors.fromSeed(DeatewPlayerStyles.seed(design), true), animated);
++            return;
++        }
+         if (coverColorsWait.shouldWait(lastMessageObject)) {
+             return;
+         }
+@@ -2796,7 +2802,11 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
+                 final float coverMode = 1f - Utilities.clamp01(modeProgress);
+                 final float canvasAlpha = Utilities.clamp01(canvasProgress) * coverMode;
+                 final float pageOffset = coverView.getPageOffset();
+-                if (rhythmBackground.isVisible() && (canvasAlpha < 1f || pageOffset != 0f)) {
++                final int design = DeatewPlayerStyles.current();
++                if (design != 0) {
++                    DeatewPlayerStyles.drawPattern(canvas, backgroundRect, design);
++                }
++                if (design == 0 && rhythmBackground.isVisible() && (canvasAlpha < 1f || pageOffset != 0f)) {
+                     final float rhythmOffset = coverView.getRhythmOffset();
+                     rhythmRect.set(backgroundRect);
+                     rhythmRect.offset(rhythmOffset, 0);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
+index 57630eae5..1503c2db4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
+@@ -31,7 +31,7 @@ public final class PlayerLauncher {
+ 
+     public static BottomSheet create(Context context, Theme.ResourcesProvider resourcesProvider) {
+         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+-        if (ExteraConfig.getNewPlayerStyle() && (playing == null || playing.isMusic())) {
++        if ((ExteraConfig.getNewPlayerStyle() || ExteraConfig.getDeatewPlayerDesign() != 0) && (playing == null || playing.isMusic())) {
+             return new MusicPlayerSheet(context, resourcesProvider);
+         }
+         return new AudioPlayerAlert(context, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java
+new file mode 100644
+index 000000000..8feae060b
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java
+@@ -0,0 +1,187 @@
++package com.exteragram.messenger.player.ui;
++
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Shader;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.AndroidUtilities;
++
++/** Full screen looks of the music player: a colour, a background ornament and an animated cover area. */
++public final class DeatewPlayerStyles {
++
++    public static final int VINYL = 1;
++    public static final int WAVE = 2;
++    public static final int COVER = 3;
++    public static final int ORBIT = 4;
++
++    private static final int[] SEEDS = {0xFFF0C06C, 0xFFA855F7, 0xFF2DD4BF, 0xFFEC4899};
++    private static final Paint tilePaint = new Paint();
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final RectF rect = new RectF();
++    private static int tileStyle;
++
++    private DeatewPlayerStyles() {
++    }
++
++    public static int current() {
++        final int style = ExteraConfig.getDeatewPlayerDesign();
++        return style >= VINYL && style <= ORBIT ? style : 0;
++    }
++
++    public static int seed(int style) {
++        return SEEDS[style - 1];
++    }
++
++    public static void drawPattern(Canvas canvas, RectF bounds, int style) {
++        if (tileStyle != style) {
++            tilePaint.setShader(new BitmapShader(tile(style), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
++            tileStyle = style;
++        }
++        canvas.drawRect(bounds, tilePaint);
++    }
++
++    private static Bitmap tile(int style) {
++        final int size = AndroidUtilities.dp(56);
++        final Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
++        final Canvas c = new Canvas(bitmap);
++        c.scale(size / 40f, size / 40f);
++        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
++        p.setStyle(Paint.Style.STROKE);
++        p.setStrokeWidth(0.8f);
++        p.setColor(seed(style));
++        p.setAlpha(34);
++        final Path path = new Path();
++        if (style == VINYL) { // four-pointed stars
++            path.moveTo(20, 4);
++            path.quadTo(21, 19, 36, 20);
++            path.quadTo(21, 21, 20, 36);
++            path.quadTo(19, 21, 4, 20);
++            path.quadTo(19, 19, 20, 4);
++        } else if (style == WAVE) {
++            for (int y = 10; y <= 30; y += 20) {
++                path.moveTo(0, y);
++                path.quadTo(10, y - 10, 20, y);
++                path.quadTo(30, y + 10, 40, y);
++            }
++        } else if (style == COVER) { // nested diamonds
++            for (int r = 18; r >= 8; r -= 10) {
++                path.moveTo(20, 20 - r);
++                path.lineTo(20 + r, 20);
++                path.lineTo(20, 20 + r);
++                path.lineTo(20 - r, 20);
++                path.close();
++            }
++        } else { // interlocking rings
++            path.addCircle(20, 20, 14, Path.Direction.CW);
++            for (int x = 0; x <= 40; x += 40) {
++                for (int y = 0; y <= 40; y += 40) {
++                    path.addCircle(x, y, 9, Path.Direction.CW);
++                }
++            }
++        }
++        c.drawPath(path, p);
++        return bitmap;
++    }
++
++    private static void circle(Canvas canvas, float x, float y, float r, int color, float alpha, float stroke) {
++        paint.setStyle(stroke > 0 ? Paint.Style.STROKE : Paint.Style.FILL);
++        paint.setStrokeWidth(stroke);
++        paint.setColor(color);
++        paint.setAlpha((int) (((color >>> 24) & 0xFF) * alpha));
++        canvas.drawCircle(x, y, r, paint);
++    }
++
++    /** Radius of the round artwork in the middle, as a part of the cover side. */
++    public static float artRadius(int style) {
++        return style == VINYL ? 0.24f : 0.27f;
++    }
++
++    /** Everything behind the artwork of the vinyl and orbit styles. */
++    public static void drawDisc(Canvas canvas, RectF r, int style, float phase, float alpha) {
++        final float cx = r.centerX(), cy = r.centerY(), half = r.width() / 2f;
++        final int accent = seed(style);
++        final float line = AndroidUtilities.dpf2(1.2f);
++        if (style == VINYL) {
++            circle(canvas, cx, cy, half, 0xFF08060A, alpha, 0);
++            for (float k = 0.94f; k > 0.52f; k -= 0.07f) {
++                circle(canvas, cx, cy, half * k, 0x30FFFFFF, alpha, line);
++            }
++        } else {
++            for (float k = 0.56f; k <= 0.97f; k += 0.2f) {
++                circle(canvas, cx, cy, half * k, (accent & 0xFFFFFF) | 0x66000000, alpha, line);
++            }
++            for (int i = 0; i < 3; i++) { // whole number speeds, so the loop has no jump
++                final double a = 2 * Math.PI * (phase * (3 - i) + i / 3f);
++                final float orbit = half * (0.56f + 0.2f * i);
++                circle(canvas, cx + (float) Math.cos(a) * orbit, cy + (float) Math.sin(a) * orbit,
++                        AndroidUtilities.dp(8 - 2 * i), accent, alpha, 0);
++            }
++        }
++        circle(canvas, cx, cy, half * artRadius(style), accent, alpha, 0);
++    }
++
++    /** Everything above the artwork. */
++    public static void drawOverDisc(Canvas canvas, RectF r, int style, float alpha) {
++        final float cx = r.centerX(), cy = r.centerY(), half = r.width() / 2f;
++        circle(canvas, cx, cy, half * 0.035f, 0xFF08060A, alpha, 0);
++        if (style == VINYL) { // tonearm
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(AndroidUtilities.dp(4));
++            paint.setStrokeCap(Paint.Cap.ROUND);
++            paint.setColor(seed(style));
++            paint.setAlpha((int) (255 * alpha));
++            canvas.drawLine(r.right - half * 0.08f, r.top + half * 0.08f, cx + half * 0.6f, cy - half * 0.22f, paint);
++            paint.setStrokeCap(Paint.Cap.BUTT);
++            circle(canvas, r.right - half * 0.08f, r.top + half * 0.08f, AndroidUtilities.dp(9), seed(style), alpha, 0);
++        }
++    }
++
++    public static void drawBars(Canvas canvas, RectF r, float phase, float alpha) {
++        final int count = 23;
++        final float step = r.width() / count;
++        paint.setStyle(Paint.Style.FILL);
++        for (int i = 0; i < count; i++) {
++            final float wave = (float) Math.abs(Math.sin(2 * Math.PI * (phase * (2 + i % 3) + i * 0.137f)));
++            final float envelope = (float) Math.sin(Math.PI * (i + 0.5f) / count);
++            final float h = r.height() * (0.08f + 0.72f * envelope * (0.35f + 0.65f * wave));
++            rect.set(r.left + i * step + step * 0.18f, r.centerY() - h / 2f, r.left + (i + 1) * step - step * 0.18f, r.centerY() + h / 2f);
++            paint.setColor(i % 2 == 0 ? seed(WAVE) : 0xFF22D3EE);
++            paint.setAlpha((int) (255 * alpha));
++            canvas.drawRoundRect(rect, step, step, paint);
++        }
++    }
++
++    /** A double frame with corner diamonds around the square cover. */
++    public static void drawFrame(Canvas canvas, RectF r, float radius, float alpha) {
++        final int accent = seed(COVER);
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setColor(accent);
++        for (int i = 1; i <= 2; i++) {
++            final float gap = AndroidUtilities.dp(6 * i);
++            paint.setStrokeWidth(AndroidUtilities.dpf2(i == 1 ? 2f : 1f));
++            paint.setAlpha((int) ((i == 1 ? 220 : 100) * alpha));
++            rect.set(r);
++            rect.inset(-gap, -gap);
++            canvas.drawRoundRect(rect, radius + gap, radius + gap, paint);
++        }
++        paint.setStyle(Paint.Style.FILL);
++        paint.setAlpha((int) (255 * alpha));
++        final float d = AndroidUtilities.dp(7), out = AndroidUtilities.dp(12);
++        final float[][] points = {{r.centerX(), r.top - out}, {r.centerX(), r.bottom + out}, {r.left - out, r.centerY()}, {r.right + out, r.centerY()}};
++        final Path path = new Path();
++        for (float[] point : points) {
++            path.moveTo(point[0], point[1] - d);
++            path.lineTo(point[0] + d, point[1]);
++            path.lineTo(point[0], point[1] + d);
++            path.lineTo(point[0] - d, point[1]);
++            path.close();
++        }
++        canvas.drawPath(path, paint);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+index b1e1a3bcc..180e35213 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+@@ -518,6 +518,31 @@ public class PlayerCoverView extends View {
+         }
+     }
+ 
++    private int design;
++    private float phase;
++    private long phaseTime;
++    private final RectF artRect = new RectF();
++
++    private void drawDesign(Canvas canvas, int index, ImageReceiver receiver, boolean hasImage, float alpha) {
++        if (design == DeatewPlayerStyles.WAVE) {
++            DeatewPlayerStyles.drawBars(canvas, drawRect, phase, alpha);
++            return;
++        }
++        DeatewPlayerStyles.drawDisc(canvas, drawRect, design, phase, alpha);
++        if (hasImage) {
++            final float radius = drawRect.width() / 2f * DeatewPlayerStyles.artRadius(design);
++            artRect.set(drawRect.centerX() - radius, drawRect.centerY() - radius, drawRect.centerX() + radius, drawRect.centerY() + radius);
++            setSlotRadius(index, radius);
++            canvas.save();
++            canvas.rotate(phase * 1080f, artRect.centerX(), artRect.centerY());
++            receiver.setImageCoords(artRect.left, artRect.top, artRect.width(), artRect.height());
++            receiver.setAlpha(alpha);
++            receiver.draw(canvas);
++            canvas.restore();
++        }
++        DeatewPlayerStyles.drawOverDisc(canvas, drawRect, design, alpha);
++    }
++
+     private void setSlotRadius(int slot, float value) {
+         final int r = (int) Math.max(1, value);
+         if (radii[slot] != r) {
+@@ -771,6 +796,13 @@ public class PlayerCoverView extends View {
+             return;
+         }
+         stepCanvasMorph();
++        design = DeatewPlayerStyles.current();
++        if (design != 0 && design != DeatewPlayerStyles.COVER && playing && compact < 0.5f) {
++            final long now = SystemClock.uptimeMillis();
++            phase = (phase + Math.min(64, now - phaseTime) / 12000f) % 1f;
++            phaseTime = now;
++            postInvalidateOnAnimation();
++        }
+         final float alpha = 1f - hideProgress;
+         final float page = getPage();
+         pager = getPagerAmount();
+@@ -847,6 +879,17 @@ public class PlayerCoverView extends View {
+         }
+         final ImageReceiver receiver = receivers[index];
+         final boolean hasImage = !placeholders[index] && receiver.hasBitmapImage();
++        // lyrics, queue and video backgrounds keep the plain thumbnail
++        if (design != 0 && design != DeatewPlayerStyles.COVER && compact < 0.5f && canvasAmount <= 0f) {
++            drawDesign(canvas, index, receiver, hasImage, alpha);
++            if (tilted) {
++                canvas.restore();
++            }
++            return;
++        }
++        if (design == DeatewPlayerStyles.COVER && compact < 0.5f && canvasAmount <= 0f) {
++            DeatewPlayerStyles.drawFrame(canvas, drawRect, r, alpha);
++        }
+         if (!hasImage || receiver.getCurrentAlpha() < 1f) {
+             containerPaint.setColor(containerColor);
+             containerPaint.setAlpha((int) (Color.alpha(containerColor) * alpha));
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
+index 93de11f80..e19747492 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
+@@ -48,7 +48,7 @@ public class SpeedPitchMenuItem {
+     }
+ 
+     public void update(boolean isMusic) {
+-        final int visibility = isMusic && ExteraConfig.getNewPlayerStyle() ? View.VISIBLE : View.GONE;
++        final int visibility = isMusic && (ExteraConfig.getNewPlayerStyle() || ExteraConfig.getDeatewPlayerDesign() != 0) ? View.VISIBLE : View.GONE;
+         gap.setVisibility(visibility);
+         item.setVisibility(visibility);
+         cell.setChecked(ExteraConfig.getPlayerSpeedPitch());
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+index 6f28f51c3..237cc8a88 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+@@ -27,7 +27,7 @@ import java.util.ArrayList
+ class DeatewPlayerActivity : BasePreferencesActivity() {
+ 
+     enum class PlayerItem {
+-        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI;
++        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI, DESIGN;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -49,6 +49,11 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+         getString(R.string.DeatewPresetClassic), getString(R.string.DeatewPresetVinyl), getString(R.string.DeatewPresetMax)
+     )
+ 
++    private fun designs(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewDesignStandard), getString(R.string.DeatewDesignVinyl), getString(R.string.DeatewDesignWave),
++        getString(R.string.DeatewDesignCover), getString(R.string.DeatewDesignOrbit)
++    )
++
+     private fun applyPreset(index: Int) {
+         playerCover = if (index == 0) 0 else 2
+         playerRing = index == 2
+@@ -66,6 +71,8 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+         preview?.let { items.add(UItem.asCustomShadow(it, DeatewPlayerPreview.HEIGHT_DP)) }
++        items.add(uButton(PlayerItem.DESIGN, getString(R.string.DeatewDesign), value = designs()[deatewPlayerDesign.coerceIn(0, 4)]))
++        items.add(UItem.asShadow(getString(R.string.DeatewDesignInfo)))
+         items.add(uButton(PlayerItem.PRESET, getString(R.string.DeatewPreset)))
+         items.add(uButton(PlayerItem.COVER, getString(R.string.DeatewCover), value = covers()[playerCover.coerceIn(0, 2)]))
+         items.add(uCheck(PlayerItem.RING, getString(R.string.DeatewRing), playerRing))
+@@ -80,6 +87,10 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+         if (item.id <= 0 || item.id > PlayerItem.entries.size) return
+         when (PlayerItem.entries[item.id - 1]) {
++            PlayerItem.DESIGN -> showListDialog(item, designs(), getString(R.string.DeatewDesign), deatewPlayerDesign.coerceIn(0, 4)) {
++                deatewPlayerDesign = it
++                redraw()
++            }
+             PlayerItem.PRESET -> showListDialog(item, presets(), getString(R.string.DeatewPreset), -1) {
+                 applyPreset(it)
+                 redraw()
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 964d98b78..039c14307 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1794,4 +1794,11 @@
+     <string name="DeatewSupportOpenProfile">Открыть профиль</string>
+     <string name="DeatewSupportCopy">Копировать</string>
+     <string name="DeatewSupportCopied">Скопировано</string>
++    <string name="DeatewDesign">Стиль на весь экран</string>
++    <string name="DeatewDesignInfo">Применяется при следующем открытии плеера.</string>
++    <string name="DeatewDesignStandard">Обычный</string>
++    <string name="DeatewDesignVinyl">Винил</string>
++    <string name="DeatewDesignWave">Неон-волна</string>
++    <string name="DeatewDesignCover">Большая обложка</string>
++    <string name="DeatewDesignOrbit">Орбита</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index a7b694a9f..0e9e2df01 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1840,4 +1840,11 @@
+     <string name="DeatewSupportOpenProfile">Open profile</string>
+     <string name="DeatewSupportCopy">Copy</string>
+     <string name="DeatewSupportCopied">Copied</string>
++    <string name="DeatewDesign">Full screen style</string>
++    <string name="DeatewDesignInfo">Applies when the player is opened again.</string>
++    <string name="DeatewDesignStandard">Standard</string>
++    <string name="DeatewDesignVinyl">Vinyl</string>
++    <string name="DeatewDesignWave">Neon wave</string>
++    <string name="DeatewDesignCover">Big cover</string>
++    <string name="DeatewDesignOrbit">Orbit</string>
+ </resources>

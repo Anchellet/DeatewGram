@@ -1,0 +1,547 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 6094a2296..3106cfb73 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -317,6 +317,7 @@ var dataSaverPreview by BooleanPref(false)
+ var prewarmWifiOnly by BooleanPref(false)
+ var deatewStripMetadata by BooleanPref(false)
+ var deatewFavorites by StringPref("")
++var downloadsWifiOnly by BooleanPref(false)
+ 
+ // -------------------------------------------------------------- v31 additions
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+index 1423ad671..81c155804 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewDataSaverActivity.kt
+@@ -6,7 +6,11 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
++import android.os.Bundle
+ import android.view.View
++import com.exteragram.messenger.downloadsWifiOnly
++import org.telegram.messenger.CacheByChatsController
++import org.telegram.ui.CacheChatsExceptionsFragment
+ import com.exteragram.messenger.dataSaverPreview
+ import com.exteragram.messenger.deatewStripMetadata
+ import com.exteragram.messenger.prewarmWifiOnly
+@@ -26,6 +30,10 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+         STRIP_METADATA,
+         KEEP_MEDIA,
+         AUTO_DOWNLOAD,
++        WIFI_ONLY,
++        KEEP_USERS,
++        KEEP_GROUPS,
++        KEEP_CHANNELS,
+     }
+ 
+     override fun getTitle(): String = getString(R.string.DeatewDataSaverTitle)
+@@ -45,6 +53,22 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+         items.add(uButton(Item.KEEP_MEDIA, getString(R.string.DeatewKeepMedia), icon = R.drawable.msg_folders))
+         items.add(uButton(Item.AUTO_DOWNLOAD, getString(R.string.DeatewAutoDownload), icon = R.drawable.msg_data))
+         items.add(UItem.asShadow(getString(R.string.DeatewKeepMediaInfo)))
++
++        items.add(UItem.asHeader(getString(R.string.DeatewKeepPerChat)))
++        items.add(uButton(Item.KEEP_USERS, getString(R.string.DeatewKeepUsers), icon = R.drawable.msg_contacts))
++        items.add(uButton(Item.KEEP_GROUPS, getString(R.string.DeatewKeepGroups), icon = R.drawable.msg_groups))
++        items.add(uButton(Item.KEEP_CHANNELS, getString(R.string.DeatewKeepChannels), icon = R.drawable.msg_channel))
++        items.add(UItem.asShadow(getString(R.string.DeatewKeepPerChatInfo)))
++
++        items.add(uCheck(Item.WIFI_ONLY, getString(R.string.DeatewDownloadsWifiOnly), downloadsWifiOnly, linkAlias = "downloadsWifiOnly"))
++        items.add(UItem.asShadow(getString(R.string.DeatewDownloadsWifiOnlyInfo)))
++    }
++
++    private fun openExceptions(type: Int) {
++        val fragment = CacheChatsExceptionsFragment(Bundle().apply { putInt("type", type) })
++        // without this the screen starts empty and saving would erase the existing exceptions
++        fragment.setExceptions(messagesController.cacheByChatsController.getKeepMediaExceptions(type))
++        presentFragment(fragment)
+     }
+ 
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+@@ -57,6 +81,13 @@ class DeatewDataSaverActivity : BasePreferencesActivity() {
+             Item.STRIP_METADATA -> toggleBooleanSettingAndRefresh(item) { deatewStripMetadata = it }
+             Item.KEEP_MEDIA -> presentFragment(CacheControlActivity())
+             Item.AUTO_DOWNLOAD -> presentFragment(DataSettingsActivity())
++            Item.WIFI_ONLY -> toggleBooleanSettingAndRefresh(item) {
++                downloadsWifiOnly = it
++                downloadController.deatewApplyWifiOnly()
++            }
++            Item.KEEP_USERS -> openExceptions(CacheByChatsController.KEEP_MEDIA_TYPE_USER)
++            Item.KEEP_GROUPS -> openExceptions(CacheByChatsController.KEEP_MEDIA_TYPE_GROUP)
++            Item.KEEP_CHANNELS -> openExceptions(CacheByChatsController.KEEP_MEDIA_TYPE_CHANNEL)
+         }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 747b3c1e9..b28fb5270 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -14,7 +14,12 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
++import android.app.Activity
+ import android.content.Context
++import android.content.Intent
++import java.io.File
++import org.telegram.messenger.FileLoader
++import org.telegram.ui.ActionBar.AlertDialog
+ import android.view.View
+ import android.widget.EditText
+ import com.exteragram.messenger.backup.PreferencesUtils
+@@ -74,6 +79,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val favoriteIdBase = 400
+     private val presetId = 500
+     private val exportId = 501
++    private val importId = 502
++    private val supportId = 503
++    private val importRequest = 5102
+     private var favorites: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+     private var pluginsItem: ActionBarMenuItem? = null
+@@ -244,7 +252,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         }
+         items.add(uButton(presetId, getString(R.string.DeatewPreset), R.drawable.msg_customize, searchable = false))
+         items.add(uButton(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, searchable = false))
++        items.add(uButton(importId, getString(R.string.DeatewImport), R.drawable.msg_download, searchable = false))
+         items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
++        items.add(uButton(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, searchable = false))
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+@@ -263,6 +273,15 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             PreferencesUtils.getInstance().exportSettings(this)
+             return
+         }
++        if (item.id == importId) {
++            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
++            startActivityForResult(intent, importRequest)
++            return
++        }
++        if (item.id == supportId) {
++            presentFragment(DeatewSupportActivity())
++            return
++        }
+         if (item.id >= favoriteIdBase && item.id < presetId) {
+             favorites.getOrNull(item.id - favoriteIdBase)?.let {
+                 DeatewSettingsMap.markUsed(it.key)
+@@ -300,6 +319,31 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         return true
+     }
+ 
++    override fun onActivityResultFragment(requestCode: Int, resultCode: Int, data: Intent?) {
++        super.onActivityResultFragment(requestCode, resultCode, data)
++        val uri = data?.data
++        val activity = parentActivity
++        if (requestCode != importRequest || resultCode != Activity.RESULT_OK || uri == null || activity == null) return
++        val file = File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), PreferencesUtils.generateBackupName("import"))
++        val copied = runCatching {
++            activity.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
++        }.isSuccess
++        if (!copied || !PreferencesUtils.getInstance().isBackup(file)) {
++            BulletinFactory.of(this).createErrorBulletin(getString(R.string.DeatewImportFailed)).show()
++            return
++        }
++        showDialog(
++            AlertDialog.Builder(activity)
++                .setTitle(getString(R.string.DeatewImport))
++                .setMessage(getString(R.string.DeatewImportConfirm))
++                .setPositiveButton(getString(R.string.OK)) { _, _ ->
++                    PreferencesUtils.getInstance().importSettings(file, activity, parentLayout)
++                }
++                .setNegativeButton(getString(R.string.Cancel), null)
++                .create()
++        )
++    }
++
+     private fun showPresetDialog() {
+         val options = arrayOf<CharSequence>(
+             getString(R.string.DeatewPresetNormal),
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index 9ce807c7e..94f0f44e0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -23,7 +23,7 @@ object DeatewSettingsMap {
+     enum class Hub(val title: Int, val icon: Int) {
+         CHATS(R.string.DeatewHubChats, R.drawable.msg_discussion),
+         LOOK(R.string.DeatewHubLook, R.drawable.msg_palette),
+-        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.msg_secret),
++        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.ic_ghost),
+         SYSTEM(R.string.DeatewHubSystem, R.drawable.msg_settings),
+         PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins),
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+new file mode 100644
+index 000000000..02ec5a03d
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+@@ -0,0 +1,191 @@
++package com.exteragram.messenger.preferences
++
++import android.animation.ValueAnimator
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.LinearGradient
++import android.graphics.Paint
++import android.graphics.Path
++import android.graphics.RadialGradient
++import android.graphics.Shader
++import android.graphics.Typeface
++import android.graphics.drawable.GradientDrawable
++import android.view.Gravity
++import android.view.View
++import android.view.animation.LinearInterpolator
++import android.widget.FrameLayout
++import android.widget.LinearLayout
++import android.widget.ScrollView
++import android.widget.TextView
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.messenger.AndroidUtilities.dp
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.browser.Browser
++import org.telegram.ui.ActionBar.ActionBar
++import org.telegram.ui.ActionBar.BaseFragment
++import org.telegram.ui.Components.BulletinFactory
++import org.telegram.ui.Components.LayoutHelper
++import kotlin.math.PI
++import kotlin.math.sin
++
++private const val TON = "UQCgmPymyFF0hyGkUfVc6X6bEJctBX0wODzcoVPUVNfOLrXP"
++private const val CARD = "9112380114411020"
++private const val GIFTS = "Anchellet"
++
++/** "Support the project": an animated neon screen with the ways to say thank you. */
++class DeatewSupportActivity : BaseFragment() {
++
++    override fun createView(context: Context): View {
++        actionBar.setBackButtonImage(R.drawable.ic_ab_back)
++        actionBar.setTitle(getString(R.string.DeatewSupport))
++        actionBar.setBackgroundColor(0xFF0A0714.toInt())
++        actionBar.setTitleColor(-1)
++        actionBar.setItemsColor(-1, false)
++        actionBar.setActionBarMenuOnItemClick(object : ActionBar.ActionBarMenuOnItemClick() {
++            override fun onItemClick(id: Int) {
++                if (id == -1) finishFragment()
++            }
++        })
++
++        val root = FrameLayout(context)
++        root.addView(Sky(context), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat()))
++        val list = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            setPadding(dp(16f), 0, dp(16f), dp(32f))
++        }
++        list.addView(Heart(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 180))
++        list.addView(text(context, getString(R.string.DeatewSupportTitle), 22f, -1, true))
++        list.addView(text(context, getString(R.string.DeatewSupportSubtitle), 14f, 0xB3FFFFFF.toInt()))
++
++        card(context, list, 0, "💎  " + getString(R.string.DeatewSupportTon), TON,
++            getString(R.string.DeatewSupportOpenWallet) to { Browser.openUrl(parentActivity, "ton://transfer/$TON") },
++            getString(R.string.DeatewSupportCopy) to { copy(TON) })
++        card(context, list, 1, "💳  " + getString(R.string.DeatewSupportCard), CARD.chunked(4).joinToString("  "),
++            getString(R.string.DeatewSupportCopy) to { copy(CARD) })
++        card(context, list, 2, "🎁  " + getString(R.string.DeatewSupportGifts), "@$GIFTS",
++            getString(R.string.DeatewSupportOpenProfile) to { messagesController.openByUserName(GIFTS, this, 1) })
++
++        root.addView(ScrollView(context).apply { addView(list) })
++        fragmentView = root
++        return root
++    }
++
++    private fun copy(value: String) {
++        if (AndroidUtilities.addToClipboard(value)) {
++            BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, getString(R.string.DeatewSupportCopied)).show()
++        }
++    }
++
++    private fun text(context: Context, value: String, size: Float, color: Int, bold: Boolean = false) = TextView(context).apply {
++        text = value
++        textSize = size
++        setTextColor(color)
++        gravity = Gravity.CENTER
++        if (bold) typeface = AndroidUtilities.bold()
++        setPadding(0, dp(4f), 0, dp(4f))
++    }
++
++    private fun rounded(fill: IntArray, radius: Float, stroke: Int = 0) =
++        GradientDrawable(GradientDrawable.Orientation.TL_BR, fill).apply {
++            cornerRadius = dp(radius).toFloat()
++            if (stroke != 0) setStroke(dp(1f), stroke)
++        }
++
++    private fun card(context: Context, list: LinearLayout, index: Int, title: String, value: String, vararg actions: Pair<String, () -> Unit>) {
++        val box = LinearLayout(context).apply {
++            orientation = LinearLayout.VERTICAL
++            background = rounded(intArrayOf(0x40B56CFF, 0x1A22D3EE), 22f, 0x66B56CFF)
++            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
++        }
++        box.addView(text(context, title, 16f, -1, true).apply { gravity = Gravity.START })
++        box.addView(text(context, value, 15f, 0xFF7DF9FF.toInt()).apply {
++            gravity = Gravity.START
++            typeface = Typeface.MONOSPACE
++        })
++        val row = LinearLayout(context)
++        actions.forEachIndexed { i, (label, action) ->
++            val button = text(context, label, 14f, -1, true).apply {
++                background = rounded(intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt()), 14f)
++                setPadding(0, dp(10f), 0, dp(10f))
++                setOnClickListener { action() }
++            }
++            row.addView(button, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, if (i == 0) 0 else 8, 0, 0, 0))
++        }
++        box.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0))
++        list.addView(box, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 14, 0, 0))
++
++        box.alpha = 0f
++        box.translationY = dp(40f).toFloat()
++        box.animate().alpha(1f).translationY(0f).setStartDelay(150L * index).setDuration(450L).start()
++    }
++
++    /** A view that redraws with a phase going from 0 to 1, only while it is on screen. */
++    private abstract class Animated(context: Context, period: Long) : View(context) {
++        protected var phase = 0f
++        private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
++            duration = period
++            repeatCount = ValueAnimator.INFINITE
++            interpolator = LinearInterpolator()
++            addUpdateListener {
++                phase = it.animatedValue as Float
++                invalidate()
++            }
++        }
++
++        override fun onAttachedToWindow() {
++            super.onAttachedToWindow()
++            animator.start()
++        }
++
++        override fun onDetachedFromWindow() {
++            animator.cancel()
++            super.onDetachedFromWindow()
++        }
++    }
++
++    /** Dark sky with slowly rising particles. */
++    private class Sky(context: Context) : Animated(context, 12000L) {
++        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
++
++        override fun onDraw(canvas: Canvas) {
++            canvas.drawColor(0xFF0A0714.toInt())
++            for (i in 0 until 40) {
++                val speed = 1 + i % 3 // whole numbers, so the loop has no jump
++                val y = 1f - (phase * speed + i * 0.137f) % 1f
++                val x = (i * 0.618f) % 1f + 0.02f * sin(2 * PI.toFloat() * (phase * speed + i * 0.1f))
++                paint.color = if (i % 2 == 0) 0x66B56CFF else 0x6622D3EE
++                canvas.drawCircle(x * width, y * height, dp(1.5f + i % 3).toFloat(), paint)
++            }
++        }
++    }
++
++    /** A beating neon heart with a soft glow. */
++    private class Heart(context: Context) : Animated(context, 1600L) {
++        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
++        private val path = Path()
++
++        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
++            val cx = w / 2f
++            val cy = h / 2f
++            val s = h * 0.3f
++            glow.shader = RadialGradient(cx, cy, h / 2f, 0x99EC4899.toInt(), 0x00EC4899, Shader.TileMode.CLAMP)
++            fill.shader = LinearGradient(cx - s, cy - s, cx + s, cy + s, 0xFF8B5CF6.toInt(), 0xFFEC4899.toInt(), Shader.TileMode.CLAMP)
++            path.rewind()
++            path.moveTo(cx, cy + s)
++            path.cubicTo(cx - s * 1.8f, cy - s * 0.1f, cx - s * 0.8f, cy - s * 1.4f, cx, cy - s * 0.45f)
++            path.cubicTo(cx + s * 0.8f, cy - s * 1.4f, cx + s * 1.8f, cy - s * 0.1f, cx, cy + s)
++            path.close()
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            val beat = maxOf(0f, sin(phase * 4 * PI.toFloat())) * if (phase < 0.5f) 1f else 0f
++            canvas.drawCircle(width / 2f, height / 2f, height * (0.4f + 0.1f * beat), glow)
++            canvas.save()
++            canvas.scale(1f + 0.12f * beat, 1f + 0.12f * beat, width / 2f, height / 2f)
++            canvas.drawPath(path, fill)
++            canvas.restore()
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java b/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+index e55313c50..f9c106a63 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/DownloadController.java
+@@ -335,6 +335,7 @@ public class DownloadController extends BaseController implements NotificationCe
+             @Override
+             public void onReceive(Context context, Intent intent) {
+                 checkAutodownloadSettings();
++                AndroidUtilities.runOnUIThread(DownloadController.this::deatewApplyWifiOnly, 1000);
+             }
+         };
+         IntentFilter filter = new IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION);
+@@ -528,6 +529,30 @@ public class DownloadController extends BaseController implements NotificationCe
+         return mask;
+     }
+ 
++    private final java.util.Set<Long> deatewWaitingForWifi = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
++
++    public void deatewDefer(long documentId) {
++        deatewWaitingForWifi.add(documentId);
++        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(ApplicationLoader.applicationContext,
++                LocaleController.getString(R.string.DeatewWaitingForWifi), android.widget.Toast.LENGTH_SHORT).show());
++    }
++
++    public void deatewApplyWifiOnly() {
++        final boolean allowed = !com.exteragram.messenger.ExteraConfig.getDownloadsWifiOnly() || ApplicationLoader.isConnectedToWiFi();
++        for (MessageObject message : new ArrayList<>(downloadingFiles)) {
++            final TLRPC.Document document = message.getDocument();
++            if (document == null) {
++                continue;
++            }
++            if (allowed && deatewWaitingForWifi.remove(document.id)) {
++                getFileLoader().loadFile(document, message, FileLoader.PRIORITY_LOW, 0);
++            } else if (!allowed && getFileLoader().isLoadingFile(message.getFileName())) {
++                deatewWaitingForWifi.add(document.id);
++                getFileLoader().cancelLoadFile(document);
++            }
++        }
++    }
++
+     public void checkAutodownloadSettings() {
+         int currentMask = getCurrentDownloadMask();
+         if (currentMask == lastCheckMask) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+index 6f8fc484e..2a8e4bd57 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+@@ -879,6 +879,12 @@ public class FileLoader extends BaseController {
+ 
+         if (document != null && parentObject instanceof MessageObject && ((MessageObject) parentObject).putInDownloadsStore && !((MessageObject) parentObject).isAnyKindOfSticker()) {
+             getDownloadController().startDownloadFile(document, (MessageObject) parentObject);
++            if (stream == null && com.exteragram.messenger.ExteraConfig.getDownloadsWifiOnly() && !ApplicationLoader.isConnectedToWiFi()) {
++                // stays in the downloads list and starts once Wi-Fi is back
++                getDownloadController().deatewDefer(document.id);
++                loadOperationPathsUI.remove(fileName);
++                return null;
++            }
+         }
+ 
+         final String finalFileName = fileName;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+index 684160ab2..2d7d5f999 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+@@ -709,6 +709,18 @@ public class MessageDrawable extends Drawable {
+         com.exteragram.messenger.utils.ui.NeonDesign.outline(canvas, path, com.exteragram.messenger.utils.ui.NeonDesign.color(isOut), Math.min(255, (int) (alpha * live)));
+     }
+ 
++    private final Path outlinePath = new Path();
++
++    /** The exact shape of the whole bubble, tail included, for strokes drawn over it. */
++    public Path makeOutlinePath() {
++        final int rad = overrideRoundRadius != 0 ? overrideRoundRadius
++                : overrideRounding > 0 ? AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(getBounds().width(), getBounds().height()) / 2, overrideRounding)
++                : dp(SharedConfig.bubbleRadius);
++        final int nearRad = overrideRoundRadius != 0 ? overrideRoundRadius : dp(Math.min(6, SharedConfig.bubbleRadius));
++        generatePath(outlinePath, getBounds(), dp(2), rad, dp(6), nearRad, Math.max(getBounds().top, 0), true, true, true);
++        return outlinePath;
++    }
++
+     public Path makePath() {
+         return makePath(pathDrawCacheParams);
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index cec449c5e..6a3b3a022 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -18988,6 +18988,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+             sendErrorPaint.setColor(0xFFFF4D4F);
+         }
+         sendErrorPaint.setStrokeWidth(AndroidUtilities.dp(1.5f));
++        if (drawBackground && currentBackgroundDrawable != null) {
++            canvas.drawPath(currentBackgroundDrawable.makeOutlinePath(), sendErrorPaint);
++            return;
++        }
+         final float inset = AndroidUtilities.dp(1);
+         AndroidUtilities.rectTmp.set(backgroundDrawableLeft + inset, backgroundDrawableTop + inset, backgroundDrawableLeft + backgroundDrawableRight - inset, backgroundDrawableBottom - inset);
+         canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(14), AndroidUtilities.dp(14), sendErrorPaint);
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 09697f8f3..964d98b78 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -433,7 +433,7 @@
+     <string name="DeatewHubSystem">Аккаунт и система</string>
+     <string name="DeatewHubChats">Чаты</string>
+     <string name="DeatewHubLook">Оформление</string>
+-    <string name="DeatewHubPrivacy">Приватность</string>
++    <string name="DeatewHubPrivacy">Ayu-функции</string>
+     <string name="DeatewHubFiles">Файлы и память</string>
+     <string name="DeatewHubAdvanced">Расширенное</string>
+     <string name="DeatewSections">Разделы</string>
+@@ -1773,4 +1773,25 @@
+     <string name="DeatewPresetInvisible">Невидимка</string>
+     <string name="DeatewPresetSaver">Экономный</string>
+     <string name="DeatewPresetApplied">Режим применён</string>
++    <string name="DeatewImport">Импорт настроек</string>
++    <string name="DeatewImportConfirm">Заменить текущие настройки настройками из файла?</string>
++    <string name="DeatewImportFailed">Это не файл настроек</string>
++    <string name="DeatewWaitingForWifi">Загрузится по Wi-Fi</string>
++    <string name="DeatewDownloadsWifiOnly">Загружать файлы только по Wi-Fi</string>
++    <string name="DeatewDownloadsWifiOnlyInfo">Файлы из списка загрузок ждут Wi-Fi. Очередь и пауза — на вкладке «Загрузки» в поиске.</string>
++    <string name="DeatewKeepPerChat">Свои сроки хранения для чатов</string>
++    <string name="DeatewKeepUsers">Личные чаты</string>
++    <string name="DeatewKeepGroups">Группы</string>
++    <string name="DeatewKeepChannels">Каналы</string>
++    <string name="DeatewKeepPerChatInfo">Добавьте чат и выберите, сколько хранить его медиа.</string>
++    <string name="DeatewSupport">Поддержать проект</string>
++    <string name="DeatewSupportTitle">Пусть DeatewGram светится</string>
++    <string name="DeatewSupportSubtitle">Приложение бесплатное. Если нравится, можно сказать спасибо.</string>
++    <string name="DeatewSupportTon">Кошелёк TON</string>
++    <string name="DeatewSupportOpenWallet">Открыть кошелёк</string>
++    <string name="DeatewSupportCard">Карта Беларусбанка</string>
++    <string name="DeatewSupportGifts">Подарки в Telegram</string>
++    <string name="DeatewSupportOpenProfile">Открыть профиль</string>
++    <string name="DeatewSupportCopy">Копировать</string>
++    <string name="DeatewSupportCopied">Скопировано</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index b6ce06891..a7b694a9f 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -294,7 +294,7 @@
+     <string name="DeatewHubSystem">Account and system</string>
+     <string name="DeatewHubChats">Chats</string>
+     <string name="DeatewHubLook">Appearance</string>
+-    <string name="DeatewHubPrivacy">Privacy</string>
++    <string name="DeatewHubPrivacy">Ayu features</string>
+     <string name="DeatewHubFiles">Files and storage</string>
+     <string name="DeatewHubAdvanced">Advanced</string>
+     <string name="DeatewSections">Sections</string>
+@@ -1819,4 +1819,25 @@
+     <string name="DeatewPresetInvisible">Invisible</string>
+     <string name="DeatewPresetSaver">Saver</string>
+     <string name="DeatewPresetApplied">Preset applied</string>
++    <string name="DeatewImport">Import settings</string>
++    <string name="DeatewImportConfirm">Replace the current settings with the ones from this file?</string>
++    <string name="DeatewImportFailed">This is not a settings file</string>
++    <string name="DeatewWaitingForWifi">Will download over Wi-Fi</string>
++    <string name="DeatewDownloadsWifiOnly">Download files only on Wi-Fi</string>
++    <string name="DeatewDownloadsWifiOnlyInfo">Files from the downloads list wait for Wi-Fi. Queue and pause are on the Downloads tab in search.</string>
++    <string name="DeatewKeepPerChat">Own storage time for chats</string>
++    <string name="DeatewKeepUsers">Private chats</string>
++    <string name="DeatewKeepGroups">Groups</string>
++    <string name="DeatewKeepChannels">Channels</string>
++    <string name="DeatewKeepPerChatInfo">Add a chat and choose how long its media is kept.</string>
++    <string name="DeatewSupport">Support the project</string>
++    <string name="DeatewSupportTitle">Keep DeatewGram glowing</string>
++    <string name="DeatewSupportSubtitle">The app is free. If you like it, you can say thank you.</string>
++    <string name="DeatewSupportTon">TON wallet</string>
++    <string name="DeatewSupportOpenWallet">Open wallet</string>
++    <string name="DeatewSupportCard">Belarusbank card</string>
++    <string name="DeatewSupportGifts">Telegram gifts</string>
++    <string name="DeatewSupportOpenProfile">Open profile</string>
++    <string name="DeatewSupportCopy">Copy</string>
++    <string name="DeatewSupportCopied">Copied</string>
+ </resources>
