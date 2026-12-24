@@ -1,0 +1,25 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+index 144d61250..656cad002 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+@@ -47,6 +47,7 @@ import com.exteragram.messenger.icons.IconManager;
+ import com.exteragram.messenger.player.PlayerCovers;
+ import com.exteragram.messenger.utils.ui.material.Material3Tokens;
+ 
++import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ImageLocation;
+ import org.telegram.messenger.ImageReceiver;
+ import org.telegram.messenger.MessageObject;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index f5ed19de8..7decfded3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -1667,7 +1667,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+     private void deatewUpdateFade(long position, long duration) {
+         float fade = 1f;
+         final long length = com.exteragram.messenger.ExteraConfig.getDeatewFadeSeconds() * 1000L;
+-        if (length > 0 && duration > length * 2 && currentPlayingMessageObject != null && currentPlayingMessageObject.isMusic()) {
++        if (length > 0 && duration > length * 2 && playingMessageObject != null && playingMessageObject.isMusic()) {
+             fade = Math.max(0f, Math.min(1f, Math.min(position, duration - position) / (float) length));
+         }
+         if (fade != deatewFade) {
