@@ -1,0 +1,573 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index 522aa8896..a269cdd9b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -318,7 +318,9 @@ var prewarmWifiOnly by BooleanPref(false)
+ var deatewStripMetadata by BooleanPref(false)
+ var deatewFavorites by StringPref("")
+ var downloadsWifiOnly by BooleanPref(false)
+-var deatewPlayerDesign by IntegerPref(0) // 0 standard, 1 vinyl, 2 wave, 3 cover, 4 orbit
++var deatewPlayerDesign by IntegerPref(1) // 1 vinyl, 2 wave, 3 cover, 4 orbit
++var deatewEqualizer by IntegerPref(0)
++var deatewHolidayEffects by BooleanPref(true)
+ 
+ // -------------------------------------------------------------- v31 additions
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/inline/math/MathExpression.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/inline/math/MathExpression.kt
+index 69ced7e95..06d0c6669 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/inline/math/MathExpression.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/inline/math/MathExpression.kt
+@@ -53,6 +53,7 @@ class MathSuggestion(
+ 
+ object MathExpression {
+ 
++    private val DASHES = setOf("-", "−", "–")
+     private const val MAX_SCAN = 64
+     private const val MAX_DEPTH = 32
+     private const val TRIG_EPSILON = 1e-12
+@@ -257,7 +258,7 @@ object MathExpression {
+     private fun isExpressionChar(c: Char): Boolean =
+         c.isDigit() || c.isLetter() || c == '.' || c == ',' || isBlank(c) ||
+                 c == '°' || c == '℃' || c == '℉' || c == VARIATION_SELECTOR || isSuperscript(c) ||
+-                c in MathOperators.symbolChars || c in Currencies.symbolChars
++                c in MathOperators.symbolChars || c in Currencies.symbolChars || c == '→' || c == '—' || c == '>'
+ 
+     private class Parser(private val source: CharSequence, private val options: MathOptions) {
+ 
+@@ -357,6 +358,13 @@ object MathExpression {
+                     index++
+                     continue
+                 }
++                // "100 usd -> rub", "100 usd → rub", "100 usd — rub"
++                val arrow = if (source.startsWith("->", index)) 2 else if (c == '→' || c == '—') 1 else 0
++                if (arrow > 0) {
++                    tokens.add(Token(TYPE_CONVERSION))
++                    index += arrow
++                    continue
++                }
+                 val symbol = MathOperators.matchSymbol(source, index) ?: throw error
+                 tokens.add(Token(TYPE_SYMBOL, text = symbol))
+                 index += symbol.length
+@@ -364,7 +372,23 @@ object MathExpression {
+             tokens.add(Token(TYPE_END))
+         }
+ 
++        /** "100 usd - rub" and "100usd rub" mean the same as "100 usd to rub". */
++        private fun shortConversion() {
++            val last = tokens.size - 2 // the final token is TYPE_END
++            if (last < 2 || !isMoney(tokens[last])) return
++            val before = tokens[last - 1]
++            if (before.type == TYPE_SYMBOL && before.text in DASHES && tokens.take(last - 1).any { isMoney(it) }) {
++                tokens[last - 1] = Token(TYPE_CONVERSION)
++            } else if (isMoney(before)) {
++                tokens.add(last, Token(TYPE_CONVERSION))
++            }
++        }
++
++        private fun isMoney(token: Token): Boolean =
++            token.type == TYPE_UNIT && token.units.firstOrNull()?.kind == UnitKind.CURRENCY
++
+         private fun resolveUnits() {
++            shortConversion()
+             val kinds = HashSet<UnitKind>()
+             for (token in tokens) {
+                 if (token.type == TYPE_UNIT && token.units.size == 1) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/inline/rates/Currencies.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/inline/rates/Currencies.kt
+index 3edd6d050..c1de0bce2 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/inline/rates/Currencies.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/inline/rates/Currencies.kt
+@@ -59,7 +59,10 @@ object Currencies {
+         "huf", "btc", "eth", "usdt", "xtr"
+     )
+ 
+-    private val conversions = setOf("в", "to", "in")
++    private val conversions = setOf("в", "to", "in", "во")
++
++    // currency codes that are also everyday words stay case sensitive
++    private val ambiguous = setOf("all", "top", "cup", "mad", "mop", "pen", "sos", "gel", "bob")
+ 
+     private val words: Map<String, String> = buildMap {
+         fun add(code: String, vararg forms: String) = forms.forEach { put(it, code) }
+@@ -70,6 +73,16 @@ object Currencies {
+         add("EUR", "евро", "euro", "euros")
+         add("RUB", "рубль", "рубля", "рублей", "рубли", "рублях", "руб", "р", "ruble", "rubles", "rouble", "roubles")
+         add("GBP", "фунт", "фунта", "фунтов", "фунты", "фунтах")
++        add("BYN", "белруб", "зайчик", "зайчиков")
++        add("KRW", "вона", "воны", "вон", "won")
++        add("VND", "донг", "донга", "донгов", "dong")
++        add("AZN", "манат", "маната", "манатов", "manat")
++        add("MDL", "лей", "лея", "леев")
++        add("RSD", "динар", "динара", "динаров")
++        add("HUF", "форинт", "форинта", "форинтов", "forint")
++        add("BRL", "реал", "реала", "реалов", "real", "reais")
++        add("ZAR", "рэнд", "рэнда", "рэндов", "rand")
++        add("MNT", "тугрик", "тугрика", "тугриков")
+         add("KZT", "тенге", "tenge")
+         add("UAH", "гривна", "гривны", "гривен", "гривнах", "грн", "hryvnia", "hryvnias")
+         add("CNY", "юань", "юаня", "юаней", "юани", "юанях", "yuan")
+@@ -118,6 +131,8 @@ object Currencies {
+             alias != null -> alias
+             word.all { it in 'A'..'Z' } -> word
+             lower in lowercaseCodes -> lower.uppercase(Locale.ROOT)
++            // any other three letter code; rates.supports() below drops the unknown ones
++            word.length == 3 && word.all { it in 'a'..'z' || it in 'A'..'Z' } && lower !in ambiguous -> lower.uppercase(Locale.ROOT)
+             else -> return null
+         }
+         if (!rates.supports(code)) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewEqualizer.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewEqualizer.java
+new file mode 100644
+index 000000000..c9861b1fe
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewEqualizer.java
+@@ -0,0 +1,55 @@
++package com.exteragram.messenger.player;
++
++import android.media.audiofx.Equalizer;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.FileLog;
++
++/** Ready made sound presets for music, applied to the audio session of the player. */
++public final class DeatewEqualizer {
++
++    // gains in millibels for: below 150 Hz, below 500 Hz, below 2 kHz, below 6 kHz, above
++    private static final short[][] PRESETS = {
++            {700, 450, 0, 0, 100},      // bass
++            {-200, 0, 450, 350, 0},     // vocal
++            {0, 0, 0, 350, 600},        // treble
++            {-500, -100, 250, 0, -400}, // night
++    };
++
++    private static Equalizer equalizer;
++    private static int session;
++
++    private DeatewEqualizer() {
++    }
++
++    /** Session 0 means "no music", which switches the effect off. */
++    public static void attach(int audioSession) {
++        session = audioSession;
++        apply();
++    }
++
++    public static void apply() {
++        try {
++            if (equalizer != null) {
++                equalizer.release();
++                equalizer = null;
++            }
++            final int preset = ExteraConfig.getDeatewEqualizer();
++            if (session == 0 || preset < 1 || preset > PRESETS.length) {
++                return;
++            }
++            equalizer = new Equalizer(0, session);
++            final short[] range = equalizer.getBandLevelRange();
++            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
++                final int hz = equalizer.getCenterFreq(band) / 1000;
++                final int zone = hz < 150 ? 0 : hz < 500 ? 1 : hz < 2000 ? 2 : hz < 6000 ? 3 : 4;
++                final int gain = Math.max(range[0], Math.min(range[1], PRESETS[preset - 1][zone]));
++                equalizer.setBandLevel(band, (short) gain);
++            }
++            equalizer.setEnabled(true);
++        } catch (Exception e) {
++            FileLog.e(e); // some devices do not allow audio effects
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+index 390da5c2f..46501f70e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+@@ -2427,7 +2427,7 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
+         final boolean visible = active && isShowing() && playerLayout.getWindowVisibility() == View.VISIBLE
+                 && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND);
+         final boolean animating = visible && !MediaController.getInstance().isMessagePaused();
+-        RhythmTap.setEnabled(visible);
++        RhythmTap.setEnabled(isShowing() && playerLayout.getWindowVisibility() == View.VISIBLE); // full screen styles listen too
+         rhythmBackground.setActive(active);
+         rhythmBackground.setAnimating(animating);
+         rhythmBackground.setParticlesEnabled(ExteraConfig.getPlayerParticles() && LiteMode.isEnabled(LiteMode.FLAG_PARTICLES));
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
+index 1503c2db4..830e79dc6 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/PlayerLauncher.java
+@@ -31,7 +31,7 @@ public final class PlayerLauncher {
+ 
+     public static BottomSheet create(Context context, Theme.ResourcesProvider resourcesProvider) {
+         final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+-        if ((ExteraConfig.getNewPlayerStyle() || ExteraConfig.getDeatewPlayerDesign() != 0) && (playing == null || playing.isMusic())) {
++        if (playing == null || playing.isMusic()) {
+             return new MusicPlayerSheet(context, resourcesProvider);
+         }
+         return new AudioPlayerAlert(context, resourcesProvider);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java
+index 8feae060b..43eac373e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/DeatewPlayerStyles.java
+@@ -9,6 +9,7 @@ import android.graphics.RectF;
+ import android.graphics.Shader;
+ 
+ import com.exteragram.messenger.ExteraConfig;
++import com.exteragram.messenger.player.rhythm.RhythmTap;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ 
+@@ -26,12 +27,36 @@ public final class DeatewPlayerStyles {
+     private static final RectF rect = new RectF();
+     private static int tileStyle;
+ 
++    private static final RhythmTap.State state = new RhythmTap.State();
++    private static float bass, mid, high, pulse;
++    private static boolean live;
++
++    /** Takes the current sound levels from the player's analyzer. Call once per frame. */
++    public static void listen() {
++        final RhythmTap tap = RhythmTap.getCurrent();
++        pulse *= 0.86f;
++        live = tap != null;
++        if (!live) {
++            return;
++        }
++        state.clearEvents();
++        tap.read(state);
++        bass += (state.bass - bass) * 0.4f;
++        mid += (state.mid - mid) * 0.4f;
++        high += (state.high - high) * 0.4f;
++        pulse = Math.max(pulse, Math.min(1f, state.beat));
++    }
++
++    public static float pulse() {
++        return pulse;
++    }
++
+     private DeatewPlayerStyles() {
+     }
+ 
+     public static int current() {
+         final int style = ExteraConfig.getDeatewPlayerDesign();
+-        return style >= VINYL && style <= ORBIT ? style : 0;
++        return style >= VINYL && style <= ORBIT ? style : VINYL;
+     }
+ 
+     public static int seed(int style) {
+@@ -149,7 +174,9 @@ public final class DeatewPlayerStyles {
+         for (int i = 0; i < count; i++) {
+             final float wave = (float) Math.abs(Math.sin(2 * Math.PI * (phase * (2 + i % 3) + i * 0.137f)));
+             final float envelope = (float) Math.sin(Math.PI * (i + 0.5f) / count);
+-            final float h = r.height() * (0.08f + 0.72f * envelope * (0.35f + 0.65f * wave));
++            final float band = i % 3 == 0 ? bass : i % 3 == 1 ? mid : high;
++            final float level = live ? Math.min(1f, band * (0.7f + 0.5f * wave) + pulse * 0.35f) : 0.35f + 0.65f * wave;
++            final float h = r.height() * (0.08f + 0.82f * envelope * level);
+             rect.set(r.left + i * step + step * 0.18f, r.centerY() - h / 2f, r.left + (i + 1) * step - step * 0.18f, r.centerY() + h / 2f);
+             paint.setColor(i % 2 == 0 ? seed(WAVE) : 0xFF22D3EE);
+             paint.setAlpha((int) (255 * alpha));
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+index 180e35213..144d61250 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerCoverView.java
+@@ -528,6 +528,9 @@ public class PlayerCoverView extends View {
+             DeatewPlayerStyles.drawBars(canvas, drawRect, phase, alpha);
+             return;
+         }
++        final float beat = 1f + 0.05f * DeatewPlayerStyles.pulse();
++        canvas.save();
++        canvas.scale(beat, beat, drawRect.centerX(), drawRect.centerY());
+         DeatewPlayerStyles.drawDisc(canvas, drawRect, design, phase, alpha);
+         if (hasImage) {
+             final float radius = drawRect.width() / 2f * DeatewPlayerStyles.artRadius(design);
+@@ -541,6 +544,7 @@ public class PlayerCoverView extends View {
+             canvas.restore();
+         }
+         DeatewPlayerStyles.drawOverDisc(canvas, drawRect, design, alpha);
++        canvas.restore();
+     }
+ 
+     private void setSlotRadius(int slot, float value) {
+@@ -797,7 +801,8 @@ public class PlayerCoverView extends View {
+         }
+         stepCanvasMorph();
+         design = DeatewPlayerStyles.current();
+-        if (design != 0 && design != DeatewPlayerStyles.COVER && playing && compact < 0.5f) {
++        if (design != 0 && playing && compact < 0.5f) {
++            DeatewPlayerStyles.listen();
+             final long now = SystemClock.uptimeMillis();
+             phase = (phase + Math.min(64, now - phaseTime) / 12000f) % 1f;
+             phaseTime = now;
+@@ -888,7 +893,10 @@ public class PlayerCoverView extends View {
+             return;
+         }
+         if (design == DeatewPlayerStyles.COVER && compact < 0.5f && canvasAmount <= 0f) {
+-            DeatewPlayerStyles.drawFrame(canvas, drawRect, r, alpha);
++            artRect.set(drawRect);
++            final float grow = -AndroidUtilities.dp(5) * DeatewPlayerStyles.pulse();
++            artRect.inset(grow, grow);
++            DeatewPlayerStyles.drawFrame(canvas, artRect, r, alpha);
+         }
+         if (!hasImage || receiver.getCurrentAlpha() < 1f) {
+             containerPaint.setColor(containerColor);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
+index e19747492..a7bd557ae 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/SpeedPitchMenuItem.java
+@@ -48,7 +48,7 @@ public class SpeedPitchMenuItem {
+     }
+ 
+     public void update(boolean isMusic) {
+-        final int visibility = isMusic && (ExteraConfig.getNewPlayerStyle() || ExteraConfig.getDeatewPlayerDesign() != 0) ? View.VISIBLE : View.GONE;
++        final int visibility = isMusic ? View.VISIBLE : View.GONE;
+         gap.setVisibility(visibility);
+         item.setVisibility(visibility);
+         cell.setChecked(ExteraConfig.getPlayerSpeedPitch());
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+index 237cc8a88..600b48535 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+@@ -14,6 +14,7 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
++import com.exteragram.messenger.player.DeatewEqualizer
+ import android.content.Context
+ import android.view.View
+ import com.exteragram.messenger.*
+@@ -27,7 +28,7 @@ import java.util.ArrayList
+ class DeatewPlayerActivity : BasePreferencesActivity() {
+ 
+     enum class PlayerItem {
+-        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI, DESIGN;
++        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI, DESIGN, EQUALIZER;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -50,10 +51,15 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+     )
+ 
+     private fun designs(): Array<CharSequence> = arrayOf(
+-        getString(R.string.DeatewDesignStandard), getString(R.string.DeatewDesignVinyl), getString(R.string.DeatewDesignWave),
++        getString(R.string.DeatewDesignVinyl), getString(R.string.DeatewDesignWave),
+         getString(R.string.DeatewDesignCover), getString(R.string.DeatewDesignOrbit)
+     )
+ 
++    private fun equalizers(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewEqOff), getString(R.string.DeatewEqBass), getString(R.string.DeatewEqVocal),
++        getString(R.string.DeatewEqTreble), getString(R.string.DeatewEqNight)
++    )
++
+     private fun applyPreset(index: Int) {
+         playerCover = if (index == 0) 0 else 2
+         playerRing = index == 2
+@@ -71,7 +77,8 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+ 
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+         preview?.let { items.add(UItem.asCustomShadow(it, DeatewPlayerPreview.HEIGHT_DP)) }
+-        items.add(uButton(PlayerItem.DESIGN, getString(R.string.DeatewDesign), value = designs()[deatewPlayerDesign.coerceIn(0, 4)]))
++        items.add(uButton(PlayerItem.DESIGN, getString(R.string.DeatewDesign), value = designs()[(deatewPlayerDesign - 1).coerceIn(0, 3)]))
++        items.add(uButton(PlayerItem.EQUALIZER, getString(R.string.DeatewEqualizer), value = equalizers()[deatewEqualizer.coerceIn(0, 4)]))
+         items.add(UItem.asShadow(getString(R.string.DeatewDesignInfo)))
+         items.add(uButton(PlayerItem.PRESET, getString(R.string.DeatewPreset)))
+         items.add(uButton(PlayerItem.COVER, getString(R.string.DeatewCover), value = covers()[playerCover.coerceIn(0, 2)]))
+@@ -87,8 +94,13 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+         if (item.id <= 0 || item.id > PlayerItem.entries.size) return
+         when (PlayerItem.entries[item.id - 1]) {
+-            PlayerItem.DESIGN -> showListDialog(item, designs(), getString(R.string.DeatewDesign), deatewPlayerDesign.coerceIn(0, 4)) {
+-                deatewPlayerDesign = it
++            PlayerItem.DESIGN -> showListDialog(item, designs(), getString(R.string.DeatewDesign), (deatewPlayerDesign - 1).coerceIn(0, 3)) {
++                deatewPlayerDesign = it + 1
++                redraw()
++            }
++            PlayerItem.EQUALIZER -> showListDialog(item, equalizers(), getString(R.string.DeatewEqualizer), deatewEqualizer.coerceIn(0, 4)) {
++                deatewEqualizer = it
++                DeatewEqualizer.apply()
+                 redraw()
+             }
+             PlayerItem.PRESET -> showListDialog(item, presets(), getString(R.string.DeatewPreset), -1) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index b28fb5270..7dd7c9d78 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -18,6 +18,7 @@ import android.app.Activity
+ import android.content.Context
+ import android.content.Intent
+ import java.io.File
++import com.exteragram.messenger.deatewHolidayEffects
+ import org.telegram.messenger.FileLoader
+ import org.telegram.ui.ActionBar.AlertDialog
+ import android.view.View
+@@ -81,6 +82,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val exportId = 501
+     private val importId = 502
+     private val supportId = 503
++    private val holidayId = 504
+     private val importRequest = 5102
+     private var favorites: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+@@ -254,6 +256,8 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         items.add(uButton(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, searchable = false))
+         items.add(uButton(importId, getString(R.string.DeatewImport), R.drawable.msg_download, searchable = false))
+         items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
++        items.add(UItem.asCheck(holidayId, getString(R.string.DeatewHolidays)).setChecked(deatewHolidayEffects))
++        items.add(UItem.asShadow(getString(R.string.DeatewHolidaysInfo)))
+         items.add(uButton(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, searchable = false))
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+@@ -278,6 +282,11 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             startActivityForResult(intent, importRequest)
+             return
+         }
++        if (item.id == holidayId) {
++            deatewHolidayEffects = !deatewHolidayEffects
++            listView.adapter.update(true)
++            return
++        }
+         if (item.id == supportId) {
+             presentFragment(DeatewSupportActivity())
+             return
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+new file mode 100644
+index 000000000..16e2bce38
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+@@ -0,0 +1,79 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.os.SystemClock;
++import android.view.View;
++
++import org.telegram.messenger.AndroidUtilities;
++
++import java.util.Calendar;
++
++/**
++ * Falling shapes in the top bar on holidays. Positions are computed from the clock,
++ * so nothing is allocated per frame, and it redraws at 30 frames per second.
++ */
++public final class DeatewHolidayEffect {
++
++    private static final int COUNT = 22;
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Path heart = new Path();
++    private static final Calendar calendar = Calendar.getInstance();
++    private static long checkedAt;
++    private static int holiday;
++
++    static {
++        heart.moveTo(0, 1);
++        heart.cubicTo(-1.8f, -0.1f, -0.8f, -1.4f, 0, -0.45f);
++        heart.cubicTo(0.8f, -1.4f, 1.8f, -0.1f, 0, 1);
++    }
++
++    private DeatewHolidayEffect() {
++    }
++
++    /** 0 none, 1 New Year and Christmas, 2 Valentine's day, 3 8th of March, 4 Halloween. */
++    private static int today() {
++        final long now = SystemClock.elapsedRealtime();
++        if (checkedAt == 0 || now - checkedAt > 60_000) {
++            checkedAt = now;
++            calendar.setTimeInMillis(System.currentTimeMillis());
++            final int month = calendar.get(Calendar.MONTH) + 1;
++            final int day = calendar.get(Calendar.DAY_OF_MONTH);
++            holiday = month == 12 && day >= 20 || month == 1 && day <= 10 ? 1
++                    : month == 2 && day == 14 ? 2
++                    : month == 3 && day == 8 ? 3
++                    : month == 10 && day == 31 ? 4 : 0;
++        }
++        return holiday;
++    }
++
++    public static boolean draw(View view, Canvas canvas) {
++        final int type = today();
++        if (type == 0) {
++            return false;
++        }
++        final float time = (SystemClock.elapsedRealtime() % 600_000) / 1000f;
++        final int width = view.getMeasuredWidth();
++        final int height = view.getMeasuredHeight();
++        for (int i = 0; i < COUNT; i++) {
++            final float fall = (time * (0.12f + 0.03f * (i % 4)) + i * 0.137f) % 1f;
++            final float x = ((i * 0.618f) % 1f) * width + (float) Math.sin(time + i) * AndroidUtilities.dp(6);
++            final float y = fall * height;
++            final float size = AndroidUtilities.dp(2 + i % 3);
++            paint.setColor(type == 1 ? 0xFFFFFFFF : type == 2 ? 0xFFFF5C8A : type == 3 ? 0xFFFFA6C9 : 0xFFFF8A1F);
++            paint.setAlpha((int) (200 * (1f - fall)));
++            if (type == 2) {
++                canvas.save();
++                canvas.translate(x, y);
++                canvas.scale(size * 1.4f, size * 1.4f);
++                canvas.drawPath(heart, paint);
++                canvas.restore();
++            } else {
++                canvas.drawCircle(x, y, size, paint);
++            }
++        }
++        view.postInvalidateDelayed(33);
++        return true;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index fc5d17110..de1ff1810 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -4163,6 +4163,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                     audioPlayer.preparePlayer(uri, "other");
+                     isStreamingCurrentAudio = true;
+                 }
++                com.exteragram.messenger.player.DeatewEqualizer.attach(messageObject.isMusic() && audioPlayer.player != null ? audioPlayer.player.getAudioSessionId() : 0);
+                 if (messageObject.isVoice()) {
+                     String name = messageObject.getFileName();
+                     if (name != null && messageObject.getDuration() >= 5 * 60) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+index 6bf1e6f32..bdb705246 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/ActionBar.java
+@@ -3137,6 +3137,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
+         if (parentFragment != null && parentFragment.getParentLayout() != null && parentFragment.getParentLayout().isActionBarInCrossfade()) {
+             return false;
+         }
++        if (supportsHolidayImage && !titleOverlayShown && com.exteragram.messenger.ExteraConfig.getDeatewHolidayEffects()
++                && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)
++                && com.exteragram.messenger.utils.ui.DeatewHolidayEffect.draw(this, canvas)) {
++            return true;
++        }
+         if (!supportsHolidayImage || titleOverlayShown || LocaleController.isRTL || !Theme.canStartHolidayAnimation()) {
+             return false;
+         }
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 039c14307..c702bc68e 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1801,4 +1801,12 @@
+     <string name="DeatewDesignWave">Неон-волна</string>
+     <string name="DeatewDesignCover">Большая обложка</string>
+     <string name="DeatewDesignOrbit">Орбита</string>
++    <string name="DeatewEqOff">Выключен</string>
++    <string name="DeatewEqualizer">Эквалайзер</string>
++    <string name="DeatewEqBass">Бас</string>
++    <string name="DeatewEqVocal">Вокал</string>
++    <string name="DeatewEqTreble">Высокие</string>
++    <string name="DeatewEqNight">Ночь</string>
++    <string name="DeatewHolidays">Праздничные эффекты</string>
++    <string name="DeatewHolidaysInfo">Снег, сердечки и лепестки в шапке по праздникам.</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 0e9e2df01..c6c7c952c 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1847,4 +1847,12 @@
+     <string name="DeatewDesignWave">Neon wave</string>
+     <string name="DeatewDesignCover">Big cover</string>
+     <string name="DeatewDesignOrbit">Orbit</string>
++    <string name="DeatewEqOff">Off</string>
++    <string name="DeatewEqualizer">Equalizer</string>
++    <string name="DeatewEqBass">Bass</string>
++    <string name="DeatewEqVocal">Vocal</string>
++    <string name="DeatewEqTreble">Treble</string>
++    <string name="DeatewEqNight">Night</string>
++    <string name="DeatewHolidays">Holiday effects</string>
++    <string name="DeatewHolidaysInfo">Snow, hearts and petals in the top bar around holidays.</string>
+ </resources>
