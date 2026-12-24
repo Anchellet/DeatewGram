@@ -1,0 +1,200 @@
+diff --git a/TMessagesProj/src/main/assets/deatew/README.txt b/TMessagesProj/src/main/assets/deatew/README.txt
+new file mode 100644
+index 000000000..01d3accc9
+--- /dev/null
++++ b/TMessagesProj/src/main/assets/deatew/README.txt
+@@ -0,0 +1,3 @@
++Icons of the support screen. Put square PNG files here:
++ton_wallet.png - Gram Wallet
++mbank.png      - M-Belarusbank
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
+index df2432b83..f71d7ac51 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
+@@ -250,6 +250,23 @@ public class PlayerQueueView extends FrameLayout {
+                 }
+             }
+         });
++        // drum effect: rows away from the middle tilt back, shrink and fade, like on a wheel
++        listView.getViewTreeObserver().addOnPreDrawListener(() -> {
++            final float half = listView.getHeight() / 2f;
++            for (int i = 0, n = listView.getChildCount(); i < n && half > 0; i++) {
++                final View child = listView.getChildAt(i);
++                final float offset = (child.getTop() + child.getTranslationY() + child.getHeight() / 2f - half) / half;
++                final float t = Math.min(1f, Math.max(0f, Math.abs(offset) - 0.15f) / 0.85f);
++                child.setCameraDistance(child.getResources().getDisplayMetrics().density * 6000);
++                child.setPivotX(child.getWidth() / 2f);
++                child.setPivotY(child.getHeight() / 2f);
++                child.setRotationX(-Math.signum(offset) * 62f * t);
++                child.setScaleX(1f - 0.22f * t * t);
++                child.setScaleY(1f - 0.12f * t * t);
++                child.setAlpha(1f - 0.6f * t * t);
++            }
++            return true;
++        });
+         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 0, HEADER_HEIGHT_DP + LIST_GAP_DP, 0, 0));
+ 
+         emptyView = new TextView(context);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+index 0bedea94e..5056ba4b2 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSupportActivity.kt
+@@ -2,6 +2,15 @@ package com.exteragram.messenger.preferences
+ 
+ import android.animation.ValueAnimator
+ import android.content.Context
++import android.graphics.BitmapFactory
++import android.graphics.Outline
++import android.view.ViewOutlineProvider
++import android.widget.ImageView
++import org.telegram.ui.ActionBar.Theme
++import org.telegram.ui.Components.Premium.GLIcon.GLIconRenderer
++import org.telegram.ui.Components.Premium.GLIcon.GLIconTextureView
++import org.telegram.ui.Components.Premium.GLIcon.Icon3D
++import org.telegram.ui.Stars.StarsIntroActivity
+ import android.graphics.Canvas
+ import android.graphics.LinearGradient
+ import android.graphics.Paint
+@@ -36,6 +45,8 @@ private const val GIFTS = "Anchellet"
+ /** "Support the project": an animated neon screen with the ways to say thank you. */
+ class DeatewSupportActivity : BaseFragment() {
+ 
++    private var star: GLIconTextureView? = null
++
+     override fun createView(context: Context): View {
+         actionBar.setBackButtonImage(R.drawable.ic_ab_back)
+         actionBar.setTitle(getString(R.string.DeatewSupport))
+@@ -58,13 +69,19 @@ class DeatewSupportActivity : BaseFragment() {
+         list.addView(text(context, getString(R.string.DeatewSupportTitle), 22f, -1, true))
+         list.addView(text(context, getString(R.string.DeatewSupportSubtitle), 14f, 0xB3FFFFFF.toInt()))
+ 
+-        card(context, list, 0, "💎  " + getString(R.string.DeatewSupportTon), TON,
+-            getString(R.string.DeatewSupportOpenWallet) to { Browser.openUrl(parentActivity, "ton://transfer/$TON") },
+-            getString(R.string.DeatewSupportCopy) to { copy(TON) })
+-        card(context, list, 1, "💳  " + getString(R.string.DeatewSupportCard), CARD.chunked(4).joinToString("  "),
+-            getString(R.string.DeatewSupportCopy) to { copy(CARD) })
+-        card(context, list, 2, "🎁  " + getString(R.string.DeatewSupportGifts), "@$GIFTS",
+-            getString(R.string.DeatewSupportOpenProfile) to { messagesController.openByUserName(GIFTS, this, 1) })
++        val tiles = LinearLayout(context)
++        tiles.addView(
++            tile(context, 0, "ton_wallet.png", "💎", getString(R.string.DeatewSupportTon), TON.take(6) + "…" + TON.takeLast(6), TON) {
++                Browser.openUrl(parentActivity, "ton://transfer/$TON")
++            },
++            LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 0, 0, 0, 0)
++        )
++        tiles.addView(
++            tile(context, 1, "mbank.png", "💳", getString(R.string.DeatewSupportCard), "•••• " + CARD.takeLast(4), CARD) { copy(CARD) },
++            LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 10, 0, 0, 0)
++        )
++        list.addView(tiles, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 18f, 0f, 0f))
++        list.addView(giftTile(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 12f, 0f, 0f))
+ 
+         root.addView(ScrollView(context).apply { addView(list) })
+         fragmentView = root
+@@ -92,32 +109,83 @@ class DeatewSupportActivity : BaseFragment() {
+             if (stroke != 0) setStroke(dp(1f), stroke)
+         }
+ 
+-    private fun card(context: Context, list: LinearLayout, index: Int, title: String, value: String, vararg actions: Pair<String, () -> Unit>) {
+-        val box = LinearLayout(context).apply {
+-            orientation = LinearLayout.VERTICAL
+-            background = rounded(intArrayOf(0x40B56CFF, 0x1A22D3EE), 22f, 0x66B56CFF)
+-            setPadding(dp(16f), dp(14f), dp(16f), dp(14f))
+-        }
+-        box.addView(text(context, title, 16f, -1, true).apply { gravity = Gravity.START })
+-        box.addView(text(context, value, 15f, 0xFF7DF9FF.toInt()).apply {
+-            gravity = Gravity.START
+-            typeface = Typeface.MONOSPACE
+-        })
+-        val row = LinearLayout(context)
+-        actions.forEachIndexed { i, (label, action) ->
+-            val button = text(context, label, 14f, -1, true).apply {
+-                background = rounded(intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt()), 14f)
+-                setPadding(0, dp(10f), 0, dp(10f))
+-                setOnClickListener { action() }
++    private fun box(context: Context, index: Int) = LinearLayout(context).apply {
++        orientation = LinearLayout.VERTICAL
++        gravity = Gravity.CENTER_HORIZONTAL
++        background = rounded(intArrayOf(0x40B56CFF, 0x1A22D3EE), 24f, 0x66B56CFF)
++        setPadding(dp(12f), dp(16f), dp(12f), dp(12f))
++        alpha = 0f
++        translationY = dp(40f).toFloat()
++        animate().alpha(1f).translationY(0f).setStartDelay(150L * index).setDuration(450L).start()
++    }
++
++    private fun button(context: Context, label: String, action: () -> Unit) = text(context, label, 14f, -1, true).apply {
++        background = rounded(intArrayOf(0xFF8B5CF6.toInt(), 0xFFEC4899.toInt()), 14f)
++        setPadding(0, dp(10f), 0, dp(10f))
++        setOnClickListener { action() }
++    }
++
++    /** The picture from assets/deatew/, or the emoji until such a file is added. */
++    private fun icon(context: Context, file: String, fallback: String): View {
++        val bitmap = runCatching { context.assets.open("deatew/$file").use { BitmapFactory.decodeStream(it) } }.getOrNull()
++            ?: return text(context, fallback, 40f, -1)
++        return ImageView(context).apply {
++            setImageBitmap(bitmap)
++            scaleType = ImageView.ScaleType.CENTER_CROP
++            outlineProvider = object : ViewOutlineProvider() {
++                override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, dp(18f).toFloat())
+             }
+-            row.addView(button, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, if (i == 0) 0 else 8, 0, 0, 0))
++            clipToOutline = true
+         }
+-        box.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 10f, 0f, 0f))
+-        list.addView(box, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 14f, 0f, 0f))
++    }
++
++    private fun tile(context: Context, index: Int, file: String, fallback: String, title: String, shown: String, value: String, open: () -> Unit): View {
++        val box = box(context, index)
++        val picture = icon(context, file, fallback)
++        box.addView(picture, LayoutHelper.createLinear(72, 72))
++        box.addView(text(context, title, 15f, -1, true))
++        box.addView(text(context, shown, 12f, 0xFF7DF9FF.toInt()).apply { typeface = Typeface.MONOSPACE })
++        box.addView(button(context, getString(R.string.DeatewSupportCopy)) { copy(value) },
++            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f))
++        box.setOnClickListener {
++            picture.animate().scaleX(1.18f).scaleY(1.18f).setDuration(140L).withEndAction {
++                picture.animate().scaleX(1f).scaleY(1f).setDuration(220L).start()
++                open()
++            }.start()
++        }
++        return box
++    }
++
++    /** The golden Telegram star: idles by itself and spins when the tile is touched. */
++    private fun giftTile(context: Context): View {
++        val box = box(context, 2)
++        val stage = FrameLayout(context)
++        val particles = StarsIntroActivity.makeParticlesView(context, 40, 0)
++        stage.addView(particles, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT.toFloat()))
++        val view = GLIconTextureView(context, GLIconRenderer.DIALOG_STYLE, Icon3D.TYPE_GOLDEN_STAR)
++        view.mRenderer.colorKey1 = Theme.key_starsGradient1
++        view.mRenderer.colorKey2 = Theme.key_starsGradient2
++        view.mRenderer.updateColors()
++        view.setStarParticlesView(particles)
++        star = view
++        stage.addView(view, LayoutHelper.createFrame(150, 150, Gravity.CENTER))
++        box.addView(stage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 160))
++        box.addView(text(context, getString(R.string.DeatewSupportGifts), 16f, -1, true))
++        box.addView(text(context, "@$GIFTS", 13f, 0xFF7DF9FF.toInt()))
++        box.addView(button(context, getString(R.string.DeatewSupportOpenProfile)) { messagesController.openByUserName(GIFTS, this, 1) },
++            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f))
++        box.setOnClickListener { view.startEnterAnimation(-360, 0) }
++        return box
++    }
++
++    override fun onPause() {
++        super.onPause()
++        star?.setPaused(true)
++    }
+ 
+-        box.alpha = 0f
+-        box.translationY = dp(40f).toFloat()
+-        box.animate().alpha(1f).translationY(0f).setStartDelay(150L * index).setDuration(450L).start()
++    override fun onResume() {
++        super.onResume()
++        star?.setPaused(false)
+     }
+ 
+     /** A view that redraws with a phase going from 0 to 1, only while it is on screen. */

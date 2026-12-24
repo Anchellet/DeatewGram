@@ -1,0 +1,842 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index a269cdd9b..db83f095e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -320,6 +320,10 @@ var deatewFavorites by StringPref("")
+ var downloadsWifiOnly by BooleanPref(false)
+ var deatewPlayerDesign by IntegerPref(1) // 1 vinyl, 2 wave, 3 cover, 4 orbit
+ var deatewEqualizer by IntegerPref(0)
++var deatewFadeSeconds by IntegerPref(0) // 0 off, otherwise seconds
++var deatewCapsule by BooleanPref(true)
++var deatewBubbleShape by IntegerPref(0)
++var deatewSendAnimation by IntegerPref(0)
+ var deatewHolidayEffects by BooleanPref(true)
+ 
+ // -------------------------------------------------------------- v31 additions
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java
+new file mode 100644
+index 000000000..35fc3d448
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java
+@@ -0,0 +1,155 @@
++package com.exteragram.messenger.player;
++
++import android.content.Context;
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.Matrix;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.os.SystemClock;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewConfiguration;
++
++import com.exteragram.messenger.ExteraConfig;
++import com.exteragram.messenger.player.ui.DeatewPlayerStyles;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.MediaController;
++import org.telegram.messenger.MessageObject;
++import org.telegram.messenger.SharedConfig;
++import org.telegram.messenger.audioinfo.AudioInfo;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.LaunchActivity;
++
++/** A small draggable record that floats over the app while music plays. A tap opens the player. */
++public class DeatewCapsuleView extends View {
++
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++    private final Matrix matrix = new Matrix();
++    private Bitmap cover;
++    private BitmapShader shader;
++    private float angle, downX, downY, startX, startY;
++    private long lastFrame;
++    private boolean shown, dragging;
++
++    private final Runnable check = new Runnable() {
++        @Override
++        public void run() {
++            final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++            final boolean show = ExteraConfig.getDeatewCapsule() && playing != null && playing.isMusic()
++                    && !SharedConfig.appLocked && !PlayerLauncher.isShowing();
++            if (show != shown) {
++                shown = show;
++                invalidate();
++            }
++            if (show) {
++                invalidate();
++            }
++            postDelayed(this, 500);
++        }
++    };
++
++    public DeatewCapsuleView(Context context) {
++        super(context);
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        post(check);
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        removeCallbacks(check);
++        super.onDetachedFromWindow();
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        if (!shown) {
++            return;
++        }
++        final boolean playing = !MediaController.getInstance().isMessagePaused();
++        final long now = SystemClock.uptimeMillis();
++        if (playing) {
++            angle = (angle + Math.min(64, now - lastFrame) * 0.045f) % 360f;
++            postInvalidateDelayed(33);
++        }
++        lastFrame = now;
++
++        final float cx = getWidth() / 2f, cy = getHeight() / 2f, r = getWidth() / 2f - AndroidUtilities.dp(2);
++        final int accent = DeatewPlayerStyles.seed(DeatewPlayerStyles.current());
++        paint.setShader(null);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(0xF0100B18);
++        canvas.drawCircle(cx, cy, r, paint);
++
++        final AudioInfo info = MediaController.getInstance().getAudioInfo();
++        final Bitmap art = info != null ? info.getSmallCover() : null;
++        if (art != cover) {
++            cover = art;
++            shader = art == null ? null : new BitmapShader(art, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
++        }
++        canvas.save();
++        canvas.rotate(angle, cx, cy);
++        if (shader != null) {
++            final float scale = r * 1.7f / Math.min(cover.getWidth(), cover.getHeight());
++            matrix.setScale(scale, scale);
++            matrix.postTranslate(cx - cover.getWidth() * scale / 2f, cy - cover.getHeight() * scale / 2f);
++            shader.setLocalMatrix(matrix);
++            paint.setShader(shader);
++            paint.setColor(0xFFFFFFFF);
++            canvas.drawCircle(cx, cy, r * 0.8f, paint);
++            paint.setShader(null);
++        } else {
++            paint.setColor(accent);
++            canvas.drawCircle(cx, cy, r * 0.4f, paint);
++            paint.setColor(0xFFFFFFFF);
++            canvas.drawCircle(cx, cy - r * 0.62f, r * 0.1f, paint);
++        }
++        canvas.restore();
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(AndroidUtilities.dp(2));
++        paint.setColor(accent);
++        canvas.drawCircle(cx, cy, r, paint);
++    }
++
++    @Override
++    public boolean onTouchEvent(MotionEvent event) {
++        if (!shown) {
++            return false;
++        }
++        switch (event.getActionMasked()) {
++            case MotionEvent.ACTION_DOWN:
++                downX = event.getRawX();
++                downY = event.getRawY();
++                startX = getTranslationX();
++                startY = getTranslationY();
++                dragging = false;
++                return true;
++            case MotionEvent.ACTION_MOVE:
++                final float dx = event.getRawX() - downX, dy = event.getRawY() - downY;
++                dragging |= Math.hypot(dx, dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop();
++                if (dragging && getParent() instanceof View) {
++                    final View parent = (View) getParent();
++                    setTranslationX(Math.max(-getLeft(), Math.min(parent.getWidth() - getRight(), startX + dx)));
++                    setTranslationY(Math.max(-getTop(), Math.min(parent.getHeight() - getBottom(), startY + dy)));
++                }
++                return true;
++            case MotionEvent.ACTION_UP:
++                if (!dragging) {
++                    final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
++                    if (fragment != null && fragment.getParentActivity() != null) {
++                        fragment.showDialog(PlayerLauncher.create(fragment.getParentActivity(), null));
++                    }
++                }
++                return true;
++            default:
++                return true;
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewNowPlayingCard.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewNowPlayingCard.java
+new file mode 100644
+index 000000000..92b39848b
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewNowPlayingCard.java
+@@ -0,0 +1,111 @@
++package com.exteragram.messenger.player;
++
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.Bitmap;
++import android.graphics.BitmapShader;
++import android.graphics.Canvas;
++import android.graphics.Matrix;
++import android.graphics.Paint;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.net.Uri;
++import android.text.TextPaint;
++import android.text.TextUtils;
++
++import androidx.core.content.FileProvider;
++
++import com.exteragram.messenger.player.ui.DeatewPlayerStyles;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.FileLoader;
++import org.telegram.messenger.FileLog;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.MediaController;
++import org.telegram.messenger.MessageObject;
++import org.telegram.messenger.R;
++import org.telegram.messenger.audioinfo.AudioInfo;
++
++import java.io.File;
++import java.io.FileOutputStream;
++
++/** Draws a "Now playing" picture for the current track and offers to share it. */
++public final class DeatewNowPlayingCard {
++
++    private static final int WIDTH = 1080;
++    private static final int HEIGHT = 1350;
++
++    private DeatewNowPlayingCard() {
++    }
++
++    public static void share(Context context, MessageObject message) {
++        if (message == null) {
++            return;
++        }
++        try {
++            final int style = DeatewPlayerStyles.current();
++            final int accent = DeatewPlayerStyles.seed(style);
++            final Bitmap card = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
++            final Canvas canvas = new Canvas(card);
++            canvas.drawColor(0xFF100B18);
++            DeatewPlayerStyles.drawPattern(canvas, new RectF(0, 0, WIDTH, HEIGHT), style);
++
++            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
++            final RectF art = new RectF(140, 130, 940, 930);
++            final AudioInfo info = MediaController.getInstance().getAudioInfo();
++            final Bitmap cover = info != null ? info.getCover() : null;
++            if (cover != null) {
++                final BitmapShader shader = new BitmapShader(cover, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
++                final float scale = Math.max(art.width() / cover.getWidth(), art.height() / cover.getHeight());
++                final Matrix matrix = new Matrix();
++                matrix.setScale(scale, scale);
++                matrix.postTranslate(art.centerX() - cover.getWidth() * scale / 2f, art.centerY() - cover.getHeight() * scale / 2f);
++                shader.setLocalMatrix(matrix);
++                paint.setShader(shader);
++                canvas.drawRoundRect(art, 56, 56, paint);
++                paint.setShader(null);
++            } else {
++                paint.setColor(0xFF08060A);
++                canvas.drawCircle(art.centerX(), art.centerY(), art.width() / 2f, paint);
++                paint.setColor(accent);
++                canvas.drawCircle(art.centerX(), art.centerY(), art.width() / 5f, paint);
++            }
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(5);
++            paint.setColor(accent);
++            final RectF frame = new RectF(art);
++            frame.inset(-26, -26);
++            canvas.drawRoundRect(frame, 76, 76, paint);
++
++            line(canvas, LocaleController.getString(R.string.DeatewNowPlaying), 1040, 36, accent);
++            line(canvas, message.getMusicTitle(), 1140, 68, 0xFFFFFFFF);
++            line(canvas, message.getMusicAuthor(), 1220, 46, 0xB3FFFFFF);
++
++            final File file = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "now_playing.jpg");
++            try (FileOutputStream out = new FileOutputStream(file)) {
++                card.compress(Bitmap.CompressFormat.JPEG, 92, out);
++            }
++            card.recycle();
++            final Uri uri = FileProvider.getUriForFile(context, ApplicationLoader.getApplicationId() + ".provider", file);
++            final Intent send = new Intent(Intent.ACTION_SEND)
++                    .setType("image/jpeg")
++                    .putExtra(Intent.EXTRA_STREAM, uri)
++                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
++            context.startActivity(Intent.createChooser(send, LocaleController.getString(R.string.DeatewNowPlayingShare))
++                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++    }
++
++    private static void line(Canvas canvas, String value, float y, float size, int color) {
++        final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++        paint.setTextSize(size);
++        paint.setColor(color);
++        paint.setTextAlign(Paint.Align.CENTER);
++        paint.setTypeface(AndroidUtilities.bold());
++        final CharSequence text = TextUtils.ellipsize(value == null ? "" : value, paint, WIDTH - 120, TextUtils.TruncateAt.END);
++        canvas.drawText(text, 0, text.length(), WIDTH / 2f, y, paint);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+index 46501f70e..13134483b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+@@ -1219,6 +1219,10 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
+                 o.getLast().setRightIcon(R.drawable.msg_arrowright);
+             }
+         }
++        o.addIf(!serviceTrack && !noforwards, R.drawable.msg_share, getString(R.string.DeatewNowPlayingShare), () -> {
++            o.dismiss();
++            DeatewNowPlayingCard.share(getContext(), messageObject);
++        });
+         o.add(R.drawable.msg_settings, getString(R.string.PlayerSettings), () -> {
+             o.dismiss();
+             openSettings();
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+index 600b48535..a94fd63b1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPlayerActivity.kt
+@@ -15,6 +15,7 @@
+ package com.exteragram.messenger.preferences
+ 
+ import com.exteragram.messenger.player.DeatewEqualizer
++import org.telegram.messenger.LocaleController.formatString
+ import android.content.Context
+ import android.view.View
+ import com.exteragram.messenger.*
+@@ -28,7 +29,7 @@ import java.util.ArrayList
+ class DeatewPlayerActivity : BasePreferencesActivity() {
+ 
+     enum class PlayerItem {
+-        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI, DESIGN, EQUALIZER;
++        PRESET, COVER, RING, CENTER, AUTHOR, REPEAT, GLOW, MINI, DESIGN, EQUALIZER, FADE;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -60,6 +61,11 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+         getString(R.string.DeatewEqTreble), getString(R.string.DeatewEqNight)
+     )
+ 
++    private fun fades(): Array<CharSequence> = arrayOf(
++        getString(R.string.DeatewEqOff), formatString(R.string.DeatewSeconds, 2), formatString(R.string.DeatewSeconds, 4),
++        formatString(R.string.DeatewSeconds, 6)
++    )
++
+     private fun applyPreset(index: Int) {
+         playerCover = if (index == 0) 0 else 2
+         playerRing = index == 2
+@@ -79,6 +85,7 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+         preview?.let { items.add(UItem.asCustomShadow(it, DeatewPlayerPreview.HEIGHT_DP)) }
+         items.add(uButton(PlayerItem.DESIGN, getString(R.string.DeatewDesign), value = designs()[(deatewPlayerDesign - 1).coerceIn(0, 3)]))
+         items.add(uButton(PlayerItem.EQUALIZER, getString(R.string.DeatewEqualizer), value = equalizers()[deatewEqualizer.coerceIn(0, 4)]))
++        items.add(uButton(PlayerItem.FADE, getString(R.string.DeatewFade), value = fades()[(deatewFadeSeconds / 2).coerceIn(0, 3)]))
+         items.add(UItem.asShadow(getString(R.string.DeatewDesignInfo)))
+         items.add(uButton(PlayerItem.PRESET, getString(R.string.DeatewPreset)))
+         items.add(uButton(PlayerItem.COVER, getString(R.string.DeatewCover), value = covers()[playerCover.coerceIn(0, 2)]))
+@@ -103,6 +110,10 @@ class DeatewPlayerActivity : BasePreferencesActivity() {
+                 DeatewEqualizer.apply()
+                 redraw()
+             }
++            PlayerItem.FADE -> showListDialog(item, fades(), getString(R.string.DeatewFade), (deatewFadeSeconds / 2).coerceIn(0, 3)) {
++                deatewFadeSeconds = it * 2
++                redraw()
++            }
+             PlayerItem.PRESET -> showListDialog(item, presets(), getString(R.string.DeatewPreset), -1) {
+                 applyPreset(it)
+                 redraw()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 7dd7c9d78..08f7f9a59 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -19,6 +19,9 @@ import android.content.Context
+ import android.content.Intent
+ import java.io.File
+ import com.exteragram.messenger.deatewHolidayEffects
++import com.exteragram.messenger.deatewCapsule
++import com.exteragram.messenger.deatewBubbleShape
++import com.exteragram.messenger.deatewSendAnimation
+ import org.telegram.messenger.FileLoader
+ import org.telegram.ui.ActionBar.AlertDialog
+ import android.view.View
+@@ -83,6 +86,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val importId = 502
+     private val supportId = 503
+     private val holidayId = 504
++    private val capsuleId = 505
++    private val bubbleId = 506
++    private val sendId = 507
+     private val importRequest = 5102
+     private var favorites: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+@@ -258,6 +264,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
+         items.add(UItem.asCheck(holidayId, getString(R.string.DeatewHolidays)).setChecked(deatewHolidayEffects))
+         items.add(UItem.asShadow(getString(R.string.DeatewHolidaysInfo)))
++        items.add(UItem.asCheck(capsuleId, getString(R.string.DeatewCapsule)).setChecked(deatewCapsule))
++        items.add(uButton(bubbleId, getString(R.string.DeatewBubbleShape), R.drawable.msg_message, searchable = false))
++        items.add(uButton(sendId, getString(R.string.DeatewSendAnimation), R.drawable.msg_send, searchable = false))
+         items.add(uButton(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, searchable = false))
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+@@ -287,6 +296,19 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             listView.adapter.update(true)
+             return
+         }
++        if (item.id == capsuleId) {
++            deatewCapsule = !deatewCapsule
++            listView.adapter.update(true)
++            return
++        }
++        if (item.id == bubbleId) {
++            choose(R.string.DeatewBubbleShape, intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewShapeCapsule, R.string.DeatewShapeSquare, R.string.DeatewShapeSharp), deatewBubbleShape) { deatewBubbleShape = it }
++            return
++        }
++        if (item.id == sendId) {
++            choose(R.string.DeatewSendAnimation, intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewSendBounce, R.string.DeatewSendSlide, R.string.DeatewSendFlip), deatewSendAnimation) { deatewSendAnimation = it }
++            return
++        }
+         if (item.id == supportId) {
+             presentFragment(DeatewSupportActivity())
+             return
+@@ -353,6 +375,12 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         )
+     }
+ 
++    private fun choose(title: Int, names: IntArray, selected: Int, apply: (Int) -> Unit) {
++        val activity = parentActivity ?: return
++        val items = Array<CharSequence>(names.size) { (if (it == selected) "✓ " else "") + getString(names[it]) }
++        showDialog(AlertDialog.Builder(activity).setTitle(getString(title)).setItems(items) { _, which -> apply(which) }.create())
++    }
++
+     private fun showPresetDialog() {
+         val options = arrayOf<CharSequence>(
+             getString(R.string.DeatewPresetNormal),
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewChatStyle.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewChatStyle.java
+new file mode 100644
+index 000000000..b26acbd3f
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewChatStyle.java
+@@ -0,0 +1,68 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.animation.AnimatorSet;
++import android.animation.ObjectAnimator;
++import android.view.View;
++import android.view.animation.OvershootInterpolator;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.AndroidUtilities;
++
++/** Bubble shapes and animations of sent messages. */
++public final class DeatewChatStyle {
++
++    private DeatewChatStyle() {
++    }
++
++    /** Corner radius for the chosen shape; 0 keeps the value from the chat settings. */
++    public static int radius(int usual) {
++        switch (ExteraConfig.getDeatewBubbleShape()) {
++            case 1:
++                return AndroidUtilities.dp(22); // capsule
++            case 2:
++                return AndroidUtilities.dp(3); // square
++            case 3:
++                return AndroidUtilities.dp(18); // soft with sharp joints
++            default:
++                return usual;
++        }
++    }
++
++    public static int nearRadius(int usual) {
++        switch (ExteraConfig.getDeatewBubbleShape()) {
++            case 1:
++                return AndroidUtilities.dp(12);
++            case 2:
++            case 3:
++                return AndroidUtilities.dp(2);
++            default:
++                return usual;
++        }
++    }
++
++    public static boolean customSendAnimation() {
++        return ExteraConfig.getDeatewSendAnimation() > 0;
++    }
++
++    public static void animateSent(View view) {
++        final int kind = ExteraConfig.getDeatewSendAnimation();
++        if (kind <= 0) {
++            return;
++        }
++        final AnimatorSet set = new AnimatorSet();
++        if (kind == 2) { // slides in from the side
++            set.play(ObjectAnimator.ofFloat(view, View.TRANSLATION_X, AndroidUtilities.dp(160), 0f));
++        } else { // 1 bounce, 3 flip
++            final float from = kind == 1 ? 0.6f : 0f;
++            view.setPivotX(view.getMeasuredWidth() * 0.85f);
++            view.setPivotY(view.getMeasuredHeight() / 2f);
++            set.playTogether(
++                    ObjectAnimator.ofFloat(view, View.SCALE_X, from, 1f),
++                    ObjectAnimator.ofFloat(view, View.SCALE_Y, kind == 1 ? from : 1f, 1f));
++        }
++        set.setDuration(380);
++        set.setInterpolator(new OvershootInterpolator(1.4f));
++        set.start();
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java
+new file mode 100644
+index 000000000..d8619fc0a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java
+@@ -0,0 +1,102 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.os.SystemClock;
++import android.view.View;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.LiteMode;
++
++/**
++ * An animated layer over the chat background, chosen separately for every chat.
++ * Positions come from the clock, nothing is allocated per frame, 30 frames per second.
++ */
++public class DeatewLiveWallpaperView extends View {
++
++    public static final int COUNT_OF_KINDS = 5; // none, stars, bubbles, petals, waves
++
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Path path = new Path();
++    private final RectF rect = new RectF();
++    private final String key;
++    private int kind;
++
++    public DeatewLiveWallpaperView(Context context, int account, long dialogId) {
++        super(context);
++        key = account + "_" + dialogId;
++        kind = preferences().getInt(key, 0);
++    }
++
++    private static SharedPreferences preferences() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_wallpapers", Context.MODE_PRIVATE);
++    }
++
++    public int getKind() {
++        return kind;
++    }
++
++    public void setKind(int value) {
++        kind = value;
++        preferences().edit().putInt(key, value).apply();
++        invalidate();
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        if (kind <= 0 || kind >= COUNT_OF_KINDS || !LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
++            return;
++        }
++        final float time = (SystemClock.elapsedRealtime() % 3_600_000) / 1000f;
++        final int w = getWidth(), h = getHeight();
++        if (kind == 4) {
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(AndroidUtilities.dp(2));
++            for (int i = 0; i < 4; i++) {
++                final float base = h * (0.2f + 0.2f * i);
++                path.rewind();
++                path.moveTo(0, base);
++                for (int x = 0; x <= w + 24; x += 24) {
++                    path.lineTo(x, base + (float) Math.sin(x / (w / 6f) + time * (0.5f + 0.15f * i) + i) * AndroidUtilities.dp(18));
++                }
++                paint.setColor(i % 2 == 0 ? 0x55B56CFF : 0x5522D3EE);
++                canvas.drawPath(path, paint);
++            }
++        } else {
++            paint.setStyle(kind == 2 ? Paint.Style.STROKE : Paint.Style.FILL);
++            paint.setStrokeWidth(AndroidUtilities.dp(1.5f));
++            for (int i = 0; i < 28; i++) {
++                float x = ((i * 0.618f) % 1f) * w;
++                float y = ((i * 0.381f) % 1f) * h;
++                float size = AndroidUtilities.dp(1.5f + i % 3);
++                if (kind == 1) { // twinkling stars
++                    final float glow = 0.5f + 0.5f * (float) Math.sin(time * (1f + (i % 5) * 0.3f) + i);
++                    paint.setColor(0xFFFFFFFF);
++                    paint.setAlpha((int) (40 + 160 * glow));
++                    canvas.drawCircle(x, y, size * (0.6f + 0.4f * glow), paint);
++                    continue;
++                }
++                final float move = (time * (0.03f + 0.008f * (i % 4)) + i * 0.137f) % 1f;
++                x += (float) Math.sin(time * 0.8f + i) * AndroidUtilities.dp(14);
++                if (kind == 2) { // bubbles rise
++                    paint.setColor(0x6622D3EE);
++                    canvas.drawCircle(x, h * (1f - move), size * 3, paint);
++                } else { // petals fall
++                    y = h * move;
++                    paint.setColor(0x80FF9EC4);
++                    canvas.save();
++                    canvas.rotate(time * 40 + i * 47, x, y);
++                    rect.set(x - size * 2.4f, y - size, x + size * 2.4f, y + size);
++                    canvas.drawOval(rect, paint);
++                    canvas.restore();
++                }
++            }
++        }
++        postInvalidateDelayed(33);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index de1ff1810..f5ed19de8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -1661,6 +1661,21 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+         });
+     }
+ 
++    private float deatewFade = 1f;
++
++    /** Fades music in at the start of a track and out at its end. */
++    private void deatewUpdateFade(long position, long duration) {
++        float fade = 1f;
++        final long length = com.exteragram.messenger.ExteraConfig.getDeatewFadeSeconds() * 1000L;
++        if (length > 0 && duration > length * 2 && currentPlayingMessageObject != null && currentPlayingMessageObject.isMusic()) {
++            fade = Math.max(0f, Math.min(1f, Math.min(position, duration - position) / (float) length));
++        }
++        if (fade != deatewFade) {
++            deatewFade = fade;
++            setPlayerVolume();
++        }
++    }
++
+     private void setPlayerVolume() {
+         try {
+             float volume;
+@@ -1672,7 +1687,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                 volume = VOLUME_DUCK;
+             }
+             if (audioPlayer != null) {
+-                audioPlayer.setVolume(CastSync.isActive() ? 0.0f : volume * audioVolume);
++                audioPlayer.setVolume(CastSync.isActive() ? 0.0f : volume * audioVolume * deatewFade);
+             } else if (videoPlayer != null) {
+                 videoPlayer.setVolume(CastSync.isActive() ? 0.0f : volume);
+             }
+@@ -1728,6 +1743,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                                             return;
+                                         }
+                                     }
++                                    deatewUpdateFade(progress, duration);
+                                     lastProgress = progress;
+                                     currentPlayingMessageObject.audioPlayerDuration = (int) (duration / 1000);
+                                     currentPlayingMessageObject.audioProgress = value;
+@@ -4163,6 +4179,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+                     audioPlayer.preparePlayer(uri, "other");
+                     isStreamingCurrentAudio = true;
+                 }
++                deatewFade = messageObject.isMusic() && com.exteragram.messenger.ExteraConfig.getDeatewFadeSeconds() > 0 ? 0f : 1f;
+                 com.exteragram.messenger.player.DeatewEqualizer.attach(messageObject.isMusic() && audioPlayer.player != null ? audioPlayer.player.getAudioSessionId() : 0);
+                 if (messageObject.isVoice()) {
+                     String name = messageObject.getFileName();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+index 2d7d5f999..028271084 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/MessageDrawable.java
+@@ -638,8 +638,8 @@ public class MessageDrawable extends Drawable {
+             rad = dp(6);
+             nearRad = dp(6);
+         } else {
+-            rad = dp(SharedConfig.bubbleRadius);
+-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
++            rad = com.exteragram.messenger.utils.ui.DeatewChatStyle.radius(dp(SharedConfig.bubbleRadius));
++            nearRad = com.exteragram.messenger.utils.ui.DeatewChatStyle.nearRadius(dp(Math.min(6, SharedConfig.bubbleRadius)));
+         }
+         int smallRad = dp(6);
+ 
+@@ -715,8 +715,8 @@ public class MessageDrawable extends Drawable {
+     public Path makeOutlinePath() {
+         final int rad = overrideRoundRadius != 0 ? overrideRoundRadius
+                 : overrideRounding > 0 ? AndroidUtilities.lerp(dp(SharedConfig.bubbleRadius), Math.min(getBounds().width(), getBounds().height()) / 2, overrideRounding)
+-                : dp(SharedConfig.bubbleRadius);
+-        final int nearRad = overrideRoundRadius != 0 ? overrideRoundRadius : dp(Math.min(6, SharedConfig.bubbleRadius));
++                : com.exteragram.messenger.utils.ui.DeatewChatStyle.radius(dp(SharedConfig.bubbleRadius));
++        final int nearRad = overrideRoundRadius != 0 ? overrideRoundRadius : com.exteragram.messenger.utils.ui.DeatewChatStyle.nearRadius(dp(Math.min(6, SharedConfig.bubbleRadius)));
+         generatePath(outlinePath, getBounds(), dp(2), rad, dp(6), nearRad, Math.max(getBounds().top, 0), true, true, true);
+         return outlinePath;
+     }
+@@ -740,8 +740,8 @@ public class MessageDrawable extends Drawable {
+             rad = dp(6);
+             nearRad = dp(6);
+         } else {
+-            rad = dp(SharedConfig.bubbleRadius);
+-            nearRad = dp(Math.min(6, SharedConfig.bubbleRadius));
++            rad = com.exteragram.messenger.utils.ui.DeatewChatStyle.radius(dp(SharedConfig.bubbleRadius));
++            nearRad = com.exteragram.messenger.utils.ui.DeatewChatStyle.nearRadius(dp(Math.min(6, SharedConfig.bubbleRadius)));
+         }
+         int smallRad = dp(6);
+         int top = Math.max(bounds.top, 0);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 03afe807a..5c356ddd8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1917,6 +1917,23 @@ public class ChatActivity extends BaseFragment implements
+     private final static int chat_menu_search = -1;
+     private final static int chat_menu_options = -2;
+     private final static int clear_history = 15;
++    private final static int deatew_wallpaper = 9001;
++    private com.exteragram.messenger.utils.ui.DeatewLiveWallpaperView deatewWallpaper;
++
++    private void showDeatewWallpaperDialog() {
++        if (getParentActivity() == null || deatewWallpaper == null) {
++            return;
++        }
++        final CharSequence[] items = {
++                LocaleController.getString(R.string.DeatewEqOff), LocaleController.getString(R.string.DeatewWallStars),
++                LocaleController.getString(R.string.DeatewWallBubbles), LocaleController.getString(R.string.DeatewWallPetals),
++                LocaleController.getString(R.string.DeatewWallWaves)
++        };
++        showDialog(new AlertDialog.Builder(getParentActivity())
++                .setTitle(LocaleController.getString(R.string.DeatewLiveWallpaper))
++                .setItems(items, (dialog, which) -> deatewWallpaper.setKind(which))
++                .create());
++    }
+     private final static int delete_chat = 16;
+     private final static int share_contact = 17;
+     private final static int mute = 18;
+@@ -4190,6 +4207,8 @@ public class ChatActivity extends BaseFragment implements
+                             finishFragment();
+                         }
+                     }
++                } else if (id == deatew_wallpaper) {
++                    showDeatewWallpaperDialog();
+                 } else if (id == view_as_topics) {
+                     if (getUserConfig().getClientUserId() == dialog_id) {
+                         getMessagesController().setSavedViewAs(true);
+@@ -4865,6 +4884,7 @@ public class ChatActivity extends BaseFragment implements
+                 }
+             }
+ 
++            headerItem.lazilyAddSubItem(deatew_wallpaper, R.drawable.msg_background, LocaleController.getString(R.string.DeatewLiveWallpaper));
+             if (searchItem != null) {
+                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+             }
+@@ -5057,6 +5077,8 @@ public class ChatActivity extends BaseFragment implements
+         }
+         removingFromParent = false;
+         fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);
++        deatewWallpaper = new com.exteragram.messenger.utils.ui.DeatewLiveWallpaperView(context, currentAccount, dialog_id);
++        contentView.addView(deatewWallpaper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+ 
+         if (viewPositionWatcher != null) {
+             viewPositionWatcher.shutdown();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 0468006a9..2e73236cc 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -572,6 +572,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+         drawerLayoutContainer.setClipToPadding(false);
+ 
+         frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++        frameLayout.addView(new com.exteragram.messenger.player.DeatewCapsuleView(this), LayoutHelper.createFrame(58, 58, android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
+ 
+         themeSwitchSunView = new ImageView(this) {
+             @Override
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+index 0df089995..de279ecf8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/recyclerview/ChatListItemAnimator.java
+@@ -352,7 +352,7 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+         }
+         if (activity != null && chatMessageCell != null && activity.animatingMessageObjects.contains(chatMessageCell.getMessageObject())) {
+             activity.animatingMessageObjects.remove(chatMessageCell.getMessageObject());
+-            if (activity.getChatActivityEnterView().canShowMessageTransition()) {
++            if (activity.getChatActivityEnterView().canShowMessageTransition() && !com.exteragram.messenger.utils.ui.DeatewChatStyle.customSendAnimation()) {
+                 if (chatMessageCell.getMessageObject().isVoice()) {
+                     if (Math.abs(view.getTranslationY()) < view.getMeasuredHeight() * 3f) {
+                         VoiceMessageEnterTransition transition = new VoiceMessageEnterTransition(chatMessageCell, activity.getChatActivityEnterView(), recyclerListView, activity.messageEnterTransitionContainer, resourcesProvider);
+@@ -369,6 +369,9 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
+         }
+         if (chatMessageCell != null && chatMessageCell.getMessageObject() != null) {
+             com.exteragram.messenger.utils.system.GlassMotion.messageEnter(chatMessageCell, chatMessageCell.getMessageObject().isOutOwner());
++            if (chatMessageCell.getMessageObject().isOutOwner()) {
++                com.exteragram.messenger.utils.ui.DeatewChatStyle.animateSent(chatMessageCell);
++            }
+         }
+         animation.translationY(0).setDuration(getMoveDuration())
+                 .setInterpolator(translationInterpolator)
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index c702bc68e..ec329b76d 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1809,4 +1809,23 @@
+     <string name="DeatewEqNight">Ночь</string>
+     <string name="DeatewHolidays">Праздничные эффекты</string>
+     <string name="DeatewHolidaysInfo">Снег, сердечки и лепестки в шапке по праздникам.</string>
++    <string name="DeatewFade">Плавный переход треков</string>
++    <string name="DeatewSeconds">%1$d с</string>
++    <string name="DeatewNowPlaying">СЕЙЧАС СЛУШАЮ</string>
++    <string name="DeatewNowPlayingShare">Карточка «Сейчас слушаю»</string>
++    <string name="DeatewCapsule">Плавающая капсула плеера</string>
++    <string name="DeatewBubbleShape">Форма пузырей</string>
++    <string name="DeatewSendAnimation">Анимация отправки</string>
++    <string name="DeatewStyleDefault">Как обычно</string>
++    <string name="DeatewShapeCapsule">Капсула</string>
++    <string name="DeatewShapeSquare">Квадратные</string>
++    <string name="DeatewShapeSharp">Мягкие с острыми стыками</string>
++    <string name="DeatewSendBounce">Прыжок</string>
++    <string name="DeatewSendSlide">Выезд сбоку</string>
++    <string name="DeatewSendFlip">Разворот</string>
++    <string name="DeatewLiveWallpaper">Живые обои</string>
++    <string name="DeatewWallStars">Звёзды</string>
++    <string name="DeatewWallBubbles">Пузырьки</string>
++    <string name="DeatewWallPetals">Лепестки</string>
++    <string name="DeatewWallWaves">Неоновые волны</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index c6c7c952c..f92023343 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1855,4 +1855,23 @@
+     <string name="DeatewEqNight">Night</string>
+     <string name="DeatewHolidays">Holiday effects</string>
+     <string name="DeatewHolidaysInfo">Snow, hearts and petals in the top bar around holidays.</string>
++    <string name="DeatewFade">Fade between tracks</string>
++    <string name="DeatewSeconds">%1$d s</string>
++    <string name="DeatewNowPlaying">NOW PLAYING</string>
++    <string name="DeatewNowPlayingShare">Now playing card</string>
++    <string name="DeatewCapsule">Floating music capsule</string>
++    <string name="DeatewBubbleShape">Bubble shape</string>
++    <string name="DeatewSendAnimation">Send animation</string>
++    <string name="DeatewStyleDefault">Default</string>
++    <string name="DeatewShapeCapsule">Capsule</string>
++    <string name="DeatewShapeSquare">Square</string>
++    <string name="DeatewShapeSharp">Soft with sharp joints</string>
++    <string name="DeatewSendBounce">Bounce</string>
++    <string name="DeatewSendSlide">Slide in</string>
++    <string name="DeatewSendFlip">Unfold</string>
++    <string name="DeatewLiveWallpaper">Live wallpaper</string>
++    <string name="DeatewWallStars">Stars</string>
++    <string name="DeatewWallBubbles">Bubbles</string>
++    <string name="DeatewWallPetals">Petals</string>
++    <string name="DeatewWallWaves">Neon waves</string>
+ </resources>
