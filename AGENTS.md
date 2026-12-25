@@ -16,6 +16,12 @@ Read this first and open only the files your task needs. State described: patche
 - Every upload to `beta` starts a build (add `[skip ci]` to the commit message for text-only files). Success creates the pre-release `beta-<run number>`.
 - Build: `./gradlew :TMessagesProj:assembleFullArm64Debug`, package `com.anchellet.deatewgram.beta`. If you have no Android SDK, say that compilation was not checked and ask for the build log.
 
+## Added in v48
+- New installs only (`M/utils/system/DeatewFirstRun.java`): richer defaults by device class and the guide `DeatewGuide.java`. Never apply to updates.
+- Substitute phone number (local only): `M/utils/ui/DeatewPhone.java`, screen `M/preferences/DeatewPhoneActivity.java`.
+- Camera grid and timer: `M/camera/DeatewCameraTools.java`. Pinned gifts fly-in: `ui/Stars/ProfileGiftsView.java`.
+- Binary files in patches need `git diff --binary`.
+
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
 
