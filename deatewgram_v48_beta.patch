@@ -1,3 +1,802 @@
+diff --git a/TMessagesProj/src/main/assets/deatew/mbank.png b/TMessagesProj/src/main/assets/deatew/mbank.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef85795a9f89bcf95feb53c474faf3d6f74329cd
+GIT binary patch
+literal 32146
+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
+zdq<b-o{}w8%0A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
+SG2oJQ=;d=I>2H#T|NS381?+hM
+
+literal 0
+HcmV?d00001
+
+diff --git a/TMessagesProj/src/main/assets/deatew/ton_wallet.png b/TMessagesProj/src/main/assets/deatew/ton_wallet.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4415cf6815d7b5dc854326efd3928a31fb033b4
+GIT binary patch
+literal 9231
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index db83f095e..e06bbc80b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -210,7 +210,8 @@ private var configLoaded = false
+ val backupKeys: Array<BackupItem> get() = registeredKeys.toTypedArray()
+ 
+ // General
+-var translationProvider by IntegerPref(0)
++var translationProvider by IntegerPref(1) // Google: no Premium needed, translates whole chats
++var deatewSelectionTranslate by BooleanPref(true)
+ var disableNumberRounding by BooleanPref(false)
+ var formatTimeWithSeconds by BooleanPref(false)
+ var relativeLastSeen by BooleanPref(false)
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
 index e4ea11655..42ba20ae3 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
@@ -84,6 +883,207 @@ index 2baad6bcc..3e70d0d32 100644
                  val id = entry.optLong("id", 0L)
                  val name = entry.optString("username").removePrefix("@").lowercase()
                  if (id != 0L) ids[id] = badge
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java b/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java
+new file mode 100644
+index 000000000..f625e1b77
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java
+@@ -0,0 +1,180 @@
++package com.exteragram.messenger.camera;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.annotation.SuppressLint;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Paint;
++import android.graphics.drawable.GradientDrawable;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.Components.LayoutHelper;
++
++/** Extra tools of the photo camera: a rule-of-thirds grid and a self-timer. */
++public final class DeatewCameraTools {
++
++    private final View panel;
++    private final LinearLayout bar;
++    private final TextView gridButton;
++    private final TextView timerButton;
++    private final TextView counter;
++
++    private boolean grid;
++    private int delay; // seconds: 0, 3 or 10
++    private int left;
++    private boolean firing;
++    private Runnable tick;
++    private View gridView;
++
++    public DeatewCameraTools(Context context, ViewGroup container, View panel) {
++        this.panel = panel;
++        bar = new LinearLayout(context);
++        gridButton = chip(context);
++        timerButton = chip(context);
++        bar.addView(gridButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34, 0, 0, 8, 0));
++        bar.addView(timerButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34));
++        bar.setVisibility(View.GONE);
++        container.addView(bar, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 48, 0, 0));
++
++        counter = new TextView(context);
++        counter.setTextSize(96);
++        counter.setTypeface(AndroidUtilities.bold());
++        counter.setTextColor(0xffffffff);
++        counter.setShadowLayer(dp(12), 0, 0, NeonDesign.color(true));
++        counter.setVisibility(View.GONE);
++        container.addView(counter, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
++
++        gridButton.setOnClickListener(v -> {
++            grid = !grid;
++            update();
++        });
++        timerButton.setOnClickListener(v -> {
++            stop();
++            delay = delay == 0 ? 3 : delay == 3 ? 10 : 0;
++            update();
++        });
++        // the bar follows the camera controls, whatever shows or hides them
++        panel.getViewTreeObserver().addOnPreDrawListener(() -> {
++            sync();
++            return true;
++        });
++        container.getViewTreeObserver().addOnPreDrawListener(() -> {
++            sync();
++            return true;
++        });
++        update();
++    }
++
++    private void sync() {
++        final int visibility = panel.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE;
++        if (bar.getVisibility() != visibility) {
++            bar.setVisibility(visibility);
++        }
++        if (bar.getAlpha() != panel.getAlpha()) {
++            bar.setAlpha(panel.getAlpha());
++        }
++        if (visibility != View.VISIBLE) {
++            stop();
++        }
++    }
++
++    private TextView chip(Context context) {
++        final TextView view = new TextView(context);
++        view.setTextSize(13);
++        view.setTypeface(AndroidUtilities.bold());
++        view.setTextColor(0xffffffff);
++        view.setGravity(Gravity.CENTER);
++        view.setPadding(dp(14), 0, dp(14), 0);
++        return view;
++    }
++
++    private void style(TextView view, boolean on) {
++        final GradientDrawable background = new GradientDrawable();
++        background.setColor(0x66000000);
++        background.setCornerRadius(dp(17));
++        if (on) {
++            background.setStroke(dp(2), NeonDesign.color(true));
++        }
++        view.setBackground(background);
++    }
++
++    private void update() {
++        gridButton.setText("# " + LocaleController.getString(R.string.DeatewGrid));
++        timerButton.setText("⏱ " + (delay == 0 ? LocaleController.getString(R.string.DeatewTimer) : String.valueOf(delay)));
++        style(gridButton, grid);
++        style(timerButton, delay != 0);
++        if (gridView != null) {
++            gridView.setVisibility(grid ? View.VISIBLE : View.GONE);
++        }
++    }
++
++    /** The grid is drawn over the preview only, it never gets into the photo. */
++    @SuppressLint("ClickableViewAccessibility")
++    public void attachGrid(ViewGroup camera) {
++        final Paint paint = new Paint();
++        paint.setColor(0x80ffffff);
++        paint.setStrokeWidth(dp(1));
++        gridView = new View(camera.getContext()) {
++            @Override
++            protected void onDraw(Canvas canvas) {
++                for (int i = 1; i < 3; i++) {
++                    final float x = getWidth() * i / 3f;
++                    final float y = getHeight() * i / 3f;
++                    canvas.drawLine(x, 0, x, getHeight(), paint);
++                    canvas.drawLine(0, y, getWidth(), y, paint);
++                }
++            }
++        };
++        camera.addView(gridView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++        update();
++    }
++
++    private void stop() {
++        if (tick != null) {
++            counter.removeCallbacks(tick);
++            AndroidUtilities.cancelRunOnUIThread(tick);
++            tick = null;
++            counter.setVisibility(View.GONE);
++        }
++    }
++
++    /**
++     * True when the shot is postponed (or a running countdown was cancelled by a second press);
++     * {@code shoot} is called again when the time is out.
++     */
++    public boolean countdown(Runnable shoot) {
++        if (firing || delay == 0) {
++            return false;
++        }
++        if (tick != null) {
++            stop();
++            return true;
++        }
++        left = delay;
++        counter.setText(String.valueOf(left));
++        counter.setVisibility(View.VISIBLE);
++        tick = () -> {
++            if (--left > 0) {
++                counter.setText(String.valueOf(left));
++                AndroidUtilities.runOnUIThread(tick, 1000);
++                return;
++            }
++            stop();
++            firing = true;
++            shoot.run();
++            firing = false;
++        };
++        AndroidUtilities.runOnUIThread(tick, 1000);
++        return true;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/drawer/DrawerHeaderView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/drawer/DrawerHeaderView.java
+index 4af8f7252..bc6071d6e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/drawer/DrawerHeaderView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/drawer/DrawerHeaderView.java
+@@ -285,7 +285,9 @@ public class DrawerHeaderView extends FrameLayout {
+         if (publicUsername != null && !publicUsername.isEmpty()) {
+             subtitleView.setText("@" + publicUsername);
+         } else if (user.phone != null && !user.phone.isEmpty()) {
+-            if (ExteraConfig.getHidePhoneNumber()) {
++            if (com.exteragram.messenger.utils.ui.DeatewPhone.active()) {
++                subtitleView.setText(com.exteragram.messenger.utils.ui.DeatewPhone.shown(user.phone));
++            } else if (ExteraConfig.getHidePhoneNumber()) {
+                 subtitleView.setText(LocaleController.getString(R.string.MobileHidden));
+             } else {
+                 subtitleView.setText(PhoneFormat.getInstance().format("+" + user.phone));
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
 index 91f0e9d39..d2c874d4f 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
@@ -314,11 +1314,280 @@ index 91f0e9d39..d2c874d4f 100644
 +        }
      }
  }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPhoneActivity.java b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPhoneActivity.java
+new file mode 100644
+index 000000000..9b5ee6a47
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPhoneActivity.java
+@@ -0,0 +1,263 @@
++package com.exteragram.messenger.preferences;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.content.Context;
++import android.graphics.drawable.GradientDrawable;
++import android.text.Editable;
++import android.text.InputType;
++import android.text.TextWatcher;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.EditText;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++import android.widget.Toast;
++
++import com.exteragram.messenger.utils.ui.DeatewPhone;
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.FileLog;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.ActionBar;
++import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.LayoutHelper;
++
++import java.io.BufferedReader;
++import java.io.InputStreamReader;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++import java.util.Locale;
++
++/** Choosing the substitute number: country, its format and length, a live preview. */
++public class DeatewPhoneActivity extends BaseFragment {
++
++    private static final class Country {
++        String code;
++        String iso;
++        String name;
++        String format;
++
++        int digits() {
++            int n = 0;
++            for (int i = 0; i < format.length(); i++) {
++                if (format.charAt(i) == 'X') {
++                    n++;
++                }
++            }
++            return n;
++        }
++
++        String flag() {
++            if (iso.length() != 2) {
++                return "";
++            }
++            return new String(Character.toChars(0x1F1E6 + iso.charAt(0) - 'A')) + new String(Character.toChars(0x1F1E6 + iso.charAt(1) - 'A'));
++        }
++    }
++
++    private final List<Country> countries = new ArrayList<>();
++    private Country country;
++    private TextView countryView;
++    private TextView formatView;
++    private TextView preview;
++    private EditText input;
++
++    private void load() {
++        try (BufferedReader reader = new BufferedReader(new InputStreamReader(ApplicationLoader.applicationContext.getAssets().open("countries.txt")))) {
++            String line;
++            while ((line = reader.readLine()) != null) {
++                final String[] parts = line.trim().split(";");
++                if (parts.length >= 4 && parts[3].indexOf('X') >= 0) {
++                    final Country c = new Country();
++                    c.code = parts[0];
++                    c.iso = parts[1];
++                    c.name = parts[2];
++                    c.format = parts[3];
++                    countries.add(c);
++                }
++            }
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++        Collections.sort(countries, (a, b) -> a.name.compareToIgnoreCase(b.name));
++        // the likely ones first
++        final String[] first = {"RO", "UA", "KZ", "RU", "BY"};
++        for (String iso : first) {
++            for (int i = 0; i < countries.size(); i++) {
++                if (countries.get(i).iso.equals(iso)) {
++                    countries.add(0, countries.remove(i));
++                    break;
++                }
++            }
++        }
++    }
++
++    private String typed() {
++        return input.getText().toString().replaceAll("\\D", "");
++    }
++
++    private String formatted() {
++        final String digits = typed();
++        final StringBuilder result = new StringBuilder("+").append(country.code).append(' ');
++        int next = 0;
++        for (int i = 0; i < country.format.length(); i++) {
++            final char c = country.format.charAt(i);
++            if (c == 'X') {
++                result.append(next < digits.length() ? digits.charAt(next++) : '•');
++            } else {
++                result.append(c);
++            }
++        }
++        return result.toString();
++    }
++
++    private void update() {
++        countryView.setText(country.flag() + "  " + country.name + "  +" + country.code + "  ▾");
++        formatView.setText(LocaleController.formatString(R.string.DeatewFakeFormat, country.format, country.digits()));
++        preview.setText(formatted());
++    }
++
++    private TextView text(Context context, int size, int colorKey) {
++        final TextView view = new TextView(context);
++        view.setTextSize(size);
++        view.setTextColor(Theme.getColor(colorKey));
++        view.setGravity(Gravity.CENTER);
++        return view;
++    }
++
++    private GradientDrawable card(boolean outline) {
++        final GradientDrawable drawable = new GradientDrawable();
++        drawable.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
++        drawable.setCornerRadius(dp(18));
++        if (outline) {
++            drawable.setStroke(dp(1.5f), NeonDesign.color(true));
++        }
++        return drawable;
++    }
++
++    @Override
++    public View createView(Context context) {
++        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
++        actionBar.setTitle(LocaleController.getString(R.string.DeatewFakePhone));
++        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
++            @Override
++            public void onItemClick(int id) {
++                if (id == -1) {
++                    finishFragment();
++                }
++            }
++        });
++        countries.clear();
++        load();
++        if (countries.isEmpty()) {
++            fragmentView = new View(context);
++            return fragmentView;
++        }
++        country = countries.get(0);
++
++        final LinearLayout layout = new LinearLayout(context);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(dp(16), dp(16), dp(16), dp(32));
++
++        preview = text(context, 26, Theme.key_windowBackgroundWhiteBlackText);
++        preview.setTypeface(AndroidUtilities.bold());
++        preview.setBackground(card(true));
++        preview.setPadding(dp(12), dp(26), dp(12), dp(26));
++        layout.addView(preview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        layout.addView(text(context, 13, Theme.key_windowBackgroundWhiteGrayText), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 16f, 0f, 4f));
++        ((TextView) layout.getChildAt(1)).setText(LocaleController.getString(R.string.DeatewFakeCountry));
++
++        countryView = text(context, 16, Theme.key_windowBackgroundWhiteBlackText);
++        countryView.setBackground(card(false));
++        countryView.setPadding(dp(12), dp(14), dp(12), dp(14));
++        countryView.setOnClickListener(v -> {
++            final CharSequence[] names = new CharSequence[countries.size()];
++            for (int i = 0; i < names.length; i++) {
++                final Country c = countries.get(i);
++                names[i] = c.flag() + "  " + c.name + "  +" + c.code;
++            }
++            showDialog(new AlertDialog.Builder(context)
++                    .setTitle(LocaleController.getString(R.string.DeatewFakeCountry))
++                    .setItems(names, (dialog, which) -> {
++                        country = countries.get(which);
++                        input.setText("");
++                        update();
++                    })
++                    .create());
++        });
++        layout.addView(countryView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        formatView = text(context, 13, Theme.key_windowBackgroundWhiteGrayText);
++        layout.addView(formatView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 8f));
++
++        input = new EditText(context);
++        input.setInputType(InputType.TYPE_CLASS_PHONE);
++        input.setTextSize(18);
++        input.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++        input.setGravity(Gravity.CENTER);
++        input.setBackground(card(false));
++        input.setPadding(dp(12), dp(14), dp(12), dp(14));
++        input.addTextChangedListener(new TextWatcher() {
++            @Override
++            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
++            }
++
++            @Override
++            public void onTextChanged(CharSequence s, int start, int before, int count) {
++            }
++
++            @Override
++            public void afterTextChanged(Editable s) {
++                preview.setText(formatted());
++            }
++        });
++        layout.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        final TextView save = text(context, 15, Theme.key_windowBackgroundWhiteBlackText);
++        save.setTypeface(AndroidUtilities.bold());
++        save.setTextColor(0xffffffff);
++        save.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
++        final GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
++        gradient.setCornerRadius(dp(14));
++        save.setBackground(gradient);
++        save.setText(LocaleController.getString(R.string.DeatewFakeSave));
++        save.setOnClickListener(v -> {
++            if (typed().length() != country.digits()) {
++                Toast.makeText(context, LocaleController.formatString(R.string.DeatewFakeWrong, country.digits()), Toast.LENGTH_SHORT).show();
++                return;
++            }
++            DeatewPhone.set(formatted());
++            AndroidUtilities.hideKeyboard(input);
++            finishFragment();
++        });
++        layout.addView(save, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0f, 16f, 0f, 0f));
++
++        final TextView remove = text(context, 14, Theme.key_windowBackgroundWhiteGrayText);
++        remove.setText(LocaleController.getString(R.string.DeatewFakeRemove));
++        remove.setVisibility(DeatewPhone.active() ? View.VISIBLE : View.GONE);
++        remove.setOnClickListener(v -> {
++            DeatewPhone.set(null);
++            finishFragment();
++        });
++        layout.addView(remove, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
++
++        layout.addView(text(context, 13, Theme.key_windowBackgroundWhiteGrayText), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f));
++        ((TextView) layout.getChildAt(layout.getChildCount() - 1)).setText(LocaleController.getString(R.string.DeatewFakeInfo));
++
++        final ScrollView scroll = new ScrollView(context);
++        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
++        scroll.addView(layout);
++        update();
++        fragmentView = scroll;
++        return fragmentView;
++    }
++}
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
-index 08f7f9a59..5729fb663 100644
+index 08f7f9a59..5628f0ccf 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
 +++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
-@@ -24,7 +24,12 @@ import com.exteragram.messenger.deatewBubbleShape
+@@ -24,7 +24,13 @@ import com.exteragram.messenger.deatewBubbleShape
  import com.exteragram.messenger.deatewSendAnimation
  import org.telegram.messenger.FileLoader
  import org.telegram.ui.ActionBar.AlertDialog
@@ -326,12 +1595,21 @@ index 08f7f9a59..5729fb663 100644
  import android.view.View
 +import android.widget.FrameLayout
 +import com.exteragram.messenger.updater.DeatewUpdateBanner
++import com.exteragram.messenger.utils.system.DeatewGuide
 +import org.telegram.messenger.AndroidUtilities
 +import org.telegram.ui.Components.LayoutHelper
  import android.widget.EditText
  import com.exteragram.messenger.backup.PreferencesUtils
  import com.exteragram.messenger.dataSaverPreview
-@@ -101,12 +106,41 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+@@ -85,6 +91,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val exportId = 501
+     private val importId = 502
+     private val supportId = 503
++    private val guideId = 508
+     private val holidayId = 504
+     private val capsuleId = 505
+     private val bubbleId = 506
+@@ -101,12 +108,41 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
  
      override fun getTitle(): String = "DeatewGram"
  
@@ -373,6 +1651,118 @@ index 08f7f9a59..5729fb663 100644
          // search over the settings of DeatewGram only
          menu.addItem(0, R.drawable.outline_header_search)
              .setIsSearchField(true)
+@@ -267,6 +303,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         items.add(UItem.asCheck(capsuleId, getString(R.string.DeatewCapsule)).setChecked(deatewCapsule))
+         items.add(uButton(bubbleId, getString(R.string.DeatewBubbleShape), R.drawable.msg_message, searchable = false))
+         items.add(uButton(sendId, getString(R.string.DeatewSendAnimation), R.drawable.msg_send, searchable = false))
++        items.add(uButton(guideId, getString(R.string.DeatewGuideShow), R.drawable.msg_help, searchable = false))
+         items.add(uButton(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, searchable = false))
+         items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+         items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
+@@ -309,6 +346,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             choose(R.string.DeatewSendAnimation, intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewSendBounce, R.string.DeatewSendSlide, R.string.DeatewSendFlip), deatewSendAnimation) { deatewSendAnimation = it }
+             return
+         }
++        if (item.id == guideId) {
++            parentActivity?.let { DeatewGuide.show(it) }
++            return
++        }
+         if (item.id == supportId) {
+             presentFragment(DeatewSupportActivity())
+             return
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index 94f0f44e0..84c6d92d6 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -45,6 +45,7 @@ object DeatewSettingsMap {
+         Leaf("sessions", Hub.SYSTEM, R.string.Devices, R.drawable.msg2_devices) { org.telegram.ui.SessionsActivity(0) },
+ 
+         Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
++        Leaf("menu", Hub.CHATS, R.string.DeatewMenuSection, R.drawable.msg_list) { DeatewMenuActivity() },
+         Leaf("translate", Hub.CHATS, R.string.TranslateMessages, R.drawable.msg_translate) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_TRANSLATE) },
+         Leaf("notify", Hub.CHATS, R.string.DeatewNotifications, R.drawable.msg_notifications) { GeneralPreferencesActivity(GeneralPreferencesActivity.ONLY_NOTIFY) },
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
+index 7795435f2..6364b17fa 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/GeneralPreferencesActivity.kt
+@@ -21,6 +21,9 @@ import android.view.View
+ import android.widget.LinearLayout
+ import com.exteragram.messenger.*
+ import com.exteragram.messenger.translator.TranslationProviders
++import com.exteragram.messenger.deatewSelectionTranslate
++import com.exteragram.messenger.preferences.DeatewPhoneActivity
++import com.exteragram.messenger.utils.ui.DeatewPhone
+ import com.exteragram.messenger.translator.TranslatorUtils
+ import com.exteragram.messenger.utils.addIf
+ import org.telegram.messenger.AndroidUtilities
+@@ -56,6 +59,8 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+         RELATIVE_LAST_SEEN,
+         CUSTOM_SAVE_PATH,
+         HIDE_PHONE_NUMBER,
++        FAKE_PHONE,
++        SELECTION_TRANSLATE,
+         SHOW_ID_AND_DC,
+         DEFAULT_PROFILE_TAB,
+         HIDE_ARCHIVE_FOLDER,
+@@ -69,6 +74,7 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+     private lateinit var idOptions: Array<CharSequence>
+     private lateinit var profileTabs: Array<CharSequence>
+     private lateinit var translationProviders: Array<CharSequence>
++    private val providerHints = intArrayOf(R.string.DeatewHintTelegram, R.string.DeatewHintGoogle, R.string.DeatewHintYandex, R.string.DeatewHintMicrosoft)
+     private val fiveMinutesAgo by lazy { ConnectionsManager.getInstance(currentAccount).currentTime - 60 * 5 }
+ 
+     companion object {
+@@ -113,7 +119,9 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+             items.add(UItem.asHeader(getString(R.string.TranslateMessages)))
+             items.add(uCheck(GeneralItem.SHOW_TRANSLATE_BUTTON, getString(R.string.ShowTranslateButton), contextTranslateValue, linkAlias = "showTranslateButton"))
+             items.add(uCheck(GeneralItem.SHOW_TRANSLATE_CHAT_BUTTON, getString(R.string.ShowTranslateChatButton), chatTranslateValue, checkBoxIcon = if (isChatTranslateLocked) R.drawable.permission_locked else 0, linkAlias = "showTranslateChatButton"))
++            items.add(uCheck(GeneralItem.SELECTION_TRANSLATE, getString(R.string.DeatewSelectionTranslate), deatewSelectionTranslate))
+             items.add(uButton(GeneralItem.TRANSLATION_PROVIDERS, getString(R.string.TranslationProvider), value = translationProviders[translationProvider], linkAlias = "translationProvider"))
++            items.add(UItem.asShadow(getString(providerHints.getOrElse(translationProvider) { providerHints[1] })))
+             items.add(uButton(GeneralItem.TRANSLATION_TARGET_LANGUAGE, getString(R.string.TranslationTarget), value = getCurrentLangName(), linkAlias = "translationTargetLanguage"))
+             items.add(uButton(GeneralItem.DO_NOT_TRANSLATE_LANGUAGES, getString(R.string.DoNotTranslate), value = doNotTranslateValue, linkAlias = "doNotTranslateLanguages"))
+             items.add(UItem.asShadow(getString(R.string.TranslateMessagesInfo1)))
+@@ -135,6 +143,7 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+             items.add(UItem.asHeader(getString(R.string.MainTabsProfile)))
+             items.add(uCheck(GeneralItem.RELATIVE_LAST_SEEN, getString(R.string.RelativeLastSeen), relativeLastSeen, LocaleController.formatDateOnline(fiveMinutesAgo.toLong(), null, BooleanArray(1)), linkAlias = "relativeLastSeen", multiline = false))
+             items.add(uCheck(GeneralItem.HIDE_PHONE_NUMBER, getString(R.string.HidePhoneNumber), hidePhoneNumber, linkAlias = "hidePhoneNumber"))
++            items.add(uButton(GeneralItem.FAKE_PHONE, getString(R.string.DeatewFakePhone), value = DeatewPhone.fake() ?: getString(R.string.DeatewOff)))
+             items.add(uButton(GeneralItem.DEFAULT_PROFILE_TAB, getString(R.string.DefaultProfileTab), value = profileTabs[defaultProfileTab.ordinal], linkAlias = "defaultProfileTab"))
+             items.add(uButton(GeneralItem.SHOW_ID_AND_DC, getString(R.string.ShowIdAndDc), value = idOptions[showIdAndDc], linkAlias = "showIdAndDc"))
+             items.add(UItem.asShadow(getString(R.string.ShowIdAndDcInfo)))
+@@ -159,7 +168,9 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+             }
+             GeneralItem.SHOW_TRANSLATE_CHAT_BUTTON -> handleChatTranslateClick(item)
+             GeneralItem.TRANSLATION_PROVIDERS ->
+-                showListDialog(item, translationProviders, getString(R.string.TranslationProvider), translationProvider) { i ->
++                showListDialog(item, Array<CharSequence>(translationProviders.size) { i ->
++                    if (i == 1) "${translationProviders[i]} · ${getString(R.string.DeatewRecommended)}" else translationProviders[i]
++                }, getString(R.string.TranslationProvider), translationProvider) { i ->
+                     translationProvider = i
+                     TranslatorUtils.ensureTargetLanguageCompatibleWithProvider()
+                     parentLayout.rebuildFragments(0)
+@@ -171,6 +182,8 @@ class GeneralPreferencesActivity @JvmOverloads constructor(private val only: Int
+             GeneralItem.RELATIVE_LAST_SEEN -> toggleBooleanSettingAndRefresh(item) { relativeLastSeen = it }
+             GeneralItem.DISABLE_NOTIFICATION_DELAY -> toggleBooleanSettingAndRefresh(item) { disableNotificationDelay = it }
+             GeneralItem.CUSTOM_SAVE_PATH -> showCustomSavePathDialog()
++            GeneralItem.SELECTION_TRANSLATE -> toggleBooleanSettingAndRefresh(item) { deatewSelectionTranslate = it }
++            GeneralItem.FAKE_PHONE -> presentFragment(DeatewPhoneActivity())
+             GeneralItem.HIDE_PHONE_NUMBER -> {
+                 toggleBooleanSettingAndRefresh(item) { hidePhoneNumber = it }
+                 handleHidePhoneNumberClick()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
+index 85aa430b3..c81adcb22 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/chats/ChatsPreferencesActivity.kt
+@@ -390,7 +390,6 @@ class ChatsPreferencesActivity : BasePreferencesActivity() {
+         items.add(uCheck(ChatsItem.SHOW_FORWARDS_COUNT, getString(R.string.ShowForwardsCount), showForwardsCount, linkAlias = "showForwardsCount"))
+         items.add(uCheck(ChatsItem.HIDE_SHARE_BUTTON, LocaleController.formatString(R.string.HideShareButton, getString(R.string.ShareFile)), hideShareButton, linkAlias = "hideShareButton"))
+         items.add(uCheck(ChatsItem.SHOW_RESULTS_BEFORE_VOTING, getString(R.string.ShowPollResultsBeforeVoting), showResultsBeforeVoting, getString(R.string.ShowPollResultsBeforeVotingHint), linkAlias = "showResultsBeforeVoting"))
+-        items.add(uButton(ChatsItem.DEATEW_MENU, getString(R.string.DeatewMenuSection), R.drawable.msg_list, subtext = getString(R.string.DeatewMenuEntryInfo), linkAlias = "deatewMenu"))
+         messageMenu.fill(items)
+         items.add(uCheck(ChatsItem.GROUP_MESSAGE_MENU, getString(R.string.GroupMessageMenu), groupMessageMenu, linkAlias = "groupMessageMenu"))
+         items.add(UItem.asShadow(getString(R.string.GroupMessageMenuInfo)))
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
 index 45c44776b..89f92fdf0 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
@@ -679,7 +2069,7 @@ index 000000000..4fd73fa2e
 +    }
 +}
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
-index 5ec8d5aba..bd743eea4 100644
+index 5ec8d5aba..9134d18ed 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
 +++ b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
 @@ -34,6 +34,10 @@ import java.io.InputStream;
@@ -721,25 +2111,34 @@ index 5ec8d5aba..bd743eea4 100644
      private static boolean launched;
      private static boolean busy;
      private static boolean receiverRegistered;
-@@ -59,11 +81,13 @@ public final class DeatewUpdater {
+@@ -55,15 +77,21 @@ public final class DeatewUpdater {
+     }
+ 
+     public static void onLaunch(Activity activity) {
++        com.exteragram.messenger.utils.system.DeatewFirstRun.apply(activity);
+         if (launched || !UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) {
              return;
          }
          launched = true;
 -        final String build = String.valueOf(BuildConfig.DEATEW_BUILD);
 -        if (!build.equals(prefs().getString("seen", null))) {
 -            prefs().edit().putString("seen", build).apply();
+-            showWhatsNew(activity);
+-        } else if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
 +        // shown when the text changes, not on every build: otherwise the old news comes back each time
 +        final int news = LocaleController.getString(R.string.DeatewWhatsNewText).hashCode();
 +        if (prefs().getInt("news", 0) != news) {
 +            prefs().edit().putInt("news", news).apply();
-             showWhatsNew(activity);
--        } else if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
++            // a new user gets the guide instead
++            if (!com.exteragram.messenger.utils.system.DeatewFirstRun.isGuidePending()) {
++                showWhatsNew(activity);
++            }
 +        }
 +        if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
              check(activity, false);
          }
      }
-@@ -95,6 +119,57 @@ public final class DeatewUpdater {
+@@ -95,6 +123,57 @@ public final class DeatewUpdater {
          return connection;
      }
  
@@ -797,7 +2196,7 @@ index 5ec8d5aba..bd743eea4 100644
      /** manual: the user asked, so "no updates" and errors are reported too. */
      public static void check(Activity activity, boolean manual) {
          if (busy) {
-@@ -104,98 +179,180 @@ public final class DeatewUpdater {
+@@ -104,98 +183,180 @@ public final class DeatewUpdater {
          new Thread(() -> {
              int newest = 0;
              String link = null;
@@ -850,12 +2249,12 @@ index 5ec8d5aba..bd743eea4 100644
 +                    }
 +                    // the file name is fixed by .github/workflows/build.yml
 +                    link = DOWNLOAD + "beta-" + newest + "/DeatewGram-beta-" + newest + ".apk";
-                 }
--                prefs().edit().putLong("checked", System.currentTimeMillis()).apply();
++                }
 +                final SharedPreferences.Editor editor = prefs().edit().putLong("checked", System.currentTimeMillis());
 +                if (link != null) {
 +                    editor.putInt("found", newest).putString("url", link).putLong("size", bytes);
-+                }
+                 }
+-                prefs().edit().putLong("checked", System.currentTimeMillis()).apply();
 +                editor.apply();
              } catch (Exception e) {
                  FileLog.e(e);
@@ -1032,7 +2431,7 @@ index 5ec8d5aba..bd743eea4 100644
      private static void install(File file) throws Exception {
          final Context context = ApplicationLoader.applicationContext;
          registerReceiver(context);
-@@ -231,7 +388,7 @@ public final class DeatewUpdater {
+@@ -231,7 +392,7 @@ public final class DeatewUpdater {
                          c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                      }
                  } else if (status != PackageInstaller.STATUS_SUCCESS) {
@@ -1041,6 +2440,256 @@ index 5ec8d5aba..bd743eea4 100644
                  }
              }
          };
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewFirstRun.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewFirstRun.java
+new file mode 100644
+index 000000000..02a1951d8
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewFirstRun.java
+@@ -0,0 +1,64 @@
++package com.exteragram.messenger.utils.system;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.content.pm.PackageInfo;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.FileLog;
++import org.telegram.messenger.SharedConfig;
++
++/** What only a new installation gets: richer defaults for a strong phone and the guide. Updates keep everything. */
++public final class DeatewFirstRun {
++
++    private DeatewFirstRun() {
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_first_run", Context.MODE_PRIVATE);
++    }
++
++    public static void apply(Context context) {
++        if (prefs().getBoolean("done", false)) {
++            return;
++        }
++        boolean fresh = false;
++        try {
++            final PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
++            fresh = info.firstInstallTime == info.lastUpdateTime;
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++        prefs().edit().putBoolean("done", true).putBoolean("guide", fresh).apply();
++        if (!fresh) {
++            return;
++        }
++        final int performance = SharedConfig.getDevicePerformanceClass();
++        if (performance == SharedConfig.PERFORMANCE_CLASS_LOW) {
++            return;
++        }
++        ExteraConfig.setDeatewSendAnimation(1);
++        ExteraConfig.setNeonSwitches(true);
++        ExteraConfig.setNeonSections(true);
++        if (performance == SharedConfig.PERFORMANCE_CLASS_HIGH) {
++            ExteraConfig.setNeonPlayer(true);
++            ExteraConfig.setNeonBreathing(true);
++            ExteraConfig.setNeonChatBackground(1);
++        }
++    }
++
++    public static boolean isGuidePending() {
++        return prefs().getBoolean("guide", false);
++    }
++
++    public static void showGuideIfPending(Activity activity) {
++        apply(activity);
++        if (isGuidePending() && !activity.isFinishing()) {
++            prefs().edit().putBoolean("guide", false).apply();
++            DeatewGuide.show(activity);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java
+new file mode 100644
+index 000000000..6efd0308a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java
+@@ -0,0 +1,119 @@
++package com.exteragram.messenger.utils.system;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.app.Activity;
++import android.app.Dialog;
++import android.graphics.drawable.GradientDrawable;
++import android.view.Gravity;
++import android.view.View;
++import android.view.animation.OvershootInterpolator;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.FileLog;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.Components.LayoutHelper;
++
++/** A short full screen tour: four pages, can be skipped, and opened again from the settings. */
++public final class DeatewGuide {
++
++    private static final String[] PICTURES = {"💎", "🧭", "👻", "🎨"};
++    private static final int[] TITLES = {R.string.DeatewGuide1, R.string.DeatewGuide2, R.string.DeatewGuide3, R.string.DeatewGuide4};
++    private static final int[] TEXTS = {R.string.DeatewGuide1Text, R.string.DeatewGuide2Text, R.string.DeatewGuide3Text, R.string.DeatewGuide4Text};
++
++    private DeatewGuide() {
++    }
++
++    private static TextView text(Activity activity, int size, int color) {
++        final TextView view = new TextView(activity);
++        view.setTextSize(size);
++        view.setTextColor(color);
++        view.setGravity(Gravity.CENTER);
++        return view;
++    }
++
++    public static void show(Activity activity) {
++        final Dialog dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar);
++        final LinearLayout root = new LinearLayout(activity);
++        root.setOrientation(LinearLayout.VERTICAL);
++        root.setGravity(Gravity.CENTER_HORIZONTAL);
++        root.setPadding(dp(28), dp(48), dp(28), dp(28));
++        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1B0B33, 0xFF07060D, 0xFF06202B}));
++
++        final TextView skip = text(activity, 15, 0x99FFFFFF);
++        skip.setGravity(Gravity.RIGHT);
++        skip.setPadding(dp(8), dp(8), 0, dp(8));
++        skip.setText(LocaleController.getString(R.string.DeatewGuideSkip));
++        skip.setOnClickListener(v -> dialog.dismiss());
++        root.addView(skip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        final LinearLayout page = new LinearLayout(activity);
++        page.setOrientation(LinearLayout.VERTICAL);
++        page.setGravity(Gravity.CENTER);
++        final TextView picture = text(activity, 64, 0xFFFFFFFF);
++        final GradientDrawable circle = new GradientDrawable();
++        circle.setShape(GradientDrawable.OVAL);
++        circle.setColor(0x22FFFFFF);
++        circle.setStroke(dp(2), NeonDesign.color(true));
++        picture.setBackground(circle);
++        final TextView title = text(activity, 24, 0xFFFFFFFF);
++        title.setTypeface(AndroidUtilities.bold());
++        final TextView body = text(activity, 16, 0xCCFFFFFF);
++        body.setLineSpacing(dp(4), 1f);
++        page.addView(picture, LayoutHelper.createLinear(150, 150));
++        page.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 32f, 0f, 12f));
++        page.addView(body, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++        root.addView(page, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
++
++        final TextView dots = text(activity, 18, NeonDesign.color(false));
++        root.addView(dots, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 16f));
++
++        final TextView next = text(activity, 16, 0xFFFFFFFF);
++        next.setTypeface(AndroidUtilities.bold());
++        next.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
++        final GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
++        gradient.setCornerRadius(dp(16));
++        next.setBackground(gradient);
++        root.addView(next, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
++
++        final int[] index = {0};
++        final Runnable bind = () -> {
++            final int i = index[0];
++            picture.setText(PICTURES[i]);
++            title.setText(LocaleController.getString(TITLES[i]));
++            body.setText(LocaleController.getString(TEXTS[i]));
++            final StringBuilder marks = new StringBuilder();
++            for (int d = 0; d < TITLES.length; d++) {
++                marks.append(d == i ? "●  " : "○  ");
++            }
++            dots.setText(marks.toString().trim());
++            next.setText(LocaleController.getString(i == TITLES.length - 1 ? R.string.DeatewGuideStart : R.string.DeatewGuideNext));
++            page.setAlpha(0f);
++            page.setTranslationX(dp(60));
++            page.animate().alpha(1f).translationX(0).setDuration(350).start();
++            picture.setScaleX(0.6f);
++            picture.setScaleY(0.6f);
++            picture.animate().scaleX(1f).scaleY(1f).setInterpolator(new OvershootInterpolator(2f)).setDuration(500).start();
++        };
++        next.setOnClickListener((View v) -> {
++            if (index[0] == TITLES.length - 1) {
++                dialog.dismiss();
++                return;
++            }
++            index[0]++;
++            bind.run();
++        });
++        bind.run();
++        dialog.setContentView(root);
++        try {
++            dialog.show();
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewPhone.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewPhone.java
+new file mode 100644
+index 000000000..41c368940
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewPhone.java
+@@ -0,0 +1,49 @@
++package com.exteragram.messenger.utils.ui;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.telegram.PhoneFormat.PhoneFormat;
++import org.telegram.messenger.ApplicationLoader;
++
++/** A substitute for your own number, shown only on this device. */
++public final class DeatewPhone {
++
++    private static final long REVEAL = 10_000;
++    private static long revealedUntil;
++
++    private DeatewPhone() {
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_phone", Context.MODE_PRIVATE);
++    }
++
++    /** The substitute, or null when it is off. */
++    public static String fake() {
++        return prefs().getString("fake", null);
++    }
++
++    public static boolean active() {
++        return fake() != null;
++    }
++
++    public static void set(String number) {
++        revealedUntil = 0;
++        prefs().edit().putString("fake", number).apply();
++    }
++
++    /** What to draw instead of the real number (given without "+"). Call only while active. */
++    public static String shown(String real) {
++        if (System.currentTimeMillis() < revealedUntil) {
++            return PhoneFormat.getInstance().format("+" + real);
++        }
++        return fake();
++    }
++
++    /** A tap on the number: show the real one for a short while, or hide it again. */
++    public static void toggle() {
++        final long now = System.currentTimeMillis();
++        revealedUntil = now < revealedUntil ? 0 : now + REVEAL;
++    }
++}
 diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
 index ff8bb768f..68f9deb98 100644
 --- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
@@ -1096,8 +2745,35 @@ index ad8e017a4..a8ac83bf9 100644
      private TLRPC.Message getMessageInternal(long dialogId, long msgId) {
          SQLiteCursor cursor = null;
          TLRPC.Message result = null;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index bde6ecbad..ff51ded86 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -30,7 +30,7 @@ import java.util.Arrays;
+ public class UserConfig extends BaseController {
+ 
+     public static int selectedAccount;
+-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 8;
++    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 16;
+     public final static int MAX_ACCOUNT_COUNT = 16;
+ 
+     private final Object sync = new Object();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+index 6a3b3a022..8cc312fc4 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -16740,6 +16740,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
+             currentTimeString = SpannableStringBuilder.valueOf(repeatString);
+         }
+         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
++        if (GhostStore.isDeleted(currentMessageObject)) {
++            additionalDrawableWidth += AndroidUtilities.dp(14); // Paint.measureText does not see the icon span
++        }
+         if (additionalDrawableWidth != 0) {
+             timeTextWidth = timeWidth += additionalDrawableWidth;
+         }
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
-index 5c356ddd8..593cac278 100644
+index 5c356ddd8..4019960a1 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
 @@ -1911,6 +1911,7 @@ public class ChatActivity extends BaseFragment implements
@@ -1166,7 +2842,7 @@ index 5c356ddd8..593cac278 100644
 +    private void deatewUpdateTranslateItem() {
 +        final ActionBarMenu actionMode = actionBar.getActionMode();
 +        if (actionMode != null) {
-+            actionMode.setItemVisibility(deatew_translate, deatewSelectedText().isEmpty() ? View.GONE : View.VISIBLE);
++            actionMode.setItemVisibility(deatew_translate, !com.exteragram.messenger.ExteraConfig.getDeatewSelectionTranslate() || deatewSelectedText().isEmpty() ? View.GONE : View.VISIBLE);
 +        }
      }
  
@@ -1179,6 +2855,59 @@ index 5c356ddd8..593cac278 100644
              if (selectedMessagesCountTextView != null && (selectedMessagesIds[0].size() != 0 || selectedMessagesIds[1].size() != 0)) {
                  selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
              }
+@@ -24819,6 +24856,12 @@ public class ChatActivity extends BaseFragment implements
+                 chatAdapter.notifyDataSetChanged(false);
+             }
+         } else if (id == NotificationCenter.ghostMessagesChanged) {
++            for (int i = 0; i < messages.size(); i++) {
++                final MessageObject message = messages.get(i);
++                if (GhostStore.isDeleted(message)) {
++                    message.forceUpdate = true; // the time line gets the mark only when measured again
++                }
++            }
+             if (chatAdapter != null) {
+                 chatAdapter.notifyDataSetChanged(false);
+             }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+index 0b0489708..ea856150b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/ChatAttachAlertPhotoLayout.java
+@@ -1223,6 +1223,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
+         cameraPanel.setAlpha(0.0f);
+         container.addView(cameraPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 126, Gravity.LEFT | Gravity.BOTTOM));
+ 
++        deatewTools = new com.exteragram.messenger.camera.DeatewCameraTools(context, container, cameraPanel);
++
+         counterTextView = new TextView(context);
+         counterTextView.setBackgroundResource(R.drawable.photos_rounded);
+         counterTextView.setVisibility(View.GONE);
+@@ -1359,6 +1361,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
+                     BulletinFactory.of(cameraView, resourcesProvider).createErrorBulletin(LocaleController.getString(R.string.GlobalAttachPhotoRestricted)).show();
+                     return;
+                 }
++                if (deatewTools.countdown(this::shutterReleased)) {
++                    return;
++                }
+                 final File cameraFile = AndroidUtilities.generatePicturePath(parentAlert.baseFragment instanceof ChatActivity && ((ChatActivity) parentAlert.baseFragment).isSecretChat(), null);
+                 final boolean sameTakePictureOrientation = cameraView.getCameraSession().isSameTakePictureOrientation();
+                 cameraView.getCameraSession().setFlipFront(parentAlert.baseFragment instanceof ChatActivity || parentAlert.avatarPicker == 2);
+@@ -2463,6 +2468,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
+     }
+ 
+     boolean cameraExpanded;
++    private com.exteragram.messenger.camera.DeatewCameraTools deatewTools;
++
+     public void openCamera(boolean animated) {
+         if (cameraView == null || cameraInitAnimation != null || parentAlert.isDismissed()) {
+             return;
+@@ -2622,6 +2629,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
+         if (cameraView == null) {
+             final boolean lazy = !LiteMode.isEnabled(LiteMode.FLAGS_CHAT) || ExteraConfig.getHideCameraTile();
+             cameraView = new CameraViewInternal(getContext(), isCameraFrontfaceBeforeEnteringEditMode != null ? isCameraFrontfaceBeforeEnteringEditMode : parentAlert.openWithFrontFaceCamera, lazy);
++            deatewTools.attachGrid(cameraView);
+             //if (lazy) {
+             //    cameraView.setThumbDrawable(cameraViewItemDecoration.placeholderDrawable);
+             //}
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java
 index 242e2ec7c..ae8336baa 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java
@@ -1192,11 +2921,95 @@ index 242e2ec7c..ae8336baa 100644
              }
          }
      }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
+index b74979b8f..b3cb22a2f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/InstantCameraView.java
+@@ -50,6 +50,7 @@ import android.view.ViewGroup;
+ import android.view.ViewOutlineProvider;
+ import android.view.WindowManager;
+ import android.view.animation.DecelerateInterpolator;
++import android.widget.TextView;
+ import android.widget.FrameLayout;
+ import android.widget.ImageView;
+ import android.widget.LinearLayout;
+@@ -438,6 +439,16 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
+             valueAnimator.start();
+         });
+ 
++        deatewZoomButton = new TextView(context);
++        deatewZoomButton.setText("1×");
++        deatewZoomButton.setTextSize(15);
++        deatewZoomButton.setTypeface(AndroidUtilities.bold());
++        deatewZoomButton.setTextColor(0xffffffff);
++        deatewZoomButton.setShadowLayer(dp(3), 0, dp(1), 0xaa000000);
++        deatewZoomButton.setGravity(Gravity.CENTER);
++        deatewZoomButton.setOnClickListener(v -> deatewSetZoom(!deatewZoomed));
++        buttonsLayout.addView(deatewZoomButton, LayoutHelper.createLinear(44, 44));
++
+         flashButton = new FlashViews.ImageViewInvertable(context);
+         flashButton.setScaleType(ImageView.ScaleType.CENTER);
+         buttonsLayout.addView(flashButton, LayoutHelper.createLinear(44, 44));
+@@ -877,10 +888,44 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
+         return !recording;
+     }
+ 
++    private TextView deatewZoomButton;
++    private boolean deatewZoomed;
++
++    private void deatewSetZoom(boolean zoomed) {
++        if (!isCameraReady()) {
++            return;
++        }
++        cancelZoomAnimations();
++        if (ExteraConfig.getCameraType() == CameraType.CAMERA_X) {
++            if (cameraXSession == null) {
++                return;
++            }
++            cameraXSession.setZoomRatio(zoomed ? Math.min(2f, cameraXSession.getMaxZoomRatio()) : 1f);
++        } else if (useCamera2) {
++            if (camera2SessionCurrent == null) {
++                return;
++            }
++            cameraZoom = zoomed ? Math.min(2f, camera2SessionCurrent.getMaxZoom()) : 1f;
++            camera2SessionCurrent.setZoom(cameraZoom);
++            zoomSlider.syncZoom(cameraZoom);
++        } else {
++            if (cameraSession == null) {
++                return;
++            }
++            cameraZoom = zoomed ? 0.3f : 0f;
++            cameraSession.setZoom(cameraZoom);
++            zoomSlider.syncZoom(cameraZoom);
++        }
++        deatewZoomed = zoomed;
++        deatewZoomButton.setText(zoomed ? "2×" : "1×");
++    }
++
+     public void showCamera(boolean fromPaused) {
+         if (textureView != null) {
+             return;
+         }
++        deatewZoomed = false;
++        deatewZoomButton.setText("1×");
+ 
+         camLifecycle = new CameraXSession.CameraLifecycle();
+ 
 diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
-index 54d822c89..2ce6ddd28 100644
+index 54d822c89..b8feca06c 100644
 --- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
-@@ -569,6 +569,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+@@ -343,6 +343,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+     @Override
+     public void onResume() {
+         super.onResume();
++        if (getParentActivity() != null) {
++            com.exteragram.messenger.utils.system.DeatewFirstRun.showGuideIfPending(getParentActivity());
++        }
+         blur3_updateColors();
+         checkUi_tabsPosition();
+         checkUi_fadeView();
+@@ -569,6 +572,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
              updateLayout.updateAppUpdateViews(currentAccount, false);
          }
  
@@ -1209,7 +3022,7 @@ index 54d822c89..2ce6ddd28 100644
          updateLayout();
          checkUnreadCount(false);
          return contentView;
-@@ -1131,6 +1137,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+@@ -1131,6 +1140,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      /* * */
  
      private int navigationBarHeight;
@@ -1225,7 +3038,7 @@ index 54d822c89..2ce6ddd28 100644
      private int insetLeft;
      private int insetRight;
  
-@@ -1151,6 +1166,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+@@ -1151,6 +1169,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
          insetRight = systemInsets.right;
  
          navigationBarHeight = systemInsets.bottom;
@@ -1233,8 +3046,165 @@ index 54d822c89..2ce6ddd28 100644
          final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
          final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
          updateLayoutWrapper.setPadding(0, 0, 0, navigationBarHeight);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index bbc975fbd..06cf95ca3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -8046,6 +8046,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+         } else if (position == noteRow) {
+ 
+         } else if (position == phoneRow || position == numberRow) {
++            if (!longPress && com.exteragram.messenger.utils.ui.DeatewPhone.active() && (position == numberRow || userId == UserConfig.getInstance(currentAccount).getClientUserId())) {
++                com.exteragram.messenger.utils.ui.DeatewPhone.toggle();
++                listAdapter.notifyItemChanged(position);
++                return true;
++            }
+             if (editRow(view, position)) return true;
+ 
+             final TLRPC.User user = getMessagesController().getUser(userId);
+@@ -11608,7 +11613,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     }
+                 }
+                 infoStartRow = rowCount;
+-                if ((!isBot && (hasPhone || !hasInfo)) && (user.id != UserConfig.getInstance(currentAccount).getClientUserId() || !ExteraConfig.getHidePhoneNumber())) {
++                if ((!isBot && (hasPhone || !hasInfo)) && (user.id != UserConfig.getInstance(currentAccount).getClientUserId() || !ExteraConfig.getHidePhoneNumber() || com.exteragram.messenger.utils.ui.DeatewPhone.active())) {
+                     phoneRow = rowCount++;
+                 }
+                 if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
+@@ -14451,7 +14456,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                         String text;
+                         TLRPC.User user = getMessagesController().getUser(userId);
+                         String phoneNumber;
+-                        if (user != null && !TextUtils.isEmpty(vcardPhone)) {
++                        if (user != null && com.exteragram.messenger.utils.ui.DeatewPhone.active() && user.id == UserConfig.getInstance(currentAccount).getClientUserId()) {
++                            text = com.exteragram.messenger.utils.ui.DeatewPhone.shown(user.phone);
++                            phoneNumber = user.phone;
++                        } else if (user != null && !TextUtils.isEmpty(vcardPhone)) {
+                             text = PhoneFormat.getInstance().format("+" + vcardPhone);
+                             phoneNumber = vcardPhone;
+                         } else if (user != null && !TextUtils.isEmpty(user.phone) && !(ExteraConfig.getHidePhoneNumber() && user.id == UserConfig.getInstance(currentAccount).getClientUserId())) {
+@@ -14570,7 +14578,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     } else if (position == numberRow) {
+                         TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+                         String value;
+-                        if (ExteraConfig.getHidePhoneNumber()) {
++                        if (user != null && com.exteragram.messenger.utils.ui.DeatewPhone.active()) {
++                            value = com.exteragram.messenger.utils.ui.DeatewPhone.shown(user.phone);
++                        } else if (ExteraConfig.getHidePhoneNumber()) {
+                             value = LocaleController.getString(R.string.MobileHidden);
+                         } else if (user != null && user.phone != null && user.phone.length() != 0) {
+                             value = PhoneFormat.getInstance().format("+" + user.phone);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index 674e39d98..a6ee07978 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -626,7 +626,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+         avatarView.setForUserOrChat(user, avatarDrawable);
+         titleView.setText(Emoji.replaceEmoji(UserObject.getUserName(user), titleView.getPaint().getFontMetricsInt(), false));
+         final StringBuilder sb = new StringBuilder();
+-        if (user != null && !ExteraConfig.getHidePhoneNumber()) {
++        if (user != null && com.exteragram.messenger.utils.ui.DeatewPhone.active()) {
++            sb.append(com.exteragram.messenger.utils.ui.DeatewPhone.shown(user.phone));
++            subtitleView.setOnClickListener(v -> {
++                if (!com.exteragram.messenger.utils.ui.DeatewPhone.active()) return;
++                com.exteragram.messenger.utils.ui.DeatewPhone.toggle();
++                final String text = subtitleView.getText().toString();
++                final int end = text.indexOf(" • ");
++                subtitleView.setText(com.exteragram.messenger.utils.ui.DeatewPhone.shown(user.phone) + (end >= 0 ? text.substring(end) : ""));
++            });
++        } else if (user != null && !ExteraConfig.getHidePhoneNumber()) {
+             sb.append(PhoneFormat.getInstance().format("+" + user.phone));
+         }
+         final String username = UserObject.getPublicUsername(user);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java b/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
+index a253fee50..3772e6c66 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stars/ProfileGiftsView.java
+@@ -5,6 +5,7 @@ import static org.telegram.messenger.AndroidUtilities.dpf2;
+ import static org.telegram.messenger.AndroidUtilities.lerp;
+ import static org.telegram.ui.Stars.StarsController.findAttribute;
+ 
++import android.os.SystemClock;
+ import android.animation.TimeInterpolator;
+ import android.content.Context;
+ import android.graphics.Canvas;
+@@ -170,6 +171,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+         private StarsReactionsSheet.Particles particles;
+ 
+         public int position = -1;
++        private long flyStart;
+ 
+         public Gift(TL_stars.TL_starGiftUnique gift) {
+             id = gift.id;
+@@ -216,6 +218,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+             animatedFloat = b.animatedFloat;
+             particles = b.particles;
+             position = b.position;
++            flyStart = b.flyStart;
+         }
+ 
+         public void draw(
+@@ -461,7 +464,32 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
+                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
+             }
+ 
+-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
++            // every pinned gift flies out of the avatar along an arc, one after another, and settles in its place
++            final long now = SystemClock.uptimeMillis();
++            if (gift.flyStart == 0) {
++                if (collapse < 0.95f || alpha <= 0.05f) {
++                    continue; // wait until the header is really on screen
++                }
++                gift.flyStart = now + 120 + i * 110L;
++            }
++            final float t = Utilities.clamp01((now - gift.flyStart) / 750f);
++            float rotate = 0;
++            if (t < 1f) {
++                invalidate();
++                if (t <= 0f) {
++                    continue;
++                }
++                final float u = t - 1f;
++                final float move = 1f + 2.4f * u * u * u + 1.4f * u * u; // overshoots, then comes back
++                final float side = gx < realCX ? -1f : 1f;
++                final float arc = (float) Math.sin(Math.PI * t) * dp(34);
++                gx = lerp(realCX, gx, move) + side * arc * 0.4f;
++                gy = lerp(realCY, gy, move) - arc;
++                scale *= 0.25f + 0.75f * move;
++                rotate = side * (1f - t) * (1f - t) * 300f;
++            }
++
++            gift.draw(canvas, gx, gy, scale, rotate, alpha * Math.min(1f, t * 3f), 1f);
+         }
+ 
+         canvas.restore();
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+index a45150ef4..0a9adc47e 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -444,19 +444,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+             for (int i = 0; i < accountNumbers.size(); ++i) {
+                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
+             }
+-            if (!UserConfig.hasPremiumOnAccounts()) {
+-                final int moreAccounts = Math.max(0, UserConfig.getMaxAccountCount() - UserConfig.getActivatedAccountsCount());
+-                items.add(UItem.asShadow(
+-                    TextUtils.concat(
+-                        moreAccounts > 0 ? LocaleController.formatPluralStringComma("AddAccountInfo1", moreAccounts) + " " : "",
+-                        replaceSingleTag(LocaleController.formatPluralStringComma("AddAccountInfo2", UserConfig.getMaxAccountCount()), () -> {
+-                            presentFragment(new PremiumPreviewFragment("add_account"));
+-                        })
+-                    )
+-                ));
+-            } else {
+-                items.add(UItem.asShadow(null));
+-            }
++            items.add(UItem.asShadow(LocaleController.formatString(R.string.DeatewAccountsInfo, UserConfig.getActivatedAccountsCount(), UserConfig.MAX_ACCOUNT_COUNT)));
+         }
+         logoutRow = items.size();
+         items.add(InfoCell.Factory.of(BUTTON_LOGOUT, R.drawable.msg_leave, getString(R.string.LogOut), null, 0).red());
 diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
-index ec329b76d..760c708d3 100644
+index ec329b76d..a77cd9f44 100644
 --- a/TMessagesProj/src/main/res/values-ru/extera.xml
 +++ b/TMessagesProj/src/main/res/values-ru/extera.xml
 @@ -542,7 +542,7 @@
@@ -1251,7 +3221,7 @@ index ec329b76d..760c708d3 100644
      <string name="DeatewPlayer">Полноэкранный плеер</string>
      <string name="DeatewWhatsNew">Что нового</string>
 -    <string name="DeatewWhatsNewText">• Свои значки для разработчика и друзей\n• Улучшенный полноэкранный плеер\n• Живой неоновый фон в чатах\n• Виджет с непрочитанными\n• Обновление прямо из приложения\n• Заметки, группы аккаунтов, полноэкранный плеер\n• Подтверждение отправки, размытие списка, свой цвет неона</string>
-+    <string name="DeatewWhatsNewText">• Удалённые и одноразовые медиа сохраняются в Download/DeatewGram\n• Новое окно обновления с прогрессом\n• Перевод прямо из панели выделения\n• Значки спонсора, помощника и рекламы проекта\n• Неоновая обводка разделов настроек\n• Галочки выбора чатов больше не обрезаются</string>
++    <string name="DeatewWhatsNewText">• Гайд для новых пользователей и подменный номер\n• Закреплённые подарки вылетают из аватара\n• Таймер и сетка в камере, 2× в кружках\n• Удалённые и одноразовые медиа в Download/DeatewGram\n• Новое окно обновления, перевод из панели выделения\n• Значки спонсора, помощника и рекламы\n• Исправлены галочки, корзинка удалённых и счётчик аккаунтов</string>
      <string name="DeatewAbout">О сборке и обновления</string>
      <string name="DeatewUpdateCheck">Проверить обновления</string>
      <string name="DeatewUpdateAuto">Проверять при запуске</string>
@@ -1264,7 +3234,7 @@ index ec329b76d..760c708d3 100644
      <string name="DeatewNeonBackground">Живой фон в чатах</string>
      <string name="DeatewBackgroundParticles">Частицы</string>
      <string name="DeatewBackgroundWaves">Волны</string>
-@@ -1828,4 +1828,10 @@
+@@ -1828,4 +1828,39 @@
      <string name="DeatewWallBubbles">Пузырьки</string>
      <string name="DeatewWallPetals">Лепестки</string>
      <string name="DeatewWallWaves">Неоновые волны</string>
@@ -1274,9 +3244,38 @@ index ec329b76d..760c708d3 100644
 +    <string name="DeatewUpdateInstalling">Скачано. Подтвердите установку в системном окне</string>
 +    <string name="DeatewUpdateSafe">Чаты и настройки сохранятся</string>
 +    <string name="DeatewMegabytes">МБ</string>
++    <string name="DeatewAccountsInfo">Подключено аккаунтов: %1$d из %2$d. Premium не нужен.</string>
++    <string name="DeatewSelectionTranslate">Перевод в панели выделения</string>
++    <string name="DeatewRecommended">рекомендуется</string>
++    <string name="DeatewHintTelegram">Telegram: перевод всего чата доступен только с Premium.</string>
++    <string name="DeatewHintGoogle">Google: бесплатно, переводит и отдельные сообщения, и весь чат. Подходит большинству.</string>
++    <string name="DeatewHintYandex">Яндекс: часто хорош для русского и белорусского.</string>
++    <string name="DeatewHintMicrosoft">Microsoft: запасной вариант, если другие не отвечают.</string>
++    <string name="DeatewFakePhone">Подменный номер</string>
++    <string name="DeatewOff">Выкл.</string>
++    <string name="DeatewFakeInfo">Номер меняется только на вашем экране: в профиле, настройках и меню. Другие люди видят всё как раньше. Нажмите на номер, чтобы на 10 секунд увидеть настоящий.</string>
++    <string name="DeatewFakeCountry">Страна</string>
++    <string name="DeatewFakeFormat">Формат: %1$s · цифр: %2$d</string>
++    <string name="DeatewFakeSave">Сохранить</string>
++    <string name="DeatewFakeRemove">Выключить подмену</string>
++    <string name="DeatewFakeWrong">Введите цифр: %1$d</string>
++    <string name="DeatewGrid">Сетка</string>
++    <string name="DeatewTimer">Таймер</string>
++    <string name="DeatewGuideShow">Показать гайд по DeatewGram</string>
++    <string name="DeatewGuideNext">Далее</string>
++    <string name="DeatewGuideSkip">Пропустить</string>
++    <string name="DeatewGuideStart">Начать</string>
++    <string name="DeatewGuide1">Добро пожаловать в DeatewGram</string>
++    <string name="DeatewGuide1Text">Неоновый клиент Telegram. За минуту покажем, где что лежит.</string>
++    <string name="DeatewGuide2">Всё в одном месте</string>
++    <string name="DeatewGuide2Text">Настройки → DeatewGram: разделы плитками, поиск сверху и избранное.</string>
++    <string name="DeatewGuide3">Приватность</string>
++    <string name="DeatewGuide3Text">Режим призрака, удалённые и одноразовые медиа. Включается в разделе «Приватность».</string>
++    <string name="DeatewGuide4">Ваш стиль</string>
++    <string name="DeatewGuide4Text">Цвет неона, анимации, плеер и пузыри: раздел «Внешний вид».</string>
  </resources>
 diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
-index f92023343..6722131a5 100644
+index f92023343..a30d3885e 100644
 --- a/TMessagesProj/src/main/res/values/extera.xml
 +++ b/TMessagesProj/src/main/res/values/extera.xml
 @@ -403,7 +403,7 @@
@@ -1293,7 +3292,7 @@ index f92023343..6722131a5 100644
      <string name="DeatewPlayer">Full screen player</string>
      <string name="DeatewWhatsNew">What\'s new</string>
 -    <string name="DeatewWhatsNewText">• Own badges and badges for friends\n• Better full screen player\n• Live neon background in chats\n• Unread widget\n• Updates inside the app\n• Chat notes, account groups, full screen player\n• Send confirmation, chat list blur, own neon color</string>
-+    <string name="DeatewWhatsNewText">• Deleted and view-once media go to Download/DeatewGram\n• New update screen with progress\n• Translate right from the selection bar\n• Sponsor, helper and promo badges\n• Neon outline of settings sections\n• Chat selection check marks are no longer cut off</string>
++    <string name="DeatewWhatsNewText">• Guide for new users and a substitute number\n• Pinned gifts fly out of the avatar\n• Camera timer and grid, 2× for round videos\n• Deleted and view-once media in Download/DeatewGram\n• New update screen, translate from the selection bar\n• Sponsor, helper and promo badges\n• Fixed check marks, the deleted icon and the account counter</string>
      <string name="DeatewAbout">About and updates</string>
      <string name="DeatewUpdateCheck">Check for updates</string>
      <string name="DeatewUpdateAuto">Check on launch</string>
@@ -1306,7 +3305,7 @@ index f92023343..6722131a5 100644
      <string name="DeatewNeonBackground">Live chat background</string>
      <string name="DeatewBackgroundParticles">Particles</string>
      <string name="DeatewBackgroundWaves">Waves</string>
-@@ -1874,4 +1874,10 @@
+@@ -1874,4 +1874,39 @@
      <string name="DeatewWallBubbles">Bubbles</string>
      <string name="DeatewWallPetals">Petals</string>
      <string name="DeatewWallWaves">Neon waves</string>
@@ -1316,4 +3315,33 @@ index f92023343..6722131a5 100644
 +    <string name="DeatewUpdateInstalling">Downloaded. Confirm the installation in the system window</string>
 +    <string name="DeatewUpdateSafe">Chats and settings are kept</string>
 +    <string name="DeatewMegabytes">MB</string>
++    <string name="DeatewAccountsInfo">Accounts added: %1$d of %2$d. No Premium needed.</string>
++    <string name="DeatewSelectionTranslate">Translate in the selection bar</string>
++    <string name="DeatewRecommended">recommended</string>
++    <string name="DeatewHintTelegram">Telegram: translating a whole chat needs Premium.</string>
++    <string name="DeatewHintGoogle">Google: free, translates single messages and whole chats. Right for most people.</string>
++    <string name="DeatewHintYandex">Yandex: often good for Russian and Belarusian.</string>
++    <string name="DeatewHintMicrosoft">Microsoft: a fallback when the others do not answer.</string>
++    <string name="DeatewFakePhone">Substitute number</string>
++    <string name="DeatewOff">Off</string>
++    <string name="DeatewFakeInfo">The number changes only on your screen: profile, settings and menu. Other people see everything as before. Tap the number to see the real one for 10 seconds.</string>
++    <string name="DeatewFakeCountry">Country</string>
++    <string name="DeatewFakeFormat">Format: %1$s · digits: %2$d</string>
++    <string name="DeatewFakeSave">Save</string>
++    <string name="DeatewFakeRemove">Turn off</string>
++    <string name="DeatewFakeWrong">Enter %1$d digits</string>
++    <string name="DeatewGrid">Grid</string>
++    <string name="DeatewTimer">Timer</string>
++    <string name="DeatewGuideShow">Show the DeatewGram guide</string>
++    <string name="DeatewGuideNext">Next</string>
++    <string name="DeatewGuideSkip">Skip</string>
++    <string name="DeatewGuideStart">Start</string>
++    <string name="DeatewGuide1">Welcome to DeatewGram</string>
++    <string name="DeatewGuide1Text">A neon Telegram client. One minute to show where things are.</string>
++    <string name="DeatewGuide2">Everything in one place</string>
++    <string name="DeatewGuide2Text">Settings → DeatewGram: sections as tiles, search on top and favorites.</string>
++    <string name="DeatewGuide3">Privacy</string>
++    <string name="DeatewGuide3Text">Ghost mode, deleted and view-once media. Turn them on in Privacy.</string>
++    <string name="DeatewGuide4">Your style</string>
++    <string name="DeatewGuide4Text">Neon color, animations, player and bubbles: the Look section.</string>
  </resources>
