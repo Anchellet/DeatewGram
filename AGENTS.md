@@ -1,6 +1,6 @@
 # DeatewGram: guide for AI assistants
 
-Read this first and open only the files your task needs. State described: patches up to **v46** (2026-12-24).
+Read this first and open only the files your task needs. State described: patches up to **v48** (2026-12-25).
 
 ## Project
 - Android Telegram client based on exteraGram (GPL-3). Repo `Anchellet/deatewgram`, work branch `beta`.
@@ -15,6 +15,9 @@ Read this first and open only the files your task needs. State described: patche
 - Then check on a clean tree that all patches apply. Only the newest patch failing stops the build; an older one that fails is silently skipped with a warning, so when uploading two new patches upload them in order and check the log.
 - Every upload to `beta` starts a build (add `[skip ci]` to the commit message for text-only files). Success creates the pre-release `beta-<run number>`.
 - Build: `./gradlew :TMessagesProj:assembleFullArm64Debug`, package `com.anchellet.deatewgram.beta`. If you have no Android SDK, say that compilation was not checked and ask for the build log.
+
+## Every user-visible patch
+- Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
 
 ## Mistakes that already happened
 - Strings used in code but missing from `extera.xml` ("Unresolved reference"). Add them to BOTH `values/extera.xml` and `values-ru/extera.xml`.
@@ -44,8 +47,9 @@ Short paths: `M/` = `TMessagesProj/src/main/java/com/exteragram/messenger/`, `T/
 - Ghost mode and keeping deleted/edited messages: `M/utils/GhostMode.kt`, `M/ghost/GhostStore.java`.
 - Chat statistics: `M/stats/DeatewStats.java`.
 - Message menu extras, hidden messages, reminders: `M/menu/DeatewMenu.java`.
-- Badges: `M/badges/BadgesController.kt`, `DeatewBadges.kt` (friends list from `badges.json` in branch **main**), `DeatewBadgeIcons.java` (own icons: dev, star, heart, crown, bolt, diamond).
-- In-app update and "What's new" (`DeatewWhatsNewText` string): `M/updater/DeatewUpdater.java`. Build number: `BuildConfig.DEATEW_BUILD`.
+- Badges: `M/badges/BadgesController.kt`, `DeatewBadges.kt` (friends list from `badges.json` in branch **main**), `DeatewBadgeIcons.java` (own icons: dev, star, heart, crown, bolt, diamond, sponsor, helper, promo).
+- In-app update and "What's new" (`DeatewWhatsNewText` string): `M/updater/DeatewUpdater.java`; download sheet `DeatewUpdateSheet.java`; card on the main screen and in DeatewGram settings `DeatewUpdateBanner.java`. Build number: `BuildConfig.DEATEW_BUILD`.
+- Copies of deleted and view-once media: `M/ghost/GhostStore.java` -> `Download/DeatewGram` (with `.nomedia`).
 - Neon look: `M/utils/ui/NeonDesign.java` (colors), `NeonBackground`, `NeonColorPicker`; `DeatewLiveWallpaperView`, `DeatewChatStyle` (bubbles, send animation), `DeatewHolidayEffect`; `M/utils/system/GlassMotion.java`.
 - Privacy and chat helpers: `M/utils/ui/PrivacyBlur`, `SendConfirm`, `PluginMenu.kt`; `M/utils/chats/ChatNotes.java`; `M/utils/media/DeatewMetadata.java` (strips metadata from sent files); `M/utils/network/DataSaver.java`.
 - Account groups: `M/utils/ui/AccountGroups.kt`; account lists are drawn BOTH in `M/utils/ui/AccountsUiHelper.kt` and `T/ui/SettingsActivity.java`.
