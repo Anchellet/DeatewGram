@@ -1,0 +1,1319 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
+index e4ea11655..42ba20ae3 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadgeIcons.java
+@@ -21,7 +21,8 @@ import com.exteragram.messenger.utils.ui.NeonDesign;
+ public final class DeatewBadgeIcons {
+ 
+     private static final long BASE = 7_700_000_000_000_001L;
+-    private static final String[] NAMES = {"dev", "star", "heart", "crown", "bolt", "diamond"};
++    private static final String[] NAMES = {"dev", "star", "heart", "crown", "bolt", "diamond", "sponsor", "helper", "promo"};
++    private static final String[] TEXTS = {null, null, null, null, null, null, "Спонсор проекта", "Помощник проекта", "Реклама проекта"};
+ 
+     public static final long DEVELOPER = BASE;
+ 
+@@ -45,6 +46,13 @@ public final class DeatewBadgeIcons {
+         return 0;
+     }
+ 
++    /** Caption used when badges.json gives the icon without its own text. */
++    public static String text(String name) {
++        final long id = id(name);
++        final String text = id == 0 ? null : TEXTS[(int) (id - BASE)];
++        return text == null ? "DeatewGram" : text;
++    }
++
+     public static Drawable drawable(long id, int size) {
+         return new Drawable() {
+             @Override
+@@ -112,6 +120,11 @@ public final class DeatewBadgeIcons {
+             case 4:
+                 polygon(14, 1, 3.5f, 13.5f, 10.5f, 13.5f, 9, 23, 20.5f, 9.5f, 13, 9.5f);
+                 break;
++            case 6: // sponsor, helper, promo: a disc with a white sign
++            case 7:
++            case 8:
++                path.addCircle(12, 12, 11, Path.Direction.CW);
++                break;
+             default:
+                 polygon(6, 3, 18, 3, 23, 9, 12, 22, 1, 9);
+                 break;
+@@ -136,6 +149,32 @@ public final class DeatewBadgeIcons {
+             path.lineTo(10.7f, 16.5f);
+             canvas.drawPath(path, paint);
+         }
++        final int kind = (int) (id - BASE);
++        if (kind >= 6) {
++            paint.setShader(null);
++            paint.setColor(0xFFFFFFFF);
++            paint.setAlpha((int) (255 * Math.min(1f, alpha)));
++            path.rewind();
++            if (kind == 6) { // gem
++                paint.setStyle(Paint.Style.FILL);
++                polygon(8, 7, 16, 7, 19, 10.5f, 12, 18.5f, 5, 10.5f);
++            } else if (kind == 7) { // check mark
++                paint.setStyle(Paint.Style.STROKE);
++                paint.setStrokeWidth(2.8f);
++                paint.setStrokeCap(Paint.Cap.ROUND);
++                paint.setStrokeJoin(Paint.Join.ROUND);
++                path.moveTo(6.5f, 12.5f);
++                path.lineTo(10.5f, 16.3f);
++                path.lineTo(17.5f, 8.5f);
++            } else { // megaphone
++                paint.setStyle(Paint.Style.FILL);
++                polygon(5, 10, 9, 10, 18, 5.5f, 18, 18.5f, 9, 14, 5, 14);
++                canvas.drawPath(path, paint);
++                path.rewind();
++                polygon(7.5f, 14, 10, 14, 11, 19, 8.5f, 19);
++            }
++            canvas.drawPath(path, paint);
++        }
+         paint.setShader(null);
+         canvas.restore();
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt
+index 2baad6bcc..3e70d0d32 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/badges/DeatewBadges.kt
+@@ -58,7 +58,7 @@ object DeatewBadges {
+                 val emoji = DeatewBadgeIcons.id(entry.optString("icon")).takeIf { it != 0L }
+                     ?: entry.optString("emoji").toLongOrNull()
+                     ?: DeatewBadgeIcons.id("star")
+-                val badge = BadgeDTO(emoji, entry.optString("text", "DeatewGram"))
++                val badge = BadgeDTO(emoji, entry.optString("text").ifEmpty { DeatewBadgeIcons.text(entry.optString("icon")) })
+                 val id = entry.optLong("id", 0L)
+                 val name = entry.optString("username").removePrefix("@").lowercase()
+                 if (id != 0L) ids[id] = badge
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+index 91f0e9d39..d2c874d4f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+@@ -4,7 +4,7 @@ import android.content.ContentValues;
+ import android.content.Context;
+ import android.database.Cursor;
+ import android.database.sqlite.SQLiteDatabase;
+-import android.os.Build;
++import android.os.Environment;
+ 
+ import androidx.collection.LongSparseArray;
+ 
+@@ -14,22 +14,27 @@ import com.exteragram.messenger.ExteraConfig;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.FileLoader;
+ import org.telegram.messenger.FileLog;
+-import org.telegram.messenger.MediaController;
+ import org.telegram.messenger.MessageObject;
+ import org.telegram.messenger.MessagesController;
+ import org.telegram.messenger.MessagesStorage;
+ import org.telegram.messenger.NotificationCenter;
+ import org.telegram.messenger.UserConfig;
++import org.telegram.messenger.UserObject;
+ import org.telegram.tgnet.TLRPC;
+ 
+ import java.io.File;
+ import java.io.FileInputStream;
+ import java.io.FileOutputStream;
++import java.nio.charset.StandardCharsets;
++import java.text.SimpleDateFormat;
+ import java.util.ArrayList;
++import java.util.Date;
+ import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.List;
++import java.util.Locale;
+ import java.util.concurrent.ExecutorService;
+ import java.util.concurrent.Executors;
+ 
+@@ -38,7 +43,7 @@ import java.util.concurrent.Executors;
+  * <ul>
+  *   <li>deleted messages: the server deletion is ignored, the message stays and is marked;</li>
+  *   <li>edit history: the previous text of an edited message is saved;</li>
+- *   <li>one-time media: a copy is put into the gallery when the file is downloaded;</li>
++ *   <li>one-time media and deleted messages: copies go to Download/DeatewGram, hidden from the gallery;</li>
+  *   <li>typing log: who was typing to you, when and for how long, but only if no message followed
+  *       (the text itself is never known, only the "typing..." signal).</li>
+  * </ul>
+@@ -238,6 +243,8 @@ public class GhostStore {
+             }
+         });
+         notifyChanged(account);
++        final MessagesStorage storage = MessagesStorage.getInstance(account);
++        storage.getStorageQueue().postRunnable(() -> exportDeleted(account, storage, rows));
+         return null; // nothing is deleted
+     }
+ 
+@@ -482,7 +489,7 @@ public class GhostStore {
+ 
+     // ------------------------------------------------------------------ one-time media
+ 
+-    /** Called when a file finished downloading. Copies it to the gallery if it belongs to one-time media. */
++    /** Called when a file finished downloading. Copies it to the DeatewGram folder if it is one-time media. */
+     public static void saveOneTime(MessageObject m, File file) {
+         if (m == null || file == null || m.messageOwner == null || !file.exists()) {
+             return;
+@@ -500,28 +507,139 @@ public class GhostStore {
+                 return;
+             }
+         }
+-        final int type = m.isVideo() || m.isRoundVideo() ? 1 : (MessageObject.getMedia(m.messageOwner) instanceof TLRPC.TL_messageMediaPhoto ? 0 : 2);
+-        io.execute(() -> {
+-            try {
+-                if (Build.VERSION.SDK_INT >= 29) {
+-                    MediaController.saveFileInternal(type, file, null);
+-                } else {
+-                    File dir = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "One-time");
+-                    if (!dir.exists() && !dir.mkdirs()) {
+-                        return;
+-                    }
+-                    File out = new File(dir, file.getName());
+-                    try (FileInputStream in = new FileInputStream(file); FileOutputStream os = new FileOutputStream(out)) {
+-                        byte[] buf = new byte[64 * 1024];
+-                        int n;
+-                        while ((n = in.read(buf)) > 0) {
+-                            os.write(buf, 0, n);
+-                        }
+-                    }
++        final String folder = "ViewOnce/" + mediaFolder(m.messageOwner);
++        io.execute(() -> copy(file, folder));
++    }
++
++    // ------------------------------------------------------------------ Download/DeatewGram
++
++    /** Must run on the MessagesStorage queue: reads the messages the server has just asked to delete. */
++    private static void exportDeleted(int account, MessagesStorage storage, List<long[]> rows) {
++        for (long[] row : rows) {
++            final TLRPC.Message message = storage.ghostFindMessage(row[0], (int) row[1]);
++            if (message == null || message.out || message instanceof TLRPC.TL_messageService) {
++                continue;
++            }
++            io.execute(() -> export(account, message));
++        }
++    }
++
++    private static String mediaFolder(TLRPC.Message message) {
++        if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaPhoto) {
++            return "Photos";
++        }
++        if (MessageObject.isRoundVideoMessage(message)) {
++            return "Round";
++        }
++        if (MessageObject.isVideoMessage(message)) {
++            return "Videos";
++        }
++        if (MessageObject.isVoiceMessage(message)) {
++            return "Voice";
++        }
++        return "Files";
++    }
++
++    private static void export(int account, TLRPC.Message message) {
++        try {
++            File saved = null;
++            final TLRPC.MessageMedia media = MessageObject.getMedia(message);
++            if (media instanceof TLRPC.TL_messageMediaPhoto || media instanceof TLRPC.TL_messageMediaDocument) {
++                File source = message.attachPath == null || message.attachPath.isEmpty() ? null : new File(message.attachPath);
++                if (source == null || !source.isFile()) {
++                    source = FileLoader.getInstance(account).getPathToMessage(message);
++                }
++                // media that was never downloaded cannot be recovered
++                if (source != null && source.isFile()) {
++                    saved = copy(source, "Deleted/" + mediaFolder(message));
+                 }
+-            } catch (Throwable e) {
+-                FileLog.e(e);
+             }
+-        });
++            final long sender = MessageObject.getFromChatId(message);
++            final long dialog = MessageObject.getDialogId(message);
++            String line = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new Date(message.date * 1000L))
++                    + " | " + name(account, dialog);
++            if (sender != dialog) {
++                line += " | " + name(account, sender);
++            }
++            if (message.message != null && !message.message.isEmpty()) {
++                line += "\n" + message.message;
++            }
++            if (saved != null) {
++                line += "\n[" + saved.getName() + "]";
++            } else if (media != null && !(media instanceof TLRPC.TL_messageMediaEmpty) && !(media instanceof TLRPC.TL_messageMediaWebPage)) {
++                line += "\n[media not downloaded]";
++            }
++            final File log = new File(folder("Deleted"), "messages.txt");
++            try (FileOutputStream out = new FileOutputStream(log, true)) {
++                out.write((line + "\n\n").getBytes(StandardCharsets.UTF_8));
++            }
++        } catch (Throwable e) {
++            FileLog.e(e);
++        }
++    }
++
++    private static String name(int account, long id) {
++        final MessagesController controller = MessagesController.getInstance(account);
++        if (id > 0) {
++            final TLRPC.User user = controller.getUser(id);
++            if (user != null) {
++                return UserObject.getUserName(user);
++            }
++        } else {
++            final TLRPC.Chat chat = controller.getChat(-id);
++            if (chat != null) {
++                return chat.title;
++            }
++        }
++        return String.valueOf(id);
++    }
++
++    /**
++     * Download/DeatewGram/sub, with a .nomedia mark so the gallery skips it. Falls back to the app's own
++     * folder when shared storage is not writable (no storage permission on Android 10 and older).
++     */
++    private static File folder(String sub) {
++        File root = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DeatewGram");
++        if (!(root.isDirectory() || root.mkdirs()) || !root.canWrite()) {
++            root = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "DeatewGram");
++        }
++        final File dir = new File(root, sub);
++        if (!dir.isDirectory() && !dir.mkdirs()) {
++            FileLog.e("ghost: cannot create " + dir);
++        }
++        try {
++            final File nomedia = new File(root, ".nomedia");
++            if (!nomedia.exists()) {
++                nomedia.createNewFile();
++            }
++        } catch (Throwable e) {
++            FileLog.e(e);
++        }
++        return dir;
++    }
++
++    /** Returns the copy, or null if it could not be written. */
++    private static File copy(File source, String sub) {
++        try {
++            final File dir = folder(sub);
++            File out = new File(dir, source.getName());
++            if (out.exists()) {
++                if (out.length() == source.length()) {
++                    return out;
++                }
++                out = new File(dir, System.currentTimeMillis() + "_" + source.getName());
++            }
++            try (FileInputStream in = new FileInputStream(source); FileOutputStream os = new FileOutputStream(out)) {
++                final byte[] buffer = new byte[64 * 1024];
++                int n;
++                while ((n = in.read(buffer)) > 0) {
++                    os.write(buffer, 0, n);
++                }
++            }
++            return out;
++        } catch (Throwable e) {
++            FileLog.e(e);
++            return null;
++        }
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 08f7f9a59..5729fb663 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -24,7 +24,12 @@ import com.exteragram.messenger.deatewBubbleShape
+ import com.exteragram.messenger.deatewSendAnimation
+ import org.telegram.messenger.FileLoader
+ import org.telegram.ui.ActionBar.AlertDialog
++import android.view.Gravity
+ import android.view.View
++import android.widget.FrameLayout
++import com.exteragram.messenger.updater.DeatewUpdateBanner
++import org.telegram.messenger.AndroidUtilities
++import org.telegram.ui.Components.LayoutHelper
+ import android.widget.EditText
+ import com.exteragram.messenger.backup.PreferencesUtils
+ import com.exteragram.messenger.dataSaverPreview
+@@ -101,12 +106,41 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
+     override fun getTitle(): String = "DeatewGram"
+ 
++    private var updateBanner: DeatewUpdateBanner? = null
++    private var bottomInset = 0
++
++    /** Keeps the card above the navigation bar and the last row above the card. */
++    private fun placeBanner() {
++        val banner = updateBanner ?: return
++        val params = banner.layoutParams as FrameLayout.LayoutParams
++        params.bottomMargin = bottomInset + AndroidUtilities.dp(12f)
++        banner.layoutParams = params
++        val space = if (banner.visibility == View.VISIBLE) AndroidUtilities.dp(DeatewUpdateBanner.HEIGHT + 24f) else 0
++        listView.setPadding(listView.paddingLeft, listView.paddingTop, listView.paddingRight, bottomInset + space)
++    }
++
++    override fun onInsets(left: Int, top: Int, right: Int, bottom: Int) {
++        super.onInsets(left, top, right, bottom)
++        bottomInset = bottom
++        placeBanner()
++    }
++
+     override fun createView(context: Context): View {
+         header = DeatewHeaderCell(context)
+         tiles = DeatewTilesView(context)
+         val view = super.createView(context)
+         val menu = actionBar.createMenu()
+ 
++        // the same update card as on the main screen, but it cannot be closed here
++        val activity = parentActivity
++        val content = view as? FrameLayout
++        if (activity != null && content != null) {
++            val banner = DeatewUpdateBanner(activity, false)
++            content.addView(banner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DeatewUpdateBanner.HEIGHT.toFloat(), Gravity.BOTTOM, 12f, 0f, 12f, 0f))
++            updateBanner = banner
++            banner.setOnChanged { placeBanner() }
++        }
++
+         // search over the settings of DeatewGram only
+         menu.addItem(0, R.drawable.outline_header_search)
+             .setIsSearchField(true)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+index 45c44776b..89f92fdf0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+@@ -2,6 +2,12 @@ package com.exteragram.messenger.preferences.components
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.graphics.Canvas
++import android.graphics.ColorFilter
++import android.graphics.Path
++import android.graphics.PixelFormat
++import android.graphics.drawable.Drawable
++import com.exteragram.messenger.utils.ui.NeonDesign
+ import android.graphics.PorterDuff
+ import android.graphics.PorterDuffColorFilter
+ import android.text.TextUtils
+@@ -60,6 +66,7 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+             Theme.getColor(Theme.key_windowBackgroundWhite),
+             Theme.getColor(Theme.key_listSelector),
+         )
++        tile.foreground = NeonFrame(NeonDesign.color(true))
+         tile.setOnClickListener { onOpen(hub) }
+ 
+         val icon = ImageView(context)
+@@ -82,6 +89,27 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         return tile
+     }
+ 
++    private class NeonFrame(private val color: Int) : Drawable() {
++        private val path = Path()
++
++        override fun draw(canvas: Canvas) {
++            val inset = dp(2f).toFloat()
++            path.rewind()
++            path.addRoundRect(
++                bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset,
++                dp(16f).toFloat(), dp(16f).toFloat(), Path.Direction.CW,
++            )
++            NeonDesign.outline(canvas, path, color, 255)
++        }
++
++        override fun setAlpha(alpha: Int) {}
++
++        override fun setColorFilter(colorFilter: ColorFilter?) {}
++
++        @Deprecated("Deprecated in Java")
++        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
++    }
++
+     private fun text(size: Float, colorKey: Int, lines: Int) = TextView(context).apply {
+         textSize = size
+         setTextColor(Theme.getColor(colorKey))
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateBanner.java b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateBanner.java
+new file mode 100644
+index 000000000..5d21767e0
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateBanner.java
+@@ -0,0 +1,98 @@
++package com.exteragram.messenger.updater;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.annotation.SuppressLint;
++import android.app.Activity;
++import android.graphics.drawable.GradientDrawable;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
++import android.widget.TextView;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.LayoutHelper;
++
++/** "An update is available" card at the bottom of a screen. Hidden while there is nothing to install. */
++@SuppressLint("ViewConstructor")
++public class DeatewUpdateBanner extends FrameLayout {
++
++    public static final int HEIGHT = 58;
++
++    private final boolean closable;
++    private final TextView title;
++    private final Runnable update = this::update;
++    private Runnable onChanged;
++
++    public DeatewUpdateBanner(Activity activity, boolean closable) {
++        super(activity);
++        this.closable = closable;
++
++        final GradientDrawable background = new GradientDrawable();
++        background.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
++        background.setCornerRadius(dp(16));
++        background.setStroke(dp(1.5f), NeonDesign.color(true));
++        setBackground(background);
++        setElevation(dp(6));
++
++        title = new TextView(activity);
++        title.setTextSize(15);
++        title.setTypeface(AndroidUtilities.bold());
++        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++        addView(title, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 16, 8, 52, 0));
++
++        final TextView hint = new TextView(activity);
++        hint.setTextSize(13);
++        hint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++        hint.setText(LocaleController.getString(R.string.DeatewUpdateTap));
++        addView(hint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 16, 0, 52, 8));
++
++        if (closable) {
++            final ImageView close = new ImageView(activity);
++            close.setImageResource(R.drawable.msg_close);
++            close.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++            close.setScaleType(ImageView.ScaleType.CENTER);
++            close.setContentDescription(LocaleController.getString(R.string.Close));
++            close.setOnClickListener(v -> DeatewUpdater.dismiss());
++            addView(close, LayoutHelper.createFrame(48, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
++        }
++        setOnClickListener(v -> DeatewUpdateSheet.show(activity));
++        update();
++    }
++
++    /** Lets the screen make room for the card when it appears or goes away. */
++    public void setOnChanged(Runnable runnable) {
++        onChanged = runnable;
++        runnable.run();
++    }
++
++    private void update() {
++        final int build = DeatewUpdater.available();
++        setVisibility(build > 0 && !(closable && DeatewUpdater.isDismissed()) ? View.VISIBLE : View.GONE);
++        if (build > 0) {
++            title.setText(LocaleController.getString(R.string.DeatewUpdateFound) + " · beta-" + build);
++        }
++        if (onChanged != null) {
++            onChanged.run();
++        }
++    }
++
++    @Override
++    protected void onAttachedToWindow() {
++        super.onAttachedToWindow();
++        DeatewUpdater.addListener(update);
++        update();
++    }
++
++    @Override
++    protected void onDetachedFromWindow() {
++        super.onDetachedFromWindow();
++        DeatewUpdater.removeListener(update);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateSheet.java b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateSheet.java
+new file mode 100644
+index 000000000..4fd73fa2e
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdateSheet.java
+@@ -0,0 +1,142 @@
++package com.exteragram.messenger.updater;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.app.Activity;
++import android.content.res.ColorStateList;
++import android.graphics.drawable.GradientDrawable;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++import android.widget.TextView;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.BuildConfig;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.BottomSheet;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.LayoutHelper;
++
++import java.util.Locale;
++
++/** The download screen of an update: versions, size, progress and one main button. */
++public final class DeatewUpdateSheet {
++
++    private DeatewUpdateSheet() {
++    }
++
++    private static TextView text(Activity activity, int size, int colorKey) {
++        final TextView view = new TextView(activity);
++        view.setTextSize(size);
++        view.setTextColor(Theme.getColor(colorKey));
++        view.setGravity(Gravity.CENTER_HORIZONTAL);
++        return view;
++    }
++
++    private static String megabytes(long bytes) {
++        return String.format(Locale.getDefault(), "%.1f", bytes / 1048576f) + " " + LocaleController.getString(R.string.DeatewMegabytes);
++    }
++
++    public static void show(Activity activity) {
++        final int build = DeatewUpdater.available();
++        if (build == 0 || activity.isFinishing()) {
++            return;
++        }
++        final LinearLayout layout = new LinearLayout(activity);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setPadding(dp(22), dp(20), dp(22), dp(14));
++
++        final TextView title = text(activity, 21, Theme.key_dialogTextBlack);
++        title.setTypeface(AndroidUtilities.bold());
++        title.setText(LocaleController.getString(R.string.DeatewUpdateFound));
++        layout.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++
++        final TextView version = text(activity, 15, Theme.key_dialogTextGray3);
++        String line = BuildConfig.DEATEW_BUILD + "  →  beta-" + build;
++        if (DeatewUpdater.size() > 0) {
++            line += "  ·  " + megabytes(DeatewUpdater.size());
++        }
++        version.setText(line);
++        layout.addView(version, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 18f));
++
++        final ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
++        bar.setMax(1000);
++        bar.setProgressTintList(ColorStateList.valueOf(NeonDesign.color(true)));
++        bar.setIndeterminateTintList(ColorStateList.valueOf(NeonDesign.color(true)));
++        bar.setVisibility(View.GONE);
++        layout.addView(bar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
++
++        final TextView status = text(activity, 14, Theme.key_dialogTextGray3);
++        status.setText(LocaleController.getString(R.string.DeatewUpdateSafe));
++        layout.addView(status, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 14f));
++
++        final TextView button = text(activity, 15, Theme.key_featuredStickers_buttonText);
++        button.setTypeface(AndroidUtilities.bold());
++        button.setGravity(Gravity.CENTER);
++        final GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
++                new int[]{NeonDesign.color(true), NeonDesign.color(false)});
++        background.setCornerRadius(dp(14));
++        button.setBackground(background);
++        button.setTextColor(0xFFFFFFFF);
++        button.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
++        button.setText(LocaleController.getString(DeatewUpdater.isDownloaded() ? R.string.DeatewUpdateInstall : R.string.DeatewUpdateDownload));
++        layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
++
++        final TextView cancel = text(activity, 14, Theme.key_dialogTextGray3);
++        cancel.setGravity(Gravity.CENTER);
++        cancel.setText(LocaleController.getString(R.string.Cancel));
++        layout.addView(cancel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0f, 4f, 0f, 0f));
++
++        final BottomSheet.Builder builder = new BottomSheet.Builder(activity);
++        builder.setCustomView(layout);
++        final BottomSheet sheet = builder.create();
++
++        final DeatewUpdater.Progress listener = new DeatewUpdater.Progress() {
++            @Override
++            public void onProgress(long done, long total) {
++                bar.setVisibility(View.VISIBLE);
++                bar.setIndeterminate(total <= 0);
++                if (total > 0) {
++                    bar.setProgress((int) (done * 1000 / total));
++                    status.setText((done * 100 / total) + "%  ·  " + megabytes(done) + " / " + megabytes(total));
++                } else {
++                    status.setText(megabytes(done));
++                }
++                button.setEnabled(false);
++                button.setAlpha(0.5f);
++            }
++
++            @Override
++            public void onInstalling() {
++                bar.setIndeterminate(false);
++                bar.setProgress(1000);
++                status.setText(LocaleController.getString(R.string.DeatewUpdateInstalling));
++                button.setText(LocaleController.getString(R.string.DeatewUpdateInstall));
++                button.setEnabled(true);
++                button.setAlpha(1f);
++            }
++
++            @Override
++            public void onFailed(String reason) {
++                bar.setVisibility(View.GONE);
++                status.setText(LocaleController.getString(R.string.DeatewUpdateError) + "\n" + reason);
++                button.setText(LocaleController.getString(R.string.DeatewUpdateRetry));
++                button.setEnabled(true);
++                button.setAlpha(1f);
++            }
++        };
++        button.setOnClickListener(v -> DeatewUpdater.start(activity));
++        cancel.setOnClickListener(v -> {
++            DeatewUpdater.cancel();
++            sheet.dismiss();
++        });
++        // closing the sheet by a swipe keeps the download going
++        sheet.setOnDismissListener(dialog -> DeatewUpdater.setProgress(null));
++        sheet.show();
++        DeatewUpdater.setProgress(listener);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
+index 5ec8d5aba..bd743eea4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/updater/DeatewUpdater.java
+@@ -34,6 +34,10 @@ import java.io.InputStream;
+ import java.io.OutputStream;
+ import java.net.HttpURLConnection;
+ import java.net.URL;
++import java.util.regex.Pattern;
++import java.util.regex.Matcher;
++import java.util.ArrayList;
++import java.io.IOException;
+ import java.nio.charset.StandardCharsets;
+ 
+ /** Updates from the GitHub releases of the project, and the "what's new" window. */
+@@ -41,8 +45,26 @@ public final class DeatewUpdater {
+ 
+     private static final String RELEASES = "https://api.github.com/repos/Anchellet/deatewgram/releases?per_page=10";
+     private static final String ACTION = "com.anchellet.deatewgram.INSTALL_STATUS";
+-    private static final long INTERVAL = 6 * 60 * 60 * 1000L;
++    private static final long INTERVAL = 60 * 60 * 1000L;
+ 
++    private static final String FEED = "https://github.com/Anchellet/DeatewGram/releases.atom";
++    private static final String DOWNLOAD = "https://github.com/Anchellet/DeatewGram/releases/download/";
++
++    /** Download and install progress, delivered on the UI thread. */
++    interface Progress {
++        void onProgress(long done, long total);
++
++        void onInstalling();
++
++        void onFailed(String reason);
++    }
++
++    private static final ArrayList<Runnable> listeners = new ArrayList<>();
++    private static Progress progress;
++    private static volatile boolean downloading;
++    private static volatile boolean cancelled;
++    private static long done;
++    private static long total;
+     private static boolean launched;
+     private static boolean busy;
+     private static boolean receiverRegistered;
+@@ -59,11 +81,13 @@ public final class DeatewUpdater {
+             return;
+         }
+         launched = true;
+-        final String build = String.valueOf(BuildConfig.DEATEW_BUILD);
+-        if (!build.equals(prefs().getString("seen", null))) {
+-            prefs().edit().putString("seen", build).apply();
++        // shown when the text changes, not on every build: otherwise the old news comes back each time
++        final int news = LocaleController.getString(R.string.DeatewWhatsNewText).hashCode();
++        if (prefs().getInt("news", 0) != news) {
++            prefs().edit().putInt("news", news).apply();
+             showWhatsNew(activity);
+-        } else if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
++        }
++        if (ExteraConfig.getUpdateAutoCheck() && System.currentTimeMillis() - prefs().getLong("checked", 0) > INTERVAL) {
+             check(activity, false);
+         }
+     }
+@@ -95,6 +119,57 @@ public final class DeatewUpdater {
+         return connection;
+     }
+ 
++    private static int current() {
++        return number(String.valueOf(BuildConfig.DEATEW_BUILD));
++    }
++
++    /** Build number of the newest known release, or 0 when this one is up to date. */
++    public static int available() {
++        final int found = prefs().getInt("found", 0);
++        return found > current() ? found : 0;
++    }
++
++    static long size() {
++        return prefs().getLong("size", 0);
++    }
++
++    /** The banner was closed for this build; the one in the settings stays. */
++    static boolean isDismissed() {
++        return prefs().getInt("dismissed", 0) >= available();
++    }
++
++    static void dismiss() {
++        prefs().edit().putInt("dismissed", available()).apply();
++        changed();
++    }
++
++    static void addListener(Runnable listener) {
++        listeners.add(listener);
++    }
++
++    static void removeListener(Runnable listener) {
++        listeners.remove(listener);
++    }
++
++    private static void changed() {
++        for (Runnable listener : new ArrayList<>(listeners)) {
++            listener.run();
++        }
++    }
++
++    private static String read(String url) throws Exception {
++        final HttpURLConnection connection = open(url);
++        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
++        try (InputStream in = connection.getInputStream()) {
++            final byte[] buffer = new byte[8192];
++            int read;
++            while ((read = in.read(buffer)) > 0) {
++                bytes.write(buffer, 0, read);
++            }
++        }
++        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
++    }
++
+     /** manual: the user asked, so "no updates" and errors are reported too. */
+     public static void check(Activity activity, boolean manual) {
+         if (busy) {
+@@ -104,98 +179,180 @@ public final class DeatewUpdater {
+         new Thread(() -> {
+             int newest = 0;
+             String link = null;
++            long bytes = 0;
+             boolean failed = false;
+             try {
+-                final HttpURLConnection connection = open(RELEASES);
+-                final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+-                try (InputStream in = connection.getInputStream()) {
+-                    final byte[] buffer = new byte[8192];
+-                    int read;
+-                    while ((read = in.read(buffer)) > 0) {
+-                        bytes.write(buffer, 0, read);
+-                    }
+-                }
+-                final JSONArray releases = new JSONArray(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+-                for (int i = 0; i < releases.length(); i++) {
+-                    final JSONObject release = releases.getJSONObject(i);
+-                    final int number = number(release.optString("tag_name"));
+-                    final JSONArray assets = release.optJSONArray("assets");
+-                    for (int a = 0; assets != null && a < assets.length(); a++) {
+-                        final JSONObject asset = assets.getJSONObject(a);
+-                        if (number > newest && asset.optString("name").endsWith(".apk")) {
+-                            newest = number;
+-                            link = asset.optString("browser_download_url");
++                try {
++                    final JSONArray releases = new JSONArray(read(RELEASES));
++                    for (int i = 0; i < releases.length(); i++) {
++                        final JSONObject release = releases.getJSONObject(i);
++                        final int number = number(release.optString("tag_name"));
++                        final JSONArray assets = release.optJSONArray("assets");
++                        for (int a = 0; assets != null && a < assets.length(); a++) {
++                            final JSONObject asset = assets.getJSONObject(a);
++                            if (number > newest && asset.optString("name").endsWith(".apk")) {
++                                newest = number;
++                                link = asset.optString("browser_download_url");
++                                bytes = asset.optLong("size");
++                            }
+                         }
+                     }
++                } catch (Exception e) {
++                    // the API allows 60 requests an hour per IP, mobile networks share addresses
++                    FileLog.e(e);
++                    final Matcher matcher = Pattern.compile("releases/tag/beta-(\\d+)").matcher(read(FEED));
++                    while (matcher.find()) {
++                        newest = Math.max(newest, Integer.parseInt(matcher.group(1)));
++                    }
++                    if (newest == 0) {
++                        throw e;
++                    }
++                    // the file name is fixed by .github/workflows/build.yml
++                    link = DOWNLOAD + "beta-" + newest + "/DeatewGram-beta-" + newest + ".apk";
+                 }
+-                prefs().edit().putLong("checked", System.currentTimeMillis()).apply();
++                final SharedPreferences.Editor editor = prefs().edit().putLong("checked", System.currentTimeMillis());
++                if (link != null) {
++                    editor.putInt("found", newest).putString("url", link).putLong("size", bytes);
++                }
++                editor.apply();
+             } catch (Exception e) {
+                 FileLog.e(e);
+                 failed = true;
+             }
+-            final int found = newest;
+-            final String url = link;
+             final boolean error = failed;
+             AndroidUtilities.runOnUIThread(() -> {
+                 busy = false;
+-                if (activity.isFinishing()) {
++                changed();
++                if (!manual || activity.isFinishing()) {
+                     return;
+                 }
+-                if (!error && url != null && found > number(String.valueOf(BuildConfig.DEATEW_BUILD))) {
+-                    new AlertDialog.Builder(activity)
+-                            .setTitle(LocaleController.getString(R.string.DeatewUpdateFound) + " beta-" + found)
+-                            .setPositiveButton(LocaleController.getString(R.string.DeatewUpdateInstall), (d, w) -> download(activity, url))
+-                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+-                            .show();
+-                } else if (manual) {
++                if (!error && available() > 0) {
++                    DeatewUpdateSheet.show(activity);
++                } else {
+                     Toast.makeText(activity, LocaleController.getString(error ? R.string.DeatewUpdateError : R.string.DeatewUpdateNone), Toast.LENGTH_LONG).show();
+                 }
+             });
+         }, "deatew-update-check").start();
+     }
+ 
+-    private static void download(Activity activity, String url) {
++    private static File file(int build) {
++        return new File(ApplicationLoader.applicationContext.getCacheDir(), "deatew_update_" + build + ".apk");
++    }
++
++    static boolean isDownloaded() {
++        return available() > 0 && file(available()).exists();
++    }
++
++    static boolean isDownloading() {
++        return downloading;
++    }
++
++    /** Null detaches. A running download is reported to the new listener at once. */
++    static void setProgress(Progress listener) {
++        progress = listener;
++        if (listener != null && downloading) {
++            listener.onProgress(done, total);
++        }
++    }
++
++    static void cancel() {
++        cancelled = true;
++    }
++
++    /** Downloads the newest build (unless it is already here) and hands it to the system installer. */
++    static void start(Activity activity) {
++        final int build = available();
++        if (build == 0 || downloading) {
++            return;
++        }
+         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
+             Toast.makeText(activity, LocaleController.getString(R.string.DeatewUpdateAllow), Toast.LENGTH_LONG).show();
+             activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + activity.getPackageName())));
+-            prefs().edit().putLong("checked", 0).apply();
+             return;
+         }
+-        final AlertDialog progress = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER);
+-        progress.setCanCancel(false);
+-        progress.show();
+-        busy = true;
++        final String url = prefs().getString("url", null);
++        downloading = true;
++        cancelled = false;
++        done = 0;
++        total = size();
++        if (progress != null) {
++            progress.onProgress(done, total);
++        }
+         new Thread(() -> {
+-            final File file = new File(ApplicationLoader.applicationContext.getCacheDir(), "deatew_update.apk");
+-            boolean ok = false;
++            final File target = file(build);
++            final File part = new File(target.getPath() + ".part");
++            String reason = null;
+             try {
+-                try (InputStream in = open(url).getInputStream(); OutputStream out = new FileOutputStream(file)) {
+-                    final byte[] buffer = new byte[65536];
+-                    int read;
+-                    while ((read = in.read(buffer)) > 0) {
+-                        out.write(buffer, 0, read);
++                if (!target.exists()) {
++                    final HttpURLConnection connection = open(url);
++                    if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
++                        throw new IOException("HTTP " + connection.getResponseCode());
+                     }
++                    final long length = connection.getContentLengthLong();
++                    final long expected = length > 0 ? length : size();
++                    long got = 0;
++                    long reported = 0;
++                    try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(part)) {
++                        final byte[] buffer = new byte[65536];
++                        int read;
++                        while (!cancelled && (read = in.read(buffer)) > 0) {
++                            out.write(buffer, 0, read);
++                            got += read;
++                            if (System.currentTimeMillis() - reported > 150) {
++                                reported = System.currentTimeMillis();
++                                report(got, expected);
++                            }
++                        }
++                    }
++                    if (cancelled) {
++                        part.delete();
++                    } else if (expected > 0 && got != expected) {
++                        throw new IOException(got + " / " + expected);
++                    } else if (!part.renameTo(target)) {
++                        throw new IOException("rename");
++                    }
++                }
++                if (!cancelled) {
++                    AndroidUtilities.runOnUIThread(() -> {
++                        if (progress != null) {
++                            progress.onInstalling();
++                        }
++                    });
++                    install(target);
+                 }
+-                install(file);
+-                ok = true;
+             } catch (Exception e) {
+                 FileLog.e(e);
++                part.delete();
++                reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+             }
+-            final boolean done = ok;
++            final String failure = reason;
+             AndroidUtilities.runOnUIThread(() -> {
+-                busy = false;
+-                try {
+-                    progress.dismiss();
+-                } catch (Exception e) {
+-                    FileLog.e(e);
+-                }
+-                if (!done) {
+-                    Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.DeatewUpdateError), Toast.LENGTH_LONG).show();
++                downloading = false;
++                if (failure != null) {
++                    failed(failure);
+                 }
+             });
+         }, "deatew-update-download").start();
+     }
+ 
++    private static void report(long got, long expected) {
++        AndroidUtilities.runOnUIThread(() -> {
++            done = got;
++            total = expected;
++            if (progress != null && !cancelled) {
++                progress.onProgress(got, expected);
++            }
++        });
++    }
++
++    private static void failed(String reason) {
++        if (progress != null) {
++            progress.onFailed(reason);
++        } else {
++            Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.DeatewUpdateError), Toast.LENGTH_LONG).show();
++        }
++    }
++
+     private static void install(File file) throws Exception {
+         final Context context = ApplicationLoader.applicationContext;
+         registerReceiver(context);
+@@ -231,7 +388,7 @@ public final class DeatewUpdater {
+                         c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                     }
+                 } else if (status != PackageInstaller.STATUS_SUCCESS) {
+-                    Toast.makeText(c, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE), Toast.LENGTH_LONG).show();
++                    failed(String.valueOf(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)));
+                 }
+             }
+         };
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+index ff8bb768f..68f9deb98 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/NeonDesign.java
+@@ -88,6 +88,11 @@ public final class NeonDesign {
+         return f;
+     }
+ 
++    /** Half of the widest stroke of an outline: how far it reaches outside its path. */
++    public static float halfStroke() {
++        return (dp(1 + Math.max(0, Math.min(2, ExteraConfig.getNeonLineWidth()))) + dp(glowLevel())) / 2f;
++    }
++
+     public static void circle(Canvas canvas, float cx, float cy, float radius, int color, int alpha) {
+         shapePath.rewind();
+         shapePath.addCircle(cx, cy, radius, Path.Direction.CW);
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+index ad8e017a4..a8ac83bf9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java
+@@ -8110,6 +8110,34 @@ public class MessagesStorage extends BaseController {
+         return getMessageInternal(dialogId, msgId);
+     }
+ 
++    /** Deletion updates carry no dialog for private chats and small groups: dialogId 0 means "any of those". */
++    public TLRPC.Message ghostFindMessage(long dialogId, int msgId) {
++        SQLiteCursor cursor = null;
++        TLRPC.Message result = null;
++        try {
++            final String where = dialogId != 0 ? "uid = " + dialogId : "is_channel = 0";
++            cursor = database.queryFinalized("SELECT data, uid FROM messages_v2 WHERE mid = " + msgId + " AND " + where + " LIMIT 1");
++            if (cursor.next()) {
++                NativeByteBuffer data = cursor.byteBufferValue(0);
++                if (data != null) {
++                    result = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
++                    if (result != null) {
++                        result.readAttachPath(data, getUserConfig().clientUserId);
++                        result.dialog_id = cursor.longValue(1);
++                    }
++                    data.reuse();
++                }
++            }
++        } catch (Exception e) {
++            checkSQLException(e);
++        } finally {
++            if (cursor != null) {
++                cursor.dispose();
++            }
++        }
++        return result;
++    }
++
+     private TLRPC.Message getMessageInternal(long dialogId, long msgId) {
+         SQLiteCursor cursor = null;
+         TLRPC.Message result = null;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 5c356ddd8..593cac278 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1911,6 +1911,7 @@ public class ChatActivity extends BaseFragment implements
+     private final static int forward = 11;
+     private final static int forward_noquote = 96;
+     private final static int export_image = 97;
++    private final static int deatew_translate = 98;
+     private final static int delete = 12;
+     private final static int chat_enc_timer = 13;
+     private final static int chat_menu_attach = 14;
+@@ -4425,6 +4426,13 @@ public class ChatActivity extends BaseFragment implements
+                         }
+                     }
+                     clearSelectionMode();
++                } else if (id == deatew_translate) {
++                    final String deatewText = deatewSelectedText();
++                    if (!deatewText.isEmpty() && getParentActivity() != null) {
++                        // the language is detected by the translator itself, so no message is filtered out
++                        TranslateAlert2.showAlert(getParentActivity(), ChatActivity.this, currentAccount, "und", TranslateAlert2.getToLanguage(), deatewText, null, isPeerNoForwards(), null, null);
++                        clearSelectionMode();
++                    }
+                 } else if (id == edit) {
+                     MessageObject messageObject = null;
+                     for (int a = 1; a >= 0; a--) {
+@@ -11354,6 +11362,7 @@ public class ChatActivity extends BaseFragment implements
+                 actionModeViews.add(actionMode.addItemWithWidth(tag_message, R.drawable.menu_tag_edit, dp(48), LocaleController.getString(R.string.AccDescrTagMessage)));
+             }
+             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
++            actionModeViews.add(actionMode.addItemWithWidth(deatew_translate, R.drawable.msg_translate, dp(48), LocaleController.getString(R.string.TranslateMessage)));
+             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
+             if (/*!isSavedMessages && */getDialogId() != UserObject.VERIFY) {
+                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
+@@ -11372,6 +11381,7 @@ public class ChatActivity extends BaseFragment implements
+         } else {
+             actionModeViews.add(actionMode.addItemWithWidth(edit, R.drawable.msg_edit, dp(48), LocaleController.getString(R.string.Edit)));
+             actionModeViews.add(actionMode.addItemWithWidth(star, R.drawable.msg_fave, dp(48), LocaleController.getString(R.string.AddToFavorites)));
++            actionModeViews.add(actionMode.addItemWithWidth(deatew_translate, R.drawable.msg_translate, dp(48), LocaleController.getString(R.string.TranslateMessage)));
+             actionModeViews.add(actionMode.addItemWithWidth(copy, R.drawable.msg_copy, dp(48), LocaleController.getString(R.string.Copy)));
+             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
+         }
+@@ -11382,6 +11392,32 @@ public class ChatActivity extends BaseFragment implements
+         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
+         actionMode.setItemVisibility(share, View.GONE);
+         actionMode.setItemVisibility(export_image, View.GONE);
++        deatewUpdateTranslateItem();
++    }
++
++    /** Text and captions of the selected messages, oldest first. */
++    private String deatewSelectedText() {
++        final StringBuilder text = new StringBuilder();
++        for (int a = 1; a >= 0; a--) {
++            for (int i = 0; i < selectedMessagesIds[a].size(); i++) {
++                final MessageObject message = selectedMessagesIds[a].valueAt(i);
++                if (message == null || message.messageOwner == null || TextUtils.isEmpty(message.messageOwner.message)) {
++                    continue;
++                }
++                if (text.length() > 0) {
++                    text.append("\n\n");
++                }
++                text.append(message.messageOwner.message);
++            }
++        }
++        return text.toString();
++    }
++
++    private void deatewUpdateTranslateItem() {
++        final ActionBarMenu actionMode = actionBar.getActionMode();
++        if (actionMode != null) {
++            actionMode.setItemVisibility(deatew_translate, deatewSelectedText().isEmpty() ? View.GONE : View.VISIBLE);
++        }
+     }
+ 
+     private void hideTagSelector() {
+@@ -21203,6 +21239,7 @@ public class ChatActivity extends BaseFragment implements
+             if (!actionBar.isActionModeShowed()) {
+                 return;
+             }
++            deatewUpdateTranslateItem();
+             if (selectedMessagesCountTextView != null && (selectedMessagesIds[0].size() != 0 || selectedMessagesIds[1].size() != 0)) {
+                 selectedMessagesCountTextView.setText(LocaleController.formatPluralString("MessagesSelected", selectedMessagesIds[0].size() + selectedMessagesIds[1].size()), true);
+             }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java
+index 242e2ec7c..ae8336baa 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/CheckBox2.java
+@@ -125,7 +125,7 @@ public class CheckBox2 extends View {
+             if (neonProgress > 0f && com.exteragram.messenger.ExteraConfig.getNeonChecks() && Theme.isCurrentThemeNeon()) {
+                 final float r = Math.min(getMeasuredWidth(), getMeasuredHeight()) / 2f;
+                 com.exteragram.messenger.utils.ui.NeonDesign.circle(canvas, getMeasuredWidth() / 2f, getMeasuredHeight() / 2f,
+-                        r + AndroidUtilities.dp(0.5f), com.exteragram.messenger.utils.ui.NeonDesign.color(true), (int) (200 * neonProgress));
++                        r - com.exteragram.messenger.utils.ui.NeonDesign.halfStroke(), com.exteragram.messenger.utils.ui.NeonDesign.color(true), (int) (200 * neonProgress));
+             }
+         }
+     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+index 54d822c89..2ce6ddd28 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java
+@@ -569,6 +569,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+             updateLayout.updateAppUpdateViews(currentAccount, false);
+         }
+ 
++        if (getParentActivity() != null) {
++            deatewUpdateBanner = new com.exteragram.messenger.updater.DeatewUpdateBanner(getParentActivity(), true);
++            contentView.addView(deatewUpdateBanner, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, com.exteragram.messenger.updater.DeatewUpdateBanner.HEIGHT, Gravity.BOTTOM, 12, 0, 12, 0));
++            deatewPlaceBanner();
++        }
++
+         updateLayout();
+         checkUnreadCount(false);
+         return contentView;
+@@ -1131,6 +1137,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+     /* * */
+ 
+     private int navigationBarHeight;
++    private View deatewUpdateBanner;
++
++    private void deatewPlaceBanner() {
++        if (deatewUpdateBanner != null) {
++            final ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) deatewUpdateBanner.getLayoutParams();
++            params.bottomMargin = navigationBarHeight + dp(MainTabsUiHelper.getTabsViewHeightDp() + 8);
++            deatewUpdateBanner.setLayoutParams(params);
++        }
++    }
+     private int insetLeft;
+     private int insetRight;
+ 
+@@ -1151,6 +1166,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
+         insetRight = systemInsets.right;
+ 
+         navigationBarHeight = systemInsets.bottom;
++        deatewPlaceBanner();
+         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
+         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
+         updateLayoutWrapper.setPadding(0, 0, 0, navigationBarHeight);
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index ec329b76d..760c708d3 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -542,7 +542,7 @@
+     <string name="GhostSaveDeleted">Сохранять удалённые сообщения</string>
+     <string name="GhostSaveEdits">Сохранять историю правок</string>
+     <string name="GhostSaveOneTime">Сохранять одноразовые фото и видео</string>
+-    <string name="GhostSaveInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Прежние версии изменённых сообщений доступны в меню сообщения. Одноразовые фото и видео копируются в галерею, когда вы их открываете. Секретные чаты не затрагиваются.</string>
++    <string name="GhostSaveInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Прежние версии изменённых сообщений доступны в меню сообщения. Входящие удалённые сообщения и скачанные медиа, а также одноразовые фото, видео и кружки копируются в Download/DeatewGram и не показываются в галерее. Секретные чаты не затрагиваются.</string>
+     <string name="GhostSaveTyping">Записывать, кто вам печатал</string>
+     <string name="GhostTypingInfo">Набор текста записывается, только если сообщение так и не пришло. Сам текст узнать нельзя: только кто, когда и как долго печатал.</string>
+     <string name="GhostTypingLog">Кто вам печатал</string>
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Свои значки для разработчика и друзей\n• Улучшенный полноэкранный плеер\n• Живой неоновый фон в чатах\n• Виджет с непрочитанными\n• Обновление прямо из приложения\n• Заметки, группы аккаунтов, полноэкранный плеер\n• Подтверждение отправки, размытие списка, свой цвет неона</string>
++    <string name="DeatewWhatsNewText">• Удалённые и одноразовые медиа сохраняются в Download/DeatewGram\n• Новое окно обновления с прогрессом\n• Перевод прямо из панели выделения\n• Значки спонсора, помощника и рекламы проекта\n• Неоновая обводка разделов настроек\n• Галочки выбора чатов больше не обрезаются</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1748,7 +1748,7 @@
+     <string name="DeatewBadgesRefresh">Обновить значки</string>
+     <string name="DeatewBadgesDone">Значки обновлены</string>
+     <string name="DeatewBadgesError">Не удалось загрузить badges.json</string>
+-    <string name="DeatewBadgesInfo">Список значков лежит в файле badges.json в ветке main проекта.</string>
++    <string name="DeatewBadgesInfo">Значки спонсоров, помощников и рекламы проекта берутся из файла badges.json в ветке main.</string>
+     <string name="DeatewNeonBackground">Живой фон в чатах</string>
+     <string name="DeatewBackgroundParticles">Частицы</string>
+     <string name="DeatewBackgroundWaves">Волны</string>
+@@ -1828,4 +1828,10 @@
+     <string name="DeatewWallBubbles">Пузырьки</string>
+     <string name="DeatewWallPetals">Лепестки</string>
+     <string name="DeatewWallWaves">Неоновые волны</string>
++    <string name="DeatewUpdateDownload">Скачать и установить</string>
++    <string name="DeatewUpdateTap">Нажмите, чтобы скачать</string>
++    <string name="DeatewUpdateRetry">Повторить</string>
++    <string name="DeatewUpdateInstalling">Скачано. Подтвердите установку в системном окне</string>
++    <string name="DeatewUpdateSafe">Чаты и настройки сохранятся</string>
++    <string name="DeatewMegabytes">МБ</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index f92023343..6722131a5 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -403,7 +403,7 @@
+     <string name="GhostSaveDeleted">Keep deleted messages</string>
+     <string name="GhostSaveEdits">Keep edit history</string>
+     <string name="GhostSaveOneTime">Save one-time photos and videos</string>
+-    <string name="GhostSaveInfo">Deleted messages stay in the chat marked as deleted. Previous versions of edited messages are available in the message menu. One-time photos and videos are copied to your gallery when you open them. Secret chats are not affected.</string>
++    <string name="GhostSaveInfo">Deleted messages stay in the chat marked as deleted. Previous versions of edited messages are available in the message menu. Incoming deleted messages and downloaded media, as well as view-once photos, videos and round videos, are copied to Download/DeatewGram and stay out of the gallery. Secret chats are not affected.</string>
+     <string name="GhostSaveTyping">Log who was typing to you</string>
+     <string name="GhostTypingInfo">Typing to you is logged only if no message followed. The text is never known: only who, when and for how long.</string>
+     <string name="GhostTypingLog">Who typed to you</string>
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Own badges and badges for friends\n• Better full screen player\n• Live neon background in chats\n• Unread widget\n• Updates inside the app\n• Chat notes, account groups, full screen player\n• Send confirmation, chat list blur, own neon color</string>
++    <string name="DeatewWhatsNewText">• Deleted and view-once media go to Download/DeatewGram\n• New update screen with progress\n• Translate right from the selection bar\n• Sponsor, helper and promo badges\n• Neon outline of settings sections\n• Chat selection check marks are no longer cut off</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -1794,7 +1794,7 @@
+     <string name="DeatewBadgesRefresh">Refresh badges</string>
+     <string name="DeatewBadgesDone">Badges refreshed</string>
+     <string name="DeatewBadgesError">Could not load badges.json</string>
+-    <string name="DeatewBadgesInfo">Badges are listed in badges.json in the main branch of the project.</string>
++    <string name="DeatewBadgesInfo">Sponsor, helper and promo badges come from badges.json in the main branch.</string>
+     <string name="DeatewNeonBackground">Live chat background</string>
+     <string name="DeatewBackgroundParticles">Particles</string>
+     <string name="DeatewBackgroundWaves">Waves</string>
+@@ -1874,4 +1874,10 @@
+     <string name="DeatewWallBubbles">Bubbles</string>
+     <string name="DeatewWallPetals">Petals</string>
+     <string name="DeatewWallWaves">Neon waves</string>
++    <string name="DeatewUpdateDownload">Download and install</string>
++    <string name="DeatewUpdateTap">Tap to download</string>
++    <string name="DeatewUpdateRetry">Retry</string>
++    <string name="DeatewUpdateInstalling">Downloaded. Confirm the installation in the system window</string>
++    <string name="DeatewUpdateSafe">Chats and settings are kept</string>
++    <string name="DeatewMegabytes">MB</string>
+ </resources>
