@@ -1,0 +1,767 @@
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+index e24a1e54a..a9d64b8b7 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
++++ b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+@@ -189,9 +189,57 @@ ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
+             static ConnectionsManager instance14(14);
+             return instance14;
+         case 15:
+-        default:
+             static ConnectionsManager instance15(15);
+             return instance15;
++        case 16:
++            static ConnectionsManager instance16(16);
++            return instance16;
++        case 17:
++            static ConnectionsManager instance17(17);
++            return instance17;
++        case 18:
++            static ConnectionsManager instance18(18);
++            return instance18;
++        case 19:
++            static ConnectionsManager instance19(19);
++            return instance19;
++        case 20:
++            static ConnectionsManager instance20(20);
++            return instance20;
++        case 21:
++            static ConnectionsManager instance21(21);
++            return instance21;
++        case 22:
++            static ConnectionsManager instance22(22);
++            return instance22;
++        case 23:
++            static ConnectionsManager instance23(23);
++            return instance23;
++        case 24:
++            static ConnectionsManager instance24(24);
++            return instance24;
++        case 25:
++            static ConnectionsManager instance25(25);
++            return instance25;
++        case 26:
++            static ConnectionsManager instance26(26);
++            return instance26;
++        case 27:
++            static ConnectionsManager instance27(27);
++            return instance27;
++        case 28:
++            static ConnectionsManager instance28(28);
++            return instance28;
++        case 29:
++            static ConnectionsManager instance29(29);
++            return instance29;
++        case 30:
++            static ConnectionsManager instance30(30);
++            return instance30;
++        case 31:
++        default:
++            static ConnectionsManager instance31(31);
++            return instance31;
+     }
+ }
+ 
+diff --git a/TMessagesProj/jni/tgnet/Defines.h b/TMessagesProj/jni/tgnet/Defines.h
+index d81027ee0..a4c41c04d 100644
+--- a/TMessagesProj/jni/tgnet/Defines.h
++++ b/TMessagesProj/jni/tgnet/Defines.h
+@@ -28,7 +28,7 @@
+ #define DOWNLOAD_CONNECTIONS_COUNT 8
+ #define UPLOAD_CONNECTIONS_COUNT 8
+ #define CONNECTION_BACKGROUND_KEEP_TIME 10000
+-#define MAX_ACCOUNT_COUNT 16
++#define MAX_ACCOUNT_COUNT 32
+ #define USE_DELEGATE_HOST_RESOLVE
+ 
+ #define USE_IPV4_ONLY 0
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index 21be2c836..abd0cd4f4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -12,6 +12,7 @@ import com.exteragram.messenger.tools.DeatewCleanupScreen
+ import com.exteragram.messenger.tools.DeatewHolidayScreen
+ import com.exteragram.messenger.tools.DeatewReportScreen
+ import com.exteragram.messenger.tools.DeatewSavedScreen
++import com.exteragram.messenger.tools.DeatewSpaceScreen
+ import com.exteragram.messenger.tools.DeatewTabsScreen
+ import com.exteragram.messenger.tools.DeatewThemeScreen
+ import com.exteragram.messenger.tools.DeatewYearScreen
+@@ -53,6 +54,7 @@ object DeatewSettingsMap {
+ 
+         Leaf("chats", Hub.CHATS, R.string.DeatewChatsScreen, R.drawable.msg_discussion) { ChatsPreferencesActivity() },
+         Leaf("menu", Hub.CHATS, R.string.DeatewMenuSection, R.drawable.msg_list) { DeatewMenuActivity() },
++        Leaf("space", Hub.SYSTEM, R.string.DeatewSpace, R.drawable.msg_openprofile) { DeatewSpaceScreen() },
+         Leaf("saved", Hub.PRIVACY, R.string.DeatewSaved, R.drawable.msg_saved) { DeatewSavedScreen() },
+         Leaf("cleanup", Hub.SYSTEM, R.string.DeatewCleanup, R.drawable.msg_clear) { DeatewCleanupScreen() },
+         Leaf("themes", Hub.LOOK, R.string.DeatewThemeEditor, R.drawable.msg_palette) { DeatewThemeScreen() },
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+new file mode 100644
+index 000000000..96864a1a1
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+@@ -0,0 +1,30 @@
++package com.exteragram.messenger.tools;
++
++import android.content.Context;
++
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++
++public class DeatewSpaceScreen extends DeatewScreen {
++
++    @Override
++    protected String title() {
++        return s(R.string.DeatewSpace);
++    }
++
++    @Override
++    protected void fill(Context context) {
++        card(LocaleController.formatString(R.string.DeatewSpaceNow, DeatewSpaces.current() + 1, DeatewSpaces.count(), DeatewSpaces.SIZE), true, null);
++        button(LocaleController.formatString(R.string.DeatewSpaceGo, 2 - DeatewSpaces.current()), DeatewSpaces::switchSpace);
++        hint(s(R.string.DeatewSpaceOther));
++        final int[] names = {R.string.DeatewSpaceOnline, R.string.DeatewSpaceEconomy, R.string.DeatewSpaceOff};
++        for (int i = 0; i < names.length; i++) {
++            final int mode = i;
++            toggle(s(names[i]), DeatewSpaces.mode() == i, v -> {
++                DeatewSpaces.setMode(mode);
++                rebuild();
++            });
++        }
++        hint(s(R.string.DeatewSpaceInfo));
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java
+new file mode 100644
+index 000000000..fec5d21b6
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java
+@@ -0,0 +1,179 @@
++package com.exteragram.messenger.tools;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.ContactsController;
++import org.telegram.messenger.DownloadController;
++import org.telegram.messenger.MessagesController;
++import org.telegram.messenger.SendMessagesHelper;
++import org.telegram.messenger.UserConfig;
++import org.telegram.tgnet.ConnectionsManager;
++import org.telegram.tgnet.TLRPC;
++import org.telegram.ui.LaunchActivity;
++import org.telegram.ui.LoginActivity;
++
++/**
++ * Two spaces of 16 account slots each: 0-15 and 16-31. The current space is the one of the selected account,
++ * so opening a notification of the other space simply moves there.
++ */
++public final class DeatewSpaces {
++
++    public static final int SIZE = 16;
++
++    /** What the accounts of the other space do. */
++    public static final int ONLINE = 0;
++    public static final int ECONOMY = 1;
++    public static final int OFF = 2;
++
++    private static final long PERIOD = 15 * 60_000L;
++    private static final long WINDOW = 90_000L;
++    private static volatile boolean window;
++    private static boolean scheduled;
++    private static final boolean[] started = new boolean[UserConfig.MAX_ACCOUNT_COUNT];
++
++    private static final Runnable wake = () -> {
++        window = true;
++        refresh(true);
++        AndroidUtilities.runOnUIThread(DeatewSpaces.sleep, WINDOW);
++    };
++    private static final Runnable sleep = () -> {
++        window = false;
++        refresh(false);
++        AndroidUtilities.runOnUIThread(DeatewSpaces.wake, PERIOD);
++    };
++
++    private DeatewSpaces() {
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_spaces", Context.MODE_PRIVATE);
++    }
++
++    public static int mode() {
++        return prefs().getInt("mode", ECONOMY);
++    }
++
++    static void setMode(int mode) {
++        prefs().edit().putInt("mode", mode).apply();
++        apply();
++    }
++
++    public static int current() {
++        return UserConfig.selectedAccount / SIZE;
++    }
++
++    public static boolean visible(int account) {
++        return account / SIZE == current();
++    }
++
++    /** Logged in accounts of the current space. */
++    public static int count() {
++        int count = 0;
++        for (int a = current() * SIZE; a < (current() + 1) * SIZE; a++) {
++            if (UserConfig.getInstance(a).isClientActivated()) {
++                count++;
++            }
++        }
++        return count;
++    }
++
++    /** Whether the controllers of this slot are worth creating at start. */
++    public static boolean shouldStart(int account) {
++        return account == 0 || account == UserConfig.selectedAccount
++                || UserConfig.getInstance(account).isClientActivated() && (visible(account) || mode() != OFF);
++    }
++
++    /** An empty slot is always allowed: somebody may be logging in there. */
++    public static boolean networkAllowed(int account) {
++        if (visible(account) || !UserConfig.getInstance(account).isClientActivated()) {
++            return true;
++        }
++        final int mode = mode();
++        return mode == ONLINE || mode == ECONOMY && window;
++    }
++
++    private static void refresh(boolean resume) {
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated() || visible(a) || mode() == OFF) {
++                continue;
++            }
++            ConnectionsManager.getInstance(a).checkConnection();
++            if (resume) {
++                ConnectionsManager.getInstance(a).resumeNetworkMaybe();
++                MessagesController.getInstance(a).getDifference();
++            }
++        }
++    }
++
++    /** The start of the app created the controllers of this slot itself. */
++    public static void markStarted(int account) {
++        started[account] = true;
++    }
++
++    private static void start(int account) {
++        if (started[account]) {
++            ConnectionsManager.getInstance(account).checkConnection();
++            return;
++        }
++        started[account] = true;
++        final MessagesController messages = MessagesController.getInstance(account);
++        final ConnectionsManager connection = ConnectionsManager.getInstance(account);
++        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
++        if (user != null) {
++            messages.putUser(user, true);
++            SendMessagesHelper.getInstance(account).checkUnsentMessages();
++        }
++        ContactsController.getInstance(account).checkAppAccount();
++        DownloadController.getInstance(account);
++        connection.checkConnection();
++    }
++
++    /** Called at start, after switching accounts and after changing the mode. */
++    public static void apply() {
++        boolean other = false;
++        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (!UserConfig.getInstance(a).isClientActivated()) {
++                continue;
++            }
++            other |= !visible(a);
++            if (shouldStart(a)) {
++                start(a);
++                if (networkAllowed(a)) {
++                    ConnectionsManager.getInstance(a).resumeNetworkMaybe();
++                }
++            } else {
++                // switched off now, but it was running before
++                ConnectionsManager.getInstance(a).checkConnection();
++            }
++        }
++        final boolean needed = other && mode() == ECONOMY;
++        if (needed && !scheduled) {
++            scheduled = true;
++            AndroidUtilities.runOnUIThread(wake, 5_000);
++        } else if (!needed && scheduled) {
++            scheduled = false;
++            window = false;
++            AndroidUtilities.cancelRunOnUIThread(wake);
++            AndroidUtilities.cancelRunOnUIThread(sleep);
++        }
++    }
++
++    /** Goes to the other space, or starts a login there while it has no accounts. */
++    public static void switchSpace() {
++        final LaunchActivity activity = LaunchActivity.instance;
++        if (activity == null) {
++            return;
++        }
++        final int first = (1 - current()) * SIZE;
++        for (int a = first; a < first + SIZE; a++) {
++            if (UserConfig.getInstance(a).isClientActivated()) {
++                activity.switchToAccount(a, true);
++                return;
++            }
++        }
++        activity.presentFragment(new LoginActivity(first));
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+index 31a6d1495..df503fd21 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+@@ -62,7 +62,7 @@ object AccountsUiHelper {
+     @JvmOverloads
+     fun activated(filter: IntPredicate? = null): List<Int> =
+         (0 until UserConfig.MAX_ACCOUNT_COUNT)
+-            .filter { UserConfig.getInstance(it).isClientActivated && filter?.test(it) != false }
++            .filter { com.exteragram.messenger.tools.DeatewSpaces.visible(it) && UserConfig.getInstance(it).isClientActivated && filter?.test(it) != false }
+             .sortedWith(compareBy({ AccountGroups.order(it) }, { UserConfig.getInstance(it).loginTime }))
+ 
+     @JvmStatic
+@@ -71,14 +71,14 @@ object AccountsUiHelper {
+     }
+ 
+     @JvmStatic
+-    fun hasFreeSlot(): Boolean = UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT
++    fun hasFreeSlot(): Boolean = com.exteragram.messenger.tools.DeatewSpaces.count() < com.exteragram.messenger.tools.DeatewSpaces.SIZE
+ 
+     @JvmStatic
+     fun freeSlotWithinLimit(): Int? {
+         var freeAccounts = 0
+         var availableAccount: Int? = null
+         for (account in UserConfig.MAX_ACCOUNT_COUNT - 1 downTo 0) {
+-            if (!UserConfig.getInstance(account).isClientActivated) {
++            if (com.exteragram.messenger.tools.DeatewSpaces.visible(account) && !UserConfig.getInstance(account).isClientActivated) {
+                 freeAccounts++
+                 if (availableAccount == null) {
+                     availableAccount = account
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index 6aafeb05d..7f7ea5454 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -223,6 +223,9 @@ public class ApplicationLoader extends Application implements Provider {
+ 
+                     boolean isSlow = isConnectionSlow();
+                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                        if (!com.exteragram.messenger.tools.DeatewSpaces.shouldStart(a)) {
++                            continue;
++                        }
+                         ConnectionsManager.getInstance(a).checkConnection();
+                         FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                     }
+@@ -259,6 +262,10 @@ public class ApplicationLoader extends Application implements Provider {
+         SharedPrefsHelper.init(applicationContext);
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
+             UserConfig.getInstance(a).loadConfig();
++            if (!com.exteragram.messenger.tools.DeatewSpaces.shouldStart(a)) {
++                continue;
++            }
++            com.exteragram.messenger.tools.DeatewSpaces.markStarted(a);
+             MessagesController.getInstance(a);
+             if (a == 0) {
+                 SharedConfig.pushStringStatus = "__FIREBASE_GENERATING_SINCE_" + ConnectionsManager.getInstance(a).getCurrentTime() + "__";
+@@ -281,9 +288,13 @@ public class ApplicationLoader extends Application implements Provider {
+ 
+         MediaController.getInstance();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
++            if (!com.exteragram.messenger.tools.DeatewSpaces.shouldStart(a)) {
++                continue;
++            }
+             ContactsController.getInstance(a).checkAppAccount();
+             DownloadController.getInstance(a);
+         }
++        com.exteragram.messenger.tools.DeatewSpaces.apply();
+         BillingController.getInstance().startConnection();
+         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
+         // frame does not wait for it.
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+index eb69b9c51..00cf6dde7 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+@@ -46,10 +46,10 @@ public class BuildVars {
+     public static boolean IS_BILLING_UNAVAILABLE = PM_BUILD;
+ 
+     // works only on official app ids, disable on your forks
+-    public static boolean SUPPORTS_PASSKEYS = Build.VERSION.SDK_INT >= 34;
++    public static boolean SUPPORTS_PASSKEYS = false; // the server answers API_ID_INVALID to forks
+     // the second main tab: News, or Contacts as before them
+ 
+-    public static boolean SUPPORTS_FPNV = true;
++    public static boolean SUPPORTS_FPNV = false; // needs an official app id too
+ 
+     static {
+         BUILD_VERSION = BuildConfig.VERSION_CODE;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index ff51ded86..a46070fe2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -30,8 +30,8 @@ import java.util.Arrays;
+ public class UserConfig extends BaseController {
+ 
+     public static int selectedAccount;
+-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 16;
+-    public final static int MAX_ACCOUNT_COUNT = 16;
++    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 32;
++    public final static int MAX_ACCOUNT_COUNT = 32; // two spaces of 16, see DeatewSpaces
+ 
+     private final Object sync = new Object();
+     private volatile boolean configLoaded;
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 2712ce4ba..20012b8c8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -740,7 +740,7 @@ public class ConnectionsManager extends BaseController {
+             FileLog.d("selected ip strategy " + selectedStrategy);
+         }
+         native_setIpStrategy(currentAccount, selectedStrategy);
+-        native_setNetworkAvailable(currentAccount, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), ApplicationLoader.isConnectionSlow());
++        native_setNetworkAvailable(currentAccount, ApplicationLoader.isNetworkOnline() && com.exteragram.messenger.tools.DeatewSpaces.networkAllowed(currentAccount), ApplicationLoader.getCurrentNetworkType(), ApplicationLoader.isConnectionSlow());
+     }
+ 
+     public void setPushConnectionEnabled(boolean value) {
+@@ -790,7 +790,7 @@ public class ConnectionsManager extends BaseController {
+             packageId = "";
+         }
+ 
+-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
++        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline() && com.exteragram.messenger.tools.DeatewSpaces.networkAllowed(currentAccount), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+         checkConnection();
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 4621d3b6c..3469e23f8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -13555,50 +13555,21 @@ public class ChatActivity extends BaseFragment implements
+         if (selectionReactionsOverlay != null && selectionReactionsOverlay.isVisible()) {
+             selectionReactionsOverlay.setHiddenByScroll(true);
+         }
+-        if (fromActionBar) {
+-            Bundle args = new Bundle();
+-            args.putBoolean("onlySelect", true);
+-            args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+-            args.putInt("messagesCount", canForwardMessagesCount);
+-            args.putInt("hasPoll", hasPoll);
+-            args.putBoolean("hasInvoice", hasInvoice);
+-            args.putBoolean("canSelectTopics", true);
+-            DialogsActivity fragment = new DialogsActivity(args);
+-            fragment.setDelegate(ChatActivity.this);
+-            presentFragment(fragment);
+-        } else {
+-            ArrayList<MessageObject> fmessages = getForwardingMessages();
+-            ShareAlert alert = new ShareAlert(getParentActivity(), ChatActivity.this, fmessages, null, null, null, ChatObject.isChannel(currentChat), null, null, false, false, false, null, themeDelegate) {
+-                @Override
+-                public void dismissInternal() {
+-                    super.dismissInternal();
+-                    AndroidUtilities.requestAdjustResize(getParentActivity(), getClassGuid());
+-                    if (getChatActivityEnterView().getVisibility() == View.VISIBLE) {
+-                        getFragmentView().requestLayout();
+-                    }
+-                }
+-
+-                @Override
+-                protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+-                    if (showToast) {
+-                        createUndoView();
+-                        if (undoView == null) {
+-                            return;
+-                        }
+-                        if (dids.size() == 1) {
+-                            if (dids.valueAt(0).id != getUserConfig().getClientUserId() || !BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.valueAt(0).id, count)) {
+-                                undoView.showWithAction(dids.valueAt(0).id, UndoView.ACTION_FWD_MESSAGES, count, topic, null, null);
+-                            }
+-                        } else {
+-                            undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, count, dids.size(), null, null);
+-                        }
+-                    }
+-                    clearSelectionMode();
+-                }
+-            };
+-            showDialog(alert);
+-            alert.setCalcMandatoryInsets(isKeyboardVisible());
++        // a selection wins over a single message left from a forward that was backed out of
++        if (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() > 0) {
++            forwardingMessage = null;
++            forwardingMessageGroup = null;
+         }
++        Bundle args = new Bundle();
++        args.putBoolean("onlySelect", true);
++        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
++        args.putInt("messagesCount", canForwardMessagesCount);
++        args.putInt("hasPoll", hasPoll);
++        args.putBoolean("hasInvoice", hasInvoice);
++        args.putBoolean("canSelectTopics", true);
++        DialogsActivity fragment = new DialogsActivity(args);
++        fragment.setDelegate(ChatActivity.this);
++        presentFragment(fragment);
+     }
+ 
+     public void showBottomOverlayProgress(boolean show, boolean animated) {
+@@ -43303,90 +43274,12 @@ public class ChatActivity extends BaseFragment implements
+                     openOriginalReplyChat(messageObject);
+                 }
+             } else {
+-                ArrayList<MessageObject> arrayList = null;
+-                if (messageObject.getGroupId() != 0) {
+-                    MessageObject.GroupedMessages groupedMessages = groupedMessagesMap.get(messageObject.getGroupId());
+-                    if (groupedMessages != null) {
+-                        arrayList = groupedMessages.messages;
+-                    }
+-                }
+-                if (arrayList == null) {
+-                    arrayList = new ArrayList<>();
+-                    arrayList.add(messageObject);
+-                }
+-                final boolean includeStory = getMessagesController().storiesEnabled() && StoryEntry.canRepostMessage(messageObject);
+-                showDialog(new ShareAlert(getContext(), ChatActivity.this, arrayList, null, null, null, ChatObject.isChannel(currentChat), null, null, false, false, includeStory, null, themeDelegate) {
+-                    { includeStoryFromMessage = includeStory; }
+-                    @Override
+-                    public void dismissInternal() {
+-                        AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
+-                        super.dismissInternal();
+-                        if (chatActivityEnterView.getVisibility() == View.VISIBLE) {
+-                            fragmentView.requestLayout();
+-                        }
+-                    }
+-
+-                    @Override
+-                    protected void onShareStory(View cell) {
+-                        StoryRecorder.SourceView sourceView = null;
+-                        if (cell instanceof ShareDialogCell) {
+-                            sourceView = StoryRecorder.SourceView.fromShareCell((ShareDialogCell) cell);
+-                        }
+-                        final ArrayList<MessageObject> messageObjects = new ArrayList<>();
+-                        MessageObject.GroupedMessages groupedMessages = messageObject.getGroupId() != 0 ? groupedMessagesMap.get(messageObject.getGroupId()) : null;
+-                        if (groupedMessages != null) {
+-                            messageObjects.addAll(groupedMessages.messages);
+-                        } else {
+-                            messageObjects.add(messageObject);
+-                        }
+-                        StoryRecorder editor = StoryRecorder.getInstance(getParentActivity(), currentAccount);
+-                        editor.setOnPrepareCloseListener((t, close, sent, did) -> {
+-                            if (sent) {
+-                                AndroidUtilities.runOnUIThread(() -> {
+-                                    String chatTitle = "";
+-                                    if (did < 0) {
+-                                        TLRPC.Chat chat = getMessagesController().getChat(-did);
+-                                        if (chat != null) {
+-                                            chatTitle = chat.title;
+-                                        }
+-                                    }
+-                                    BulletinFactory.of(ChatActivity.this).createSimpleBulletin(R.raw.contact_check, AndroidUtilities.replaceTags(
+-                                            TextUtils.isEmpty(chatTitle) ?
+-                                                    LocaleController.getString(R.string.RepostedToProfile) :
+-                                                    LocaleController.formatString(R.string.RepostedToChannelProfile, chatTitle)
+-                                    )).show();
+-                                });
+-                                dismiss();
+-                                editor.replaceSourceView(null);
+-                            } else {
+-                                StoryRecorder.SourceView sourceView2 = null;
+-                                if (cell instanceof ShareDialogCell && cell.isAttachedToWindow()) {
+-                                    sourceView2 = StoryRecorder.SourceView.fromShareCell((ShareDialogCell) cell);
+-                                }
+-                                editor.replaceSourceView(sourceView2);
+-                            }
+-                            AndroidUtilities.runOnUIThread(close);
+-                        });
+-                        editor.openRepost(sourceView, StoryEntry.repostMessage(messageObjects));
+-                    }
+-
+-                    @Override
+-                    protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
+-                        createUndoView();
+-                        if (undoView == null || !showToast) {
+-                            return;
+-                        }
+-                        if (dids.size() == 1) {
+-                            if (dids.valueAt(0).id != getUserConfig().getClientUserId() || !BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.valueAt(0).id, count)) {
+-                                undoView.showWithAction(dids.valueAt(0).id, UndoView.ACTION_FWD_MESSAGES, count, topic, null, null);
+-                            }
+-                        } else {
+-                            undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES, count, dids.size(), null, null);
+-                        }
+-                    }
+-                });
+-                AndroidUtilities.setAdjustResizeToNothing(getParentActivity(), classGuid);
+-                fragmentView.requestLayout();
++                // the full chat list with folders instead of the small share sheet
++                selectedObject = messageObject;
++                selectedObjectGroup = messageObject.getGroupId() != 0 ? groupedMessagesMap.get(messageObject.getGroupId()) : null;
++                startContextForward(false);
++                selectedObject = null;
++                selectedObjectGroup = null;
+             }
+         }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 2e73236cc..9361931fe 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -1393,6 +1393,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+         ConnectionsManager.getInstance(currentAccount).setAppPaused(true, false);
+         UserConfig.selectedAccount = account;
+         UserConfig.getInstance(0).saveConfig(false);
++        com.exteragram.messenger.tools.DeatewSpaces.apply();
+ 
+         checkCurrentAccount();
+         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.activeAccountChanged, account);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LogoutActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LogoutActivity.java
+index 89793ffdb..78cfbe965 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LogoutActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LogoutActivity.java
+@@ -78,7 +78,7 @@ public class LogoutActivity extends BaseFragment {
+ 
+         rowCount = 0;
+         alternativeHeaderRow = rowCount++;
+-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
++        if (com.exteragram.messenger.tools.DeatewSpaces.count() < com.exteragram.messenger.tools.DeatewSpaces.SIZE) {
+             addAccountRow = rowCount++;
+         } else {
+             addAccountRow = -1;
+@@ -135,7 +135,7 @@ public class LogoutActivity extends BaseFragment {
+                 int freeAccounts = 0;
+                 Integer availableAccount = null;
+                 for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
+-                    if (!UserConfig.getInstance(a).isClientActivated()) {
++                    if (com.exteragram.messenger.tools.DeatewSpaces.visible(a) && !UserConfig.getInstance(a).isClientActivated()) {
+                         freeAccounts++;
+                         if (availableAccount == null) {
+                             availableAccount = a;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+index 06cf95ca3..9ae36a8be 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java
+@@ -15583,7 +15583,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                     new SearchResult(502, getString(R.string.AddAnotherAccount), 0, () -> {
+                         int freeAccount = -1;
+                         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-                            if (!UserConfig.getInstance(a).isClientActivated()) {
++                            if (com.exteragram.messenger.tools.DeatewSpaces.visible(a) && !UserConfig.getInstance(a).isClientActivated()) {
+                                 freeAccount = a;
+                                 break;
+                             }
+@@ -16169,7 +16169,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
+                             if (result.guid == 502) {
+                                 int freeAccount = -1;
+                                 for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
+-                                    if (!UserConfig.getInstance(b).isClientActivated()) {
++                                    if (com.exteragram.messenger.tools.DeatewSpaces.visible(b) && !UserConfig.getInstance(b).isClientActivated()) {
+                                         freeAccount = b;
+                                         break;
+                                     }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+index a6ee07978..de5dc02bb 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -832,7 +832,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
+     private void updateAccounts() {
+         accountNumbers.clear();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
++            if (com.exteragram.messenger.tools.DeatewSpaces.visible(a) && UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
+                 accountNumbers.add(a);
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+index 0a9adc47e..e6ceb9010 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/UserInfoActivity.java
+@@ -312,7 +312,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+     private void updateAccounts() {
+         accountNumbers.clear();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
++            if (com.exteragram.messenger.tools.DeatewSpaces.visible(a) && UserConfig.getInstance(a).isClientActivated() && currentAccount != a) {
+                 accountNumbers.add(a);
+             }
+         }
+@@ -432,7 +432,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_AI, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.premium_ai_editor, applyNewSpan(getString(R.string.EditProfileChatAutomation))));
+         }
+         items.add(UItem.asShadow(-3, getString(R.string.EditProfileChatAutomationInfo)));
+-        final boolean hasAddAccount = UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT;
++        final boolean hasAddAccount = com.exteragram.messenger.tools.DeatewSpaces.count() < com.exteragram.messenger.tools.DeatewSpaces.SIZE;
+         if (hasAddAccount) {
+             addAccountRow = items.size();
+             items.add(InfoCell.Factory.of(BUTTON_ADD_ACCOUNT, R.drawable.outline_add_account, getString(R.string.AddAccount), null, 0).accent());
+@@ -444,7 +444,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+             for (int i = 0; i < accountNumbers.size(); ++i) {
+                 items.add(SettingsActivity.AccountCell.Factory.of(i, accountNumbers.get(i)));
+             }
+-            items.add(UItem.asShadow(LocaleController.formatString(R.string.DeatewAccountsInfo, UserConfig.getActivatedAccountsCount(), UserConfig.MAX_ACCOUNT_COUNT)));
++            items.add(UItem.asShadow(LocaleController.formatString(R.string.DeatewAccountsInfo, com.exteragram.messenger.tools.DeatewSpaces.count(), com.exteragram.messenger.tools.DeatewSpaces.SIZE)));
+         }
+         logoutRow = items.size();
+         items.add(InfoCell.Factory.of(BUTTON_LOGOUT, R.drawable.msg_leave, getString(R.string.LogOut), null, 0).red());
+@@ -475,7 +475,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
+             int freeAccounts = 0;
+             Integer availableAccount = null;
+             for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
+-                if (!UserConfig.getInstance(a).isClientActivated()) {
++                if (com.exteragram.messenger.tools.DeatewSpaces.visible(a) && !UserConfig.getInstance(a).isClientActivated()) {
+                     freeAccounts++;
+                     if (availableAccount == null) {
+                         availableAccount = a;
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 1cc18818c..745951bc5 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Просмотр и автоудаление сохранённых копий\n• Очистка памяти и история черновиков\n• Редактор темы с QR, порядок вкладок\n• Скорость 0,5–3× для каждого чата\n• Расшифровка кружков офлайн\n• Итоги года, гирлянда, отчёт об ошибке</string>
++    <string name="DeatewWhatsNewText">• Просмотр и автоудаление сохранённых копий\n• Очистка памяти и история черновиков\n• Редактор темы с QR, порядок вкладок\n• Скорость 0,5–3× для каждого чата\n• Расшифровка кружков офлайн\n• Пересылка всегда открывает список чатов с папками\n• Второе пространство: ещё 16 аккаунтов\n• Итоги года, гирлянда, отчёт об ошибке</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1910,4 +1910,12 @@
+     <string name="DeatewHolidayTitle">Праздничное оформление</string>
+     <string name="DeatewGarlandOn">Новогодняя гирлянда</string>
+     <string name="DeatewChime">Колокольчики при запуске</string>
++    <string name="DeatewSpace">Второе пространство</string>
++    <string name="DeatewSpaceNow">Сейчас пространство %1$d: аккаунтов %2$d из %3$d</string>
++    <string name="DeatewSpaceGo">Перейти в пространство %1$d</string>
++    <string name="DeatewSpaceOther">Что делают аккаунты другого пространства</string>
++    <string name="DeatewSpaceOnline">Всегда в сети (больше расход батареи и памяти)</string>
++    <string name="DeatewSpaceEconomy">Экономно: проверять примерно раз в 15 минут</string>
++    <string name="DeatewSpaceOff">Выключены, пока не перейдёте</string>
++    <string name="DeatewSpaceInfo">В каждом пространстве до 16 своих аккаунтов. В экономном режиме сообщения и ответы из уведомлений могут задерживаться, а если Android закрыл приложение, проверки не будет. Это не защита паролем: переключить пространство может любой, у кого открыт клиент.</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 195077cf5..30b167b8b 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Browse and auto-remove saved copies\n• Free up space, draft history\n• Theme editor with QR, tab order\n• Speed 0.5–3× for every chat\n• Offline round video transcription\n• Year in review, garland, bug report</string>
++    <string name="DeatewWhatsNewText">• Browse and auto-remove saved copies\n• Free up space, draft history\n• Theme editor with QR, tab order\n• Speed 0.5–3× for every chat\n• Offline round video transcription\n• Forwarding always opens the chat list with folders\n• Second space: 16 more accounts\n• Year in review, garland, bug report</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -1956,4 +1956,12 @@
+     <string name="DeatewHolidayTitle">Holiday look</string>
+     <string name="DeatewGarlandOn">New Year garland</string>
+     <string name="DeatewChime">Bells on start</string>
++    <string name="DeatewSpace">Second space</string>
++    <string name="DeatewSpaceNow">Space %1$d: %2$d of %3$d accounts</string>
++    <string name="DeatewSpaceGo">Go to space %1$d</string>
++    <string name="DeatewSpaceOther">What the accounts of the other space do</string>
++    <string name="DeatewSpaceOnline">Always online (more battery and memory)</string>
++    <string name="DeatewSpaceEconomy">Economy: check about every 15 minutes</string>
++    <string name="DeatewSpaceOff">Off until you go there</string>
++    <string name="DeatewSpaceInfo">Each space holds up to 16 accounts of its own. In economy mode messages and replies from notifications may be late, and nothing is checked if Android closed the app. This is not password protection: anyone with the open app can switch.</string>
+ </resources>
