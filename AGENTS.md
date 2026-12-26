@@ -22,6 +22,10 @@ Read this first and open only the files your task needs. State described: patche
 - Camera grid and timer: `M/camera/DeatewCameraTools.java`. Pinned gifts fly-in: `ui/Stars/ProfileGiftsView.java`.
 - Binary files in patches need `git diff --binary`.
 
+## Added in v49 and v50
+- Tools screens: `M/tools/` (shell `DeatewScreen.java`): saved copies, cleanup, theme editor, bottom bar order, year review, bug report, draft history, holiday look.
+- v50: two spaces of 16 slots (`M/tools/DeatewSpaces.java`). `MAX_ACCOUNT_COUNT` is 32 in Java and in `jni/tgnet/Defines.h`; `ConnectionsManager::getInstance` has a case per slot. Account lists must filter with `DeatewSpaces.visible(a)`.
+
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
 
