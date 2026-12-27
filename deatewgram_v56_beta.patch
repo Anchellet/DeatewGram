@@ -1,0 +1,2674 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 150991c85..4cf791f48 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -157,6 +157,7 @@ abstract class BasePreferencesActivity : BaseFragment() {
+                     view.animate().setStartDelay(0).cancel()
+                     view.alpha = 1f
+                     view.translationY = 0f
++                    view.animate().setUpdateListener(null)
+                 }
+             })
+             if (needHideTitle()) actionBar.setAdaptiveBackground(this, true)
+@@ -285,7 +286,11 @@ abstract class BasePreferencesActivity : BaseFragment() {
+         view.translationY = dp(28f).toFloat()
+         view.animate().alpha(1f).translationY(0f)
+             .setStartDelay(minOf(listView.indexOfChild(view), 12).coerceAtLeast(0) * 35L)
+-            .setDuration(300).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start()
++            .setDuration(300).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT)
++            // the list clips rows to their section cards, so it has to redraw with every frame,
++            // otherwise the clip freezes half way and rows look cut until the first scroll
++            .setUpdateListener { listView.invalidate() }
++            .start()
+     }
+ 
+     protected open fun initializeOptionStrings() {}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 923268cc1..5bb0a5e43 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -102,6 +102,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private var favorites: List<DeatewSettingsMap.Leaf> = emptyList()
+ 
+     private var pluginsItem: ActionBarMenuItem? = null
++    private var searchItem: ActionBarMenuItem? = null
+     private var sortItem: ActionBarMenuItem? = null
+     private var searching = false
+     private var query = ""
+@@ -146,7 +147,9 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         }
+ 
+         // search over the settings of DeatewGram only
+-        menu.addItem(0, R.drawable.outline_header_search)
++        val searchButton = menu.addItem(0, R.drawable.outline_header_search)
++        searchItem = searchButton
++        searchButton
+             .setIsSearchField(true)
+             .setActionBarMenuItemSearchListener(object : ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+                 override fun onSearchExpand() {
+@@ -453,6 +456,49 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         }
+     }
+ 
++    // ---------------------------------------------------------------- guide
++
++    /** The buttons the guide lights up, as they are on the screen now. */
++    fun guideViews(target: String): List<View> {
++        if (!::listView.isInitialized) return emptyList()
++        fun rows(vararg ids: Int): List<View> = ids.toList().mapNotNull { listView.findViewByItemId(it) }
++        return when (target) {
++            "search" -> listOfNotNull(searchItem)
++            "sort" -> listOfNotNull(sortItem)
++            "tiles" -> listOfNotNull(tiles)
++            "preset" -> rows(presetId)
++            "backup" -> rows(exportId, importId)
++            "guide" -> rows(guideId)
++            else -> listOfNotNull(tiles?.findViewWithTag<View>(target))
++        }
++    }
++
++    /** Brings the target of a guide step into view. */
++    fun guideScroll(target: String) {
++        if (!::listView.isInitialized) return
++        listView.stopScroll()
++        val id = when (target) {
++            "preset" -> presetId
++            "backup" -> exportId
++            "guide" -> guideId
++            "search", "sort" -> {
++                layoutManager.scrollToPositionWithOffset(0, 0)
++                return
++            }
++            else -> 0
++        }
++        val adapter = listView.adapter ?: return
++        val position = if (id != 0) {
++            listView.findPositionByItemId(id)
++        } else {
++            (0 until adapter.itemCount).firstOrNull { adapter.getItem(it)?.view === tiles } ?: -1
++        }
++        if (position < 0) return
++        // rows go to the middle so the message fits above them, tiles go to the top
++        val offset = if (id != 0) listView.height / 2 - listView.paddingTop else 0
++        layoutManager.scrollToPositionWithOffset(position, offset)
++    }
++
+     private fun openHub(hub: DeatewSettingsMap.Hub) {
+         DeatewSettingsMap.markHubUsed(hub)
+         val only = DeatewSettingsMap.leavesOf(hub).singleOrNull()
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+index 3e1d9275d..ffa5b09ef 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+@@ -79,6 +79,7 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         val accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText)
+         val tile = LinearLayout(context)
+         tile.orientation = VERTICAL
++        tile.tag = hub.name // the guide finds its tile by this
+         tile.setPadding(dp(14f), dp(12f), dp(14f), dp(10f))
+         tile.background = Theme.createSimpleSelectorRoundRectDrawable(
+             dp(18f),
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewArt.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewArt.java
+new file mode 100644
+index 000000000..6b64daffc
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewArt.java
+@@ -0,0 +1,429 @@
++package com.exteragram.messenger.tools;
++
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.drawable.Drawable;
++
++/**
++ * Own icons of the DeatewGram screens in place of system emoji: a glossy gradient tile with a white
++ * glyph. Everything is drawn in a 100x100 box. The old emoji string is the key, so callers stay simple.
++ */
++public final class DeatewArt {
++
++    private DeatewArt() {
++    }
++
++    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private static final Path path = new Path();
++    private static final RectF rect = new RectF();
++
++    private static int[] colors(String key) {
++        switch (key) {
++            case "🎨": case "✨": return new int[]{0xffc86bff, 0xff6a3df0};
++            case "🧭": case "📤": case "share": return new int[]{0xff38d5ff, 0xff2b63e8};
++            case "🎄": case "✅": case "🔋": return new int[]{0xff34e39a, 0xff0a8f6a};
++            case "💬": case "👥": case "👤": case "qr": return new int[]{0xff6fa8ff, 0xff5a3fe0};
++            case "👻": case "🪐": return new int[]{0xff9b8cff, 0xff4b2fb8};
++            case "🏆": case "⚠️": case "📝": return new int[]{0xffffc845, 0xffef6c1a};
++            case "🐞": case "📞": case "🚀": return new int[]{0xffff6b7d, 0xffc2286a};
++            case "🔐": case "📷": case "⌨️": return new int[]{0xff4ee6d6, 0xff1673a8};
++            default: return new int[]{0xffff7ac0, 0xff8b3fe8};
++        }
++    }
++
++    /** Tile with the glyph, centred at (cx, cy). */
++    public static void draw(Canvas canvas, String key, float cx, float cy, float size) {
++        final int[] c = colors(key);
++        canvas.save();
++        canvas.translate(cx - size / 2f, cy - size / 2f);
++        canvas.scale(size / 100f, size / 100f);
++        fill(0xffffffff);
++        paint.setShader(new LinearGradient(10, 0, 90, 100, c[0], c[1], Shader.TileMode.CLAMP));
++        canvas.drawRoundRect(0, 0, 100, 100, 30, 30, paint);
++        // light from above
++        paint.setShader(new LinearGradient(0, 0, 0, 55, 0x66ffffff, 0x00ffffff, Shader.TileMode.CLAMP));
++        canvas.drawRoundRect(3, 2, 97, 55, 27, 27, paint);
++        paint.setShader(new LinearGradient(0, 0, 100, 100, new int[]{0xccffffff, 0x11ffffff, 0x55ffffff}, null, Shader.TileMode.CLAMP));
++        stroke(2.2f);
++        canvas.drawRoundRect(1.2f, 1.2f, 98.8f, 98.8f, 29, 29, paint);
++        paint.setShader(null);
++        glyph(canvas, key, c[1]);
++        canvas.restore();
++    }
++
++    private static void fill(int color) {
++        paint.setShader(null);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(color);
++    }
++
++    private static void stroke(float width) {
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(width);
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        paint.setStrokeJoin(Paint.Join.ROUND);
++    }
++
++    private static void line(Canvas canvas, float... p) {
++        path.rewind();
++        path.moveTo(p[0], p[1]);
++        for (int i = 2; i + 1 < p.length; i += 2) {
++            path.lineTo(p[i], p[i + 1]);
++        }
++        canvas.drawPath(path, paint);
++    }
++
++    private static void box(Canvas canvas, float l, float t, float r, float b, float radius) {
++        rect.set(l, t, r, b);
++        canvas.drawRoundRect(rect, radius, radius, paint);
++    }
++
++    private static void person(Canvas canvas, float cx, float top, float k) {
++        canvas.drawCircle(cx, top + 10 * k, 10 * k, paint);
++        rect.set(cx - 18 * k, top + 24 * k, cx + 18 * k, top + 60 * k);
++        canvas.drawArc(rect, 180, 180, true, paint);
++    }
++
++    private static void star(Canvas canvas, float cx, float cy, float r) {
++        path.rewind();
++        path.moveTo(cx, cy - r);
++        path.quadTo(cx, cy, cx + r, cy);
++        path.quadTo(cx, cy, cx, cy + r);
++        path.quadTo(cx, cy, cx - r, cy);
++        path.quadTo(cx, cy, cx, cy - r);
++        canvas.drawPath(path, paint);
++    }
++
++    private static void glyph(Canvas canvas, String key, int dark) {
++        fill(0xffffffff);
++        switch (key) {
++            case "🎨":
++                canvas.drawCircle(50, 50, 29, paint);
++                fill(dark);
++                canvas.drawCircle(60, 62, 8, paint);
++                final int[] dots = {0xffff4d6d, 0xffffb703, 0xff06c58f, 0xff3aa0ff};
++                final float[] at = {35, 48, 42, 35, 57, 33, 68, 44};
++                for (int i = 0; i < 4; i++) {
++                    fill(dots[i]);
++                    canvas.drawCircle(at[i * 2], at[i * 2 + 1], 5.5f, paint);
++                }
++                break;
++            case "🧭":
++                stroke(5);
++                canvas.drawCircle(50, 50, 29, paint);
++                fill(0xffff5a6e);
++                line(canvas, 66, 34, 56, 56, 44, 44, 66, 34);
++                fill(0xffffffff);
++                line(canvas, 34, 66, 44, 44, 56, 56, 34, 66);
++                break;
++            case "🎄":
++                line(canvas, 50, 18, 66, 40, 58, 40, 72, 58, 62, 58, 77, 76, 23, 76, 38, 58, 28, 58, 42, 40, 34, 40, 50, 18);
++                box(canvas, 45, 76, 55, 85, 2);
++                fill(0xffffc845);
++                star(canvas, 50, 17, 9);
++                canvas.drawCircle(44, 50, 3.5f, paint);
++                fill(0xffff5a6e);
++                canvas.drawCircle(58, 66, 3.5f, paint);
++                canvas.drawCircle(39, 69, 3.5f, paint);
++                break;
++            case "💬":
++                box(canvas, 20, 24, 80, 68, 20);
++                line(canvas, 32, 62, 26, 80, 48, 66, 32, 62);
++                fill(dark);
++                for (int i = 0; i < 3; i++) {
++                    canvas.drawCircle(36 + i * 14, 46, 4.5f, paint);
++                }
++                break;
++            case "👥":
++                fill(0x99ffffff);
++                person(canvas, 64, 27, 0.85f);
++                fill(0xffffffff);
++                person(canvas, 41, 27, 1f);
++                break;
++            case "👤":
++                person(canvas, 50, 22, 1.25f);
++                break;
++            case "⚙️":
++                stroke(9);
++                canvas.drawCircle(50, 50, 18, paint);
++                for (int i = 0; i < 8; i++) {
++                    canvas.save();
++                    canvas.rotate(i * 45, 50, 50);
++                    canvas.drawLine(50, 27, 50, 22, paint);
++                    canvas.restore();
++                }
++                break;
++            case "👻":
++                path.rewind();
++                path.moveTo(26, 78);
++                path.lineTo(26, 46);
++                path.cubicTo(26, 12, 74, 12, 74, 46);
++                path.lineTo(74, 78);
++                path.lineTo(64, 70);
++                path.lineTo(57, 78);
++                path.lineTo(50, 70);
++                path.lineTo(43, 78);
++                path.lineTo(36, 70);
++                path.close();
++                canvas.drawPath(path, paint);
++                fill(dark);
++                canvas.drawCircle(41, 45, 5, paint);
++                canvas.drawCircle(59, 45, 5, paint);
++                break;
++            case "📊":
++                box(canvas, 23, 52, 36, 76, 4);
++                box(canvas, 43, 24, 56, 76, 4);
++                box(canvas, 63, 40, 76, 76, 4);
++                break;
++            case "🗂":
++                fill(0x99ffffff);
++                box(canvas, 24, 24, 56, 50, 6);
++                fill(0xffffffff);
++                box(canvas, 20, 34, 80, 76, 8);
++                break;
++            case "✨":
++                star(canvas, 43, 55, 28);
++                star(canvas, 70, 31, 14);
++                star(canvas, 70, 72, 8);
++                break;
++            case "🔋":
++                stroke(5);
++                box(canvas, 20, 34, 74, 66, 9);
++                fill(0xffffffff);
++                box(canvas, 77, 43, 83, 57, 2);
++                box(canvas, 28, 42, 56, 58, 4);
++                break;
++            case "🎵":
++                canvas.drawCircle(34, 70, 10, paint);
++                canvas.drawCircle(66, 63, 10, paint);
++                stroke(6);
++                line(canvas, 42, 69, 42, 30, 74, 23, 74, 62);
++                break;
++            case "🧩":
++                box(canvas, 24, 36, 66, 78, 7);
++                canvas.drawCircle(45, 34, 10, paint);
++                canvas.drawCircle(68, 57, 10, paint);
++                break;
++            case "📋":
++                box(canvas, 27, 23, 73, 80, 9);
++                fill(dark);
++                box(canvas, 39, 18, 61, 30, 5);
++                for (int i = 0; i < 3; i++) {
++                    box(canvas, 36, 42 + i * 11, 64 - i * 5, 47 + i * 11, 2.5f);
++                }
++                break;
++            case "🎛":
++                stroke(5);
++                for (int i = 0; i < 3; i++) {
++                    canvas.drawLine(30 + i * 20, 24, 30 + i * 20, 76, paint);
++                }
++                fill(0xffffffff);
++                canvas.drawCircle(30, 62, 8, paint);
++                canvas.drawCircle(50, 36, 8, paint);
++                canvas.drawCircle(70, 55, 8, paint);
++                break;
++            case "⌨️":
++                box(canvas, 18, 31, 82, 69, 9);
++                fill(dark);
++                for (int i = 0; i < 5; i++) {
++                    canvas.drawCircle(28 + i * 11, 42, 3.2f, paint);
++                }
++                for (int i = 0; i < 4; i++) {
++                    canvas.drawCircle(33 + i * 11, 51, 3.2f, paint);
++                }
++                box(canvas, 34, 58, 66, 63, 2);
++                break;
++            case "💎":
++                line(canvas, 33, 28, 67, 28, 81, 45, 50, 78, 19, 45, 33, 28);
++                paint.setColor(dark);
++                stroke(2.5f);
++                line(canvas, 19, 45, 81, 45);
++                line(canvas, 33, 28, 41, 45, 50, 78, 59, 45, 67, 28);
++                break;
++            case "👆":
++                box(canvas, 42, 22, 55, 66, 6.5f);
++                box(canvas, 32, 49, 72, 80, 14);
++                break;
++            case "🤖":
++                box(canvas, 24, 36, 76, 75, 14);
++                box(canvas, 47, 22, 53, 38, 3);
++                canvas.drawCircle(50, 22, 6, paint);
++                fill(dark);
++                canvas.drawCircle(39, 53, 6, paint);
++                canvas.drawCircle(61, 53, 6, paint);
++                box(canvas, 41, 64, 59, 68, 2);
++                break;
++            case "🏆":
++                path.rewind();
++                path.moveTo(31, 23);
++                path.lineTo(69, 23);
++                path.cubicTo(69, 70, 31, 70, 31, 23);
++                canvas.drawPath(path, paint);
++                box(canvas, 46, 56, 54, 72, 2);
++                box(canvas, 34, 70, 66, 80, 4);
++                stroke(5);
++                canvas.drawCircle(27, 34, 8, paint);
++                canvas.drawCircle(73, 34, 8, paint);
++                break;
++            case "📤":
++            case "share":
++                stroke(7);
++                line(canvas, 50, 62, 50, 22);
++                line(canvas, 35, 36, 50, 21, 65, 36);
++                line(canvas, 25, 56, 25, 77, 75, 77, 75, 56);
++                break;
++            case "🐞":
++                canvas.drawCircle(50, 33, 11, paint);
++                box(canvas, 31, 38, 69, 80, 19);
++                stroke(4);
++                for (int i = 0; i < 3; i++) {
++                    canvas.drawLine(31, 49 + i * 10, 21, 45 + i * 13, paint);
++                    canvas.drawLine(69, 49 + i * 10, 79, 45 + i * 13, paint);
++                }
++                paint.setColor(dark);
++                canvas.drawLine(50, 44, 50, 76, paint);
++                break;
++            case "🧹":
++                stroke(7);
++                canvas.drawLine(73, 22, 50, 50, paint);
++                fill(0xffffffff);
++                line(canvas, 40, 44, 58, 58, 47, 82, 19, 62, 40, 44);
++                star(canvas, 73, 68, 11);
++                break;
++            case "🔐":
++                stroke(7);
++                rect.set(35, 22, 65, 58);
++                canvas.drawArc(rect, 180, 180, false, paint);
++                canvas.drawLine(35, 40, 35, 48, paint);
++                canvas.drawLine(65, 40, 65, 48, paint);
++                fill(0xffffffff);
++                box(canvas, 26, 46, 74, 80, 10);
++                fill(dark);
++                canvas.drawCircle(50, 60, 5.5f, paint);
++                box(canvas, 47.5f, 60, 52.5f, 72, 2);
++                break;
++            case "🪐":
++                canvas.drawCircle(50, 50, 21, paint);
++                stroke(5);
++                canvas.save();
++                canvas.rotate(-20, 50, 50);
++                rect.set(14, 39, 86, 61);
++                canvas.drawArc(rect, -25, 230, false, paint);
++                canvas.restore();
++                break;
++            case "📝":
++                box(canvas, 25, 20, 69, 80, 8);
++                fill(dark);
++                for (int i = 0; i < 3; i++) {
++                    box(canvas, 33, 33 + i * 12, 61, 38 + i * 12, 2.5f);
++                }
++                stroke(9);
++                paint.setColor(0xffffe08a);
++                canvas.drawLine(80, 45, 59, 72, paint);
++                break;
++            case "📞":
++                stroke(11);
++                path.rewind();
++                path.moveTo(32, 28);
++                path.cubicTo(27, 52, 48, 73, 72, 68);
++                canvas.drawPath(path, paint);
++                canvas.drawLine(32, 28, 39, 37, paint);
++                canvas.drawLine(72, 68, 63, 61, paint);
++                break;
++            case "📰":
++                box(canvas, 21, 25, 79, 75, 8);
++                fill(dark);
++                box(canvas, 29, 33, 48, 50, 3);
++                box(canvas, 54, 34, 71, 39, 2);
++                box(canvas, 54, 44, 71, 49, 2);
++                box(canvas, 29, 57, 71, 62, 2);
++                break;
++            case "🚀":
++                path.rewind();
++                path.moveTo(50, 17);
++                path.cubicTo(70, 32, 68, 55, 62, 68);
++                path.lineTo(38, 68);
++                path.cubicTo(32, 55, 30, 32, 50, 17);
++                canvas.drawPath(path, paint);
++                line(canvas, 37, 52, 23, 72, 39, 68, 37, 52);
++                line(canvas, 63, 52, 77, 72, 61, 68, 63, 52);
++                fill(dark);
++                canvas.drawCircle(50, 41, 7, paint);
++                fill(0xffffc845);
++                line(canvas, 42, 71, 50, 87, 58, 71, 42, 71);
++                break;
++            case "✅":
++                stroke(10);
++                line(canvas, 27, 52, 43, 68, 74, 35);
++                break;
++            case "⚠️":
++                stroke(10);
++                canvas.drawLine(50, 26, 50, 56, paint);
++                canvas.drawPoint(50, 74, paint);
++                break;
++            case "📷":
++                box(canvas, 19, 34, 81, 76, 10);
++                box(canvas, 36, 25, 64, 40, 5);
++                fill(dark);
++                canvas.drawCircle(50, 55, 14, paint);
++                fill(0xffffffff);
++                canvas.drawCircle(50, 55, 7, paint);
++                break;
++            case "qr":
++                for (int i = 0; i < 3; i++) {
++                    final float x = i == 1 ? 57 : 23, y = i == 2 ? 57 : 23;
++                    stroke(5);
++                    box(canvas, x, y, x + 20, y + 20, 4);
++                    fill(0xffffffff);
++                    box(canvas, x + 7, y + 7, x + 13, y + 13, 1);
++                }
++                box(canvas, 57, 57, 65, 65, 2);
++                box(canvas, 69, 69, 79, 79, 2);
++                break;
++            default:
++                star(canvas, 50, 50, 30);
++                break;
++        }
++    }
++
++    /** The same icon for a TextView. */
++    public static Drawable icon(String key, int size) {
++        final Drawable drawable = new Drawable() {
++            @Override
++            public void draw(Canvas canvas) {
++                DeatewArt.draw(canvas, key, getBounds().exactCenterX(), getBounds().exactCenterY(), getBounds().width());
++            }
++
++            @Override
++            public void setAlpha(int alpha) {
++            }
++
++            @Override
++            public void setColorFilter(ColorFilter filter) {
++            }
++
++            @Override
++            public int getOpacity() {
++                return PixelFormat.TRANSLUCENT;
++            }
++
++            @Override
++            public int getIntrinsicWidth() {
++                return size;
++            }
++
++            @Override
++            public int getIntrinsicHeight() {
++                return size;
++            }
++        };
++        drawable.setBounds(0, 0, size, size);
++        return drawable;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java
+new file mode 100644
+index 000000000..ff1ab9678
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java
+@@ -0,0 +1,255 @@
++package com.exteragram.messenger.tools;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.os.SystemClock;
++import android.text.Layout;
++import android.text.StaticLayout;
++import android.text.TextPaint;
++import android.view.View;
++
++import com.exteragram.messenger.ExteraConfig;
++import com.exteragram.messenger.utils.ui.DeatewHolidayEffect;
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.LiteMode;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.R;
++
++/** A small real-looking chat in the current neon look, with optional snow and garland. */
++final class DeatewChatPreview extends View {
++
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
++    private final Path path = new Path();
++    private final RectF rect = new RectF();
++    private final boolean holiday;
++    private final boolean snow;
++    private final boolean lights;
++    /** name | status | in | out | in | out | reply title */
++    private final String[] lines;
++    private StaticLayout[] layouts;
++    private int laidOut;
++
++    DeatewChatPreview(Context context, boolean holiday, boolean snow, boolean lights) {
++        super(context);
++        this.holiday = holiday;
++        this.snow = snow;
++        this.lights = lights;
++        lines = LocaleController.getString(holiday ? R.string.DeatewPreviewHoliday : R.string.DeatewPreviewChat).split("\\|");
++    }
++
++    private String line(int i) {
++        return i < lines.length ? lines[i] : "";
++    }
++
++    private void layout(int width) {
++        if (laidOut == width && layouts != null) {
++            return;
++        }
++        laidOut = width;
++        text.setTextSize(dp(14));
++        layouts = new StaticLayout[4];
++        final int max = (int) (width * 0.68f);
++        for (int i = 0; i < 4; i++) {
++            final String value = line(i + 2);
++            final int own = (int) Math.ceil(Math.min(max, Math.max(dp(110), text.measureText(value) + dp(2))));
++            layouts[i] = new StaticLayout(value, text, own, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
++        }
++    }
++
++    private int bubbleHeight(int i) {
++        return layouts[i].getHeight() + dp(30) + (i == 2 ? dp(34) : 0);
++    }
++
++    @Override
++    protected void onMeasure(int widthSpec, int heightSpec) {
++        final int width = MeasureSpec.getSize(widthSpec);
++        layout(width);
++        int height = dp(52) + dp(lights ? 24 : 8);
++        for (int i = 0; i < 4; i++) {
++            height += bubbleHeight(i) + dp(8);
++        }
++        setMeasuredDimension(width, height + dp(56));
++    }
++
++    private void write(Canvas canvas, String value, float x, float y, int size, int color, boolean bold) {
++        text.setTextSize(dp(size));
++        text.setColor(color);
++        text.setTypeface(bold ? AndroidUtilities.bold() : null);
++        canvas.drawText(value, x, y, text);
++        text.setTypeface(null);
++    }
++
++    private void background(Canvas canvas, float w, float h, long now) {
++        final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setShader(new LinearGradient(0, 0, w, h, androidx.core.graphics.ColorUtils.blendARGB(0xff08060f, first, 0.14f),
++                androidx.core.graphics.ColorUtils.blendARGB(0xff08060f, second, 0.10f), Shader.TileMode.CLAMP));
++        canvas.drawRect(0, 0, w, h, paint);
++        paint.setShader(null);
++        final int mode = ExteraConfig.getNeonChatBackground();
++        if (mode == 1) {
++            for (int i = 0; i < 26; i++) {
++                final float x = (i * 61 % 103) / 103f * w;
++                final float y = h - (now / (40f + i % 5 * 12) + i * dp(31)) % h;
++                paint.setColor(DeatewViews.alpha(i % 2 == 0 ? first : second, 0x88));
++                canvas.drawCircle(x, y, dp(1 + i % 3), paint);
++            }
++        } else if (mode == 2) {
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(1.5f));
++            for (int k = 0; k < 3; k++) {
++                path.rewind();
++                for (int x = 0; x <= w + dp(8); x += dp(8)) {
++                    final float y = h * (0.35f + k * 0.2f) + (float) Math.sin(x / (double) dp(50) + now / 900.0 + k) * dp(14);
++                    if (x == 0) {
++                        path.moveTo(x, y);
++                    } else {
++                        path.lineTo(x, y);
++                    }
++                }
++                paint.setColor(DeatewViews.alpha(k % 2 == 0 ? first : second, 0x44));
++                canvas.drawPath(path, paint);
++            }
++        }
++    }
++
++    private void bubble(Canvas canvas, int i, float top, boolean out) {
++        final float width = layouts[i].getWidth() + dp(26);
++        final float left = out ? getWidth() - dp(12) - width : dp(12);
++        final float bottom = top + bubbleHeight(i);
++        final int color = NeonDesign.color(!out);
++        final float big = dp(18), small = dp(5);
++        rect.set(left, top, left + width, bottom);
++        path.rewind();
++        path.addRoundRect(rect, new float[]{big, big, big, big, out ? small : big, out ? small : big, out ? big : small, out ? big : small}, Path.Direction.CW);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setShader(new LinearGradient(left, top, left, bottom,
++                androidx.core.graphics.ColorUtils.blendARGB(0xff171325, color, 0.22f),
++                androidx.core.graphics.ColorUtils.blendARGB(0xff120f1e, color, 0.08f), Shader.TileMode.CLAMP));
++        canvas.drawPath(path, paint);
++        paint.setShader(null);
++        NeonDesign.outline(canvas, path, color, 255);
++
++        float y = top + dp(8);
++        if (i == 2) { // answer to the message above
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(DeatewViews.alpha(color, 0x33));
++            canvas.drawRoundRect(left + dp(9), y, left + width - dp(9), y + dp(30), dp(7), dp(7), paint);
++            paint.setColor(color);
++            canvas.drawRoundRect(left + dp(9), y, left + dp(12), y + dp(30), dp(2), dp(2), paint);
++            canvas.save();
++            canvas.clipRect(left + dp(9), y, left + width - dp(14), y + dp(30));
++            write(canvas, line(6), left + dp(18), y + dp(12), 11, color, true);
++            write(canvas, line(3), left + dp(18), y + dp(25), 11, 0xccffffff, false);
++            canvas.restore();
++            y += dp(34);
++        }
++        canvas.save();
++        canvas.translate(left + dp(13), y);
++        text.setTextSize(dp(14));
++        text.setColor(0xffffffff);
++        layouts[i].draw(canvas);
++        canvas.restore();
++        final String time = "20:4" + (i + 1);
++        text.setTextSize(dp(10));
++        final float right = left + width - dp(out ? 28 : 11);
++        write(canvas, time, right - text.measureText(time), bottom - dp(7), 10, 0x99ffffff, false);
++        if (out) { // two ticks
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(1.3f));
++            paint.setColor(0xff7fe7ff);
++            final float x = right + dp(4), ty = bottom - dp(11);
++            for (int k = 0; k < 2; k++) {
++                canvas.drawLine(x + k * dp(4), ty, x + dp(3) + k * dp(4), ty + dp(3), paint);
++                canvas.drawLine(x + dp(3) + k * dp(4), ty + dp(3), x + dp(9) + k * dp(4), ty - dp(4), paint);
++            }
++        }
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        final long now = SystemClock.uptimeMillis();
++        final float w = getWidth(), h = getHeight();
++        layout(getWidth());
++        final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++        canvas.save();
++        path.rewind();
++        rect.set(0, 0, w, h);
++        path.addRoundRect(rect, dp(24), dp(24), Path.Direction.CW);
++        canvas.clipPath(path);
++        background(canvas, w, h, now);
++
++        float y = dp(52) + dp(lights ? 22 : 8);
++        for (int i = 0; i < 4; i++) {
++            bubble(canvas, i, y, i % 2 == 1);
++            if (i == 1) { // reaction on our message
++                final float x = w - dp(12) - layouts[1].getWidth() - dp(26) - dp(42);
++                paint.setStyle(Paint.Style.FILL);
++                paint.setColor(DeatewViews.alpha(second, 0x55));
++                canvas.drawRoundRect(x, y + dp(10), x + dp(36), y + dp(30), dp(10), dp(10), paint);
++                write(canvas, holiday ? "🎉 3" : "🔥 2", x + dp(6), y + dp(24.5f), 11, 0xffffffff, true);
++            }
++            y += bubbleHeight(i) + dp(8);
++        }
++
++        // header
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(0xc0141020);
++        canvas.drawRect(0, 0, w, dp(52), paint);
++        paint.setShader(new LinearGradient(dp(14), dp(9), dp(48), dp(43), first, second, Shader.TileMode.CLAMP));
++        canvas.drawCircle(dp(31), dp(26), dp(17), paint);
++        paint.setShader(null);
++        final String name = line(0);
++        if (!name.isEmpty()) {
++            text.setTextSize(dp(15));
++            text.setTypeface(AndroidUtilities.bold());
++            final String initial = name.substring(0, 1);
++            write(canvas, initial, dp(31) - text.measureText(initial) / 2, dp(31.5f), 15, 0xffffffff, true);
++        }
++        write(canvas, name, dp(58), dp(23), 15, 0xffffffff, true);
++        write(canvas, line(1), dp(58), dp(40), 12, second, false);
++
++        // input field
++        rect.set(dp(10), h - dp(46), w - dp(58), h - dp(8));
++        path.rewind();
++        path.addRoundRect(rect, dp(19), dp(19), Path.Direction.CW);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(0xcc16121f);
++        canvas.drawPath(path, paint);
++        NeonDesign.outline(canvas, path, first, 150);
++        write(canvas, LocaleController.getString(R.string.TypeMessage), dp(26), h - dp(22), 13, 0x77ffffff, false);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(first);
++        canvas.drawCircle(w - dp(29), h - dp(27), dp(19), paint);
++        path.rewind();
++        path.moveTo(w - dp(37), h - dp(35));
++        path.lineTo(w - dp(18), h - dp(27));
++        path.lineTo(w - dp(37), h - dp(19));
++        path.lineTo(w - dp(33), h - dp(27));
++        path.close();
++        paint.setColor(0xffffffff);
++        canvas.drawPath(path, paint);
++
++        if (lights) {
++            DeatewGarland.hang(canvas, w, dp(51));
++        }
++        if (snow) {
++            DeatewHolidayEffect.snow(canvas, w, h);
++        }
++        canvas.restore();
++        final boolean moving = snow || lights || ExteraConfig.getNeonChatBackground() != 0;
++        if (moving && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
++            postInvalidateDelayed(40);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewGarland.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewGarland.java
+index 14dda959c..717610687 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewGarland.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewGarland.java
+@@ -4,6 +4,9 @@ import android.content.Context;
+ import android.content.SharedPreferences;
+ import android.graphics.Canvas;
+ import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RadialGradient;
++import android.graphics.Shader;
+ import android.media.MediaPlayer;
+ import android.os.SystemClock;
+ import android.view.View;
+@@ -11,6 +14,7 @@ import android.view.View;
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.FileLog;
++import org.telegram.messenger.LiteMode;
+ 
+ import java.util.Calendar;
+ 
+@@ -20,6 +24,9 @@ public final class DeatewGarland {
+     private static final int[] COLORS = {0xffff4d6d, 0xffffd166, 0xff06d6a0, 0xff4cc9f0, 0xffb46bff};
+     private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private static boolean chimed;
++    private static final Path wire = new Path();
++    private static Path bulb;
++    private static RadialGradient[] glows;
+ 
+     private DeatewGarland() {
+     }
+@@ -51,15 +58,76 @@ public final class DeatewGarland {
+         if (!lights() || !season()) {
+             return;
+         }
+-        final int step = AndroidUtilities.dp(22);
+-        final float y = view.getMeasuredHeight() - AndroidUtilities.dp(5);
+-        final long phase = SystemClock.elapsedRealtime() / 500;
+-        for (int i = 0, x = step / 2; x < view.getMeasuredWidth(); i++, x += step) {
+-            paint.setColor(COLORS[i % COLORS.length]);
+-            paint.setAlpha((i + phase) % 3 == 0 ? 90 : 255);
+-            canvas.drawCircle(x, y + (i % 2) * AndroidUtilities.dp(2), AndroidUtilities.dp(2.5f), paint);
++        hang(canvas, view.getMeasuredWidth(), view.getMeasuredHeight() - AndroidUtilities.dp(18));
++        view.postInvalidateDelayed(LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND) ? 66 : 1000);
++    }
++
++    /** A sagging wire with fir needles and glass bulbs; [top] is where the wire is pinned. */
++    static void hang(Canvas canvas, float width, float top) {
++        if (bulb == null) {
++            bulb = new Path(); // hangs down from (0, 0), in dp
++            bulb.moveTo(-1.8f, 3f);
++            bulb.cubicTo(-5.2f, 6f, -4f, 11.5f, 0, 13f);
++            bulb.cubicTo(4f, 11.5f, 5.2f, 6f, 1.8f, 3f);
++            bulb.close();
++            glows = new RadialGradient[COLORS.length];
++            for (int i = 0; i < COLORS.length; i++) {
++                glows[i] = new RadialGradient(0, 7.5f, 11f, new int[]{COLORS[i] & 0x00ffffff | 0xaa000000, COLORS[i] & 0x00ffffff}, null, Shader.TileMode.CLAMP);
++            }
++        }
++        final float d = AndroidUtilities.dp(100) / 100f;
++        final float w = width / d;
++        final int swags = Math.max(1, Math.round(w / 78f));
++        final float span = w / swags;
++        final double time = SystemClock.elapsedRealtime() / 620.0;
++        canvas.save();
++        canvas.translate(0, top);
++        canvas.scale(d, d);
++        paint.setShader(null);
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        int index = 0;
++        for (int s = 0; s < swags; s++) {
++            final float left = s * span;
++            wire.rewind();
++            wire.moveTo(left, 0);
++            wire.quadTo(left + span / 2, 11, left + span, 0);
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(1.6f);
++            paint.setColor(0xff1f5b43);
++            canvas.drawPath(wire, paint);
++            paint.setStrokeWidth(0.8f);
++            for (int n = 1; n < 18; n++) {
++                final float t = n / 18f;
++                final float x = left + span * t, y = 22 * t * (1 - t);
++                paint.setColor(n % 2 == 0 ? 0xff2f8f62 : 0xff1c6b48);
++                canvas.drawLine(x, y, x - 2.5f, y - 3f + n % 3, paint);
++                canvas.drawLine(x, y, x + 2f, y + 2.5f, paint);
++            }
++            paint.setStyle(Paint.Style.FILL);
++            for (int k = 0; k < 3; k++, index++) {
++                final float t = 0.18f + 0.32f * k;
++                final int c = index % COLORS.length;
++                final float light = 0.55f + 0.45f * (float) Math.sin(time + index * 1.7);
++                canvas.save();
++                canvas.translate(left + span * t, 22 * t * (1 - t));
++                canvas.rotate((float) Math.sin(time * 0.6 + index) * 7 + (k - 1) * 9);
++                paint.setShader(glows[c]);
++                paint.setAlpha((int) (255 * light));
++                canvas.drawCircle(0, 7.5f, 11f, paint);
++                paint.setShader(null);
++                paint.setColor(0xff8d8a7a);
++                canvas.drawRoundRect(-2.2f, 0, 2.2f, 3.6f, 0.8f, 0.8f, paint);
++                paint.setColor(androidx.core.graphics.ColorUtils.blendARGB(0xff241c2e, COLORS[c], 0.45f + 0.55f * light));
++                canvas.drawPath(bulb, paint);
++                paint.setColor(0xffffffff);
++                paint.setAlpha((int) (90 + 140 * light));
++                canvas.drawOval(-2.8f, 5f, -0.9f, 9f, paint);
++                canvas.restore();
++            }
++            paint.setColor(0xffd9b44a); // the pin between two swags
++            canvas.drawCircle(left, 0, 2f, paint);
+         }
+-        view.postInvalidateDelayed(500);
++        canvas.restore();
+     }
+ 
+     /** Once per start of the app, only when the user turned the sound on. */
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
+index 2bc74b54a..9048f9356 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
+@@ -25,8 +25,8 @@ public class DeatewHolidayScreen extends DeatewScreen {
+ 
+     @Override
+     protected void fill(Context context) {
+-        content.addView(new DeatewViews.ChatPreview(context, ExteraConfig.getDeatewHolidayEffects(), DeatewGarland.lights()),
+-                org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 200, 0f, 0f, 0f, 10f));
++        content.addView(new DeatewChatPreview(context, true, ExteraConfig.getDeatewHolidayEffects(), DeatewGarland.lights()),
++                org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, org.telegram.ui.Components.LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 10f));
+         toggle(s(R.string.DeatewHolidays), ExteraConfig.getDeatewHolidayEffects(), v -> {
+             ExteraConfig.setDeatewHolidayEffects(!ExteraConfig.getDeatewHolidayEffects());
+             rebuild();
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabBar.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabBar.java
+new file mode 100644
+index 000000000..4d58f3a01
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabBar.java
+@@ -0,0 +1,169 @@
++package com.exteragram.messenger.tools;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.annotation.SuppressLint;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Shader;
++import android.os.SystemClock;
++import android.view.HapticFeedbackConstants;
++import android.view.MotionEvent;
++import android.view.View;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.ui.ActionBar.Theme;
++
++import java.util.ArrayList;
++import java.util.function.Consumer;
++
++/** The bottom bar itself as the editor: drag a tab to its new place. The first one (chats) stays. */
++final class DeatewTabBar extends View {
++
++    static final class Tab {
++        final char slot;
++        final String icon;
++        final String name;
++        private float x = -1;
++        private float lift;
++
++        Tab(char slot, String icon, String name) {
++            this.slot = slot;
++            this.icon = icon;
++            this.name = name;
++        }
++    }
++
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final ArrayList<Tab> tabs;
++    /** Gets the slots after chats in their new order. */
++    private final Consumer<String> changed;
++    private Tab held;
++    private float finger;
++    private float grab;
++    private long last;
++
++    DeatewTabBar(Context context, ArrayList<Tab> tabs, Consumer<String> changed) {
++        super(context);
++        this.tabs = tabs;
++        this.changed = changed;
++    }
++
++    private float step() {
++        return (getWidth() - dp(12)) / (float) tabs.size();
++    }
++
++    private float home(int index) {
++        return dp(6) + step() * index + step() / 2;
++    }
++
++    @Override
++    @SuppressLint("ClickableViewAccessibility")
++    public boolean onTouchEvent(MotionEvent event) {
++        switch (event.getActionMasked()) {
++            case MotionEvent.ACTION_DOWN: {
++                final int index = (int) ((event.getX() - dp(6)) / step());
++                if (index < 1 || index >= tabs.size()) {
++                    return false;
++                }
++                held = tabs.get(index);
++                grab = event.getX() - held.x;
++                finger = event.getX();
++                getParent().requestDisallowInterceptTouchEvent(true); // the page must not scroll away
++                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
++                invalidate();
++                return true;
++            }
++            case MotionEvent.ACTION_MOVE: {
++                if (held == null) {
++                    return false;
++                }
++                finger = event.getX();
++                final int target = Math.max(1, Math.min(tabs.size() - 1, (int) ((finger - grab - dp(6)) / step())));
++                if (target != tabs.indexOf(held)) {
++                    tabs.remove(held);
++                    tabs.add(target, held);
++                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
++                }
++                invalidate();
++                return true;
++            }
++            case MotionEvent.ACTION_UP:
++            case MotionEvent.ACTION_CANCEL: {
++                if (held == null) {
++                    return false;
++                }
++                held = null;
++                getParent().requestDisallowInterceptTouchEvent(false);
++                final StringBuilder order = new StringBuilder();
++                for (int i = 1; i < tabs.size(); i++) {
++                    order.append(tabs.get(i).slot);
++                }
++                changed.accept(order.toString());
++                invalidate();
++                return true;
++            }
++            default:
++                return false;
++        }
++    }
++
++    @Override
++    protected void onDraw(Canvas canvas) {
++        final long now = SystemClock.uptimeMillis();
++        final float k = Math.min(1f, (last == 0 || now - last > 100 ? 16 : now - last) / 70f);
++        last = now;
++        final float w = getWidth(), h = getHeight();
++        final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++        final float top = dp(14);
++        paint.setStyle(Paint.Style.FILL);
++        paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
++        canvas.drawRoundRect(0, top, w, h - dp(4), dp(30), dp(30), paint);
++        paint.setShader(new LinearGradient(0, top, w, h, new int[]{DeatewViews.alpha(first, 0xaa), 0x22ffffff, DeatewViews.alpha(second, 0x88)}, null, Shader.TileMode.CLAMP));
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(dp(1.3f));
++        canvas.drawRoundRect(dp(1), top + dp(1), w - dp(1), h - dp(5), dp(29), dp(29), paint);
++        paint.setShader(null);
++        paint.setStyle(Paint.Style.FILL);
++
++        boolean moving = false;
++        for (int pass = 0; pass < 2; pass++) {
++            for (int i = 0; i < tabs.size(); i++) {
++                final Tab tab = tabs.get(i);
++                if ((tab == held) != (pass == 1)) {
++                    continue; // the held one is drawn over the others
++                }
++                final float target = tab == held ? Math.max(home(1), Math.min(home(tabs.size() - 1), finger - grab)) : home(i);
++                tab.x = tab.x < 0 || tab == held ? target : tab.x + (target - tab.x) * k;
++                final float lifted = tab == held ? 1f : 0f;
++                tab.lift += (lifted - tab.lift) * k;
++                moving |= Math.abs(target - tab.x) > 0.5f || Math.abs(lifted - tab.lift) > 0.01f;
++
++                final float cy = top + (h - dp(4) - top) / 2f - dp(10) * tab.lift;
++                final float half = Math.min(step() / 2 - dp(3), dp(40));
++                if (i == 0 || tab.lift > 0.01f) {
++                    paint.setColor(DeatewViews.alpha(first, i == 0 ? 0x40 : (int) (0x70 * tab.lift)));
++                    canvas.drawRoundRect(tab.x - half, cy - dp(30), tab.x + half, cy + dp(30), dp(22), dp(22), paint);
++                }
++                DeatewArt.draw(canvas, tab.icon, tab.x, cy - dp(7), dp(30) + dp(7) * tab.lift);
++                paint.setTextAlign(Paint.Align.CENTER);
++                paint.setTextSize(dp(11));
++                paint.setTypeface(AndroidUtilities.bold());
++                paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++                String name = tab.name;
++                while (name.length() > 3 && paint.measureText(name) > step() - dp(6)) {
++                    name = name.substring(0, name.length() - 2) + "…";
++                }
++                canvas.drawText(name, tab.x, cy + dp(23), paint);
++                paint.setTypeface(null);
++            }
++        }
++        if (moving) {
++            postInvalidateOnAnimation();
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
+index d03eb6363..42aa57acd 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
+@@ -6,6 +6,9 @@ import com.exteragram.messenger.ExteraConfig;
+ 
+ import org.telegram.messenger.NotificationCenter;
+ import org.telegram.messenger.R;
++import org.telegram.ui.Components.LayoutHelper;
++
++import java.util.ArrayList;
+ 
+ /** Which bottom tabs are shown and in what order. */
+ public class DeatewTabsScreen extends DeatewScreen {
+@@ -15,22 +18,36 @@ public class DeatewTabsScreen extends DeatewScreen {
+         return s(R.string.DeatewTabs);
+     }
+ 
+-    private String[] shown;
+-
+-    private String[] bar() {
++    private ArrayList<DeatewTabBar.Tab> bar() {
+         final boolean middle = getUserConfig().showContactsTab || ExteraConfig.getShowFeedTab();
+-        final java.util.ArrayList<String> tabs = new java.util.ArrayList<>();
+-        tabs.add("💬");
++        final ArrayList<DeatewTabBar.Tab> tabs = new ArrayList<>();
++        tabs.add(new DeatewTabBar.Tab('H', "💬", s(R.string.MainTabsChats)));
+         for (char slot : DeatewTabOrder.get().toCharArray()) {
+             if (slot == 'C') {
+                 if (middle) {
+-                    tabs.add(ExteraConfig.getShowFeedTab() ? "📰" : "👥");
++                    final boolean feed = ExteraConfig.getShowFeedTab();
++                    tabs.add(new DeatewTabBar.Tab('C', feed ? "📰" : "👥", s(feed ? R.string.Feed : R.string.MainTabsContacts)));
+                 }
++            } else if (slot == 'S') {
++                final boolean calls = getUserConfig().showCallsTab;
++                tabs.add(new DeatewTabBar.Tab('S', calls ? "📞" : "⚙️", s(calls ? R.string.DeatewTabsCallsShort : R.string.Settings)));
+             } else {
+-                tabs.add(slot == 'S' ? getUserConfig().showCallsTab ? "📞" : "⚙️" : "👤");
++                tabs.add(new DeatewTabBar.Tab('P', "👤", s(R.string.MainTabsProfile)));
+             }
+         }
+-        return tabs.toArray(new String[0]);
++        return tabs;
++    }
++
++    /** A hidden tab keeps its place in the saved order, the visible ones take the new one. */
++    private void save(String visible) {
++        final char[] order = DeatewTabOrder.get().toCharArray();
++        int next = 0;
++        for (int i = 0; i < order.length; i++) {
++            if (visible.indexOf(order[i]) >= 0) {
++                order[i] = visible.charAt(next++);
++            }
++        }
++        DeatewTabOrder.set(new String(order));
+     }
+ 
+     @Override
+@@ -45,10 +62,9 @@ public class DeatewTabsScreen extends DeatewScreen {
+ 
+     @Override
+     protected void fill(Context context) {
+-        final String[] bar = bar();
+-        final DeatewViews.TabsPreview preview = new DeatewViews.TabsPreview(context, shown == null ? bar : shown, bar);
+-        shown = bar;
+-        content.addView(preview, org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 62, 0f, 0f, 0f, 12f));
++        content.addView(new DeatewTabBar(context, bar(), this::save),
++                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 98, 0f, 0f, 0f, 4f));
++        hint(s(R.string.DeatewTabsOrder));
+         toggle(s(R.string.MainTabsContacts), getUserConfig().showContactsTab, v -> {
+             getUserConfig().setShowContactsTab(null, !getUserConfig().showContactsTab);
+             rebuild();
+@@ -62,23 +78,6 @@ public class DeatewTabsScreen extends DeatewScreen {
+             ExteraConfig.setShowFeedTab(!ExteraConfig.getShowFeedTab());
+             rebuild();
+         });
+-        hint(s(R.string.DeatewTabsOrder));
+-        final String order = DeatewTabOrder.get();
+-        card("1. " + s(R.string.MainTabsChats), true, null);
+-        for (int i = 0; i < order.length(); i++) {
+-            final int index = i;
+-            final char slot = order.charAt(i);
+-            final String name = slot == 'C' ? s(R.string.MainTabsContacts) + " / " + s(R.string.Feed)
+-                    : slot == 'S' ? s(R.string.Settings) + " / " + s(R.string.DeatewTabsCalls) : s(R.string.MainTabsProfile);
+-            card((i + 2) + ". " + name + "   ▲", false, v -> {
+-                final char[] chars = order.toCharArray();
+-                final int other = (index + 2) % 3; // the one above, the first goes to the end
+-                chars[index] = chars[other];
+-                chars[other] = slot;
+-                DeatewTabOrder.set(new String(chars));
+-                rebuild();
+-            });
+-        }
+         hint(s(R.string.DeatewTabsRestart));
+         button(s(R.string.DeatewRestart), () -> com.exteragram.messenger.utils.system.AppRestarter.restart(getParentActivity()));
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
+index 48ba5defc..b709926a2 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
+@@ -1,14 +1,27 @@
+ package com.exteragram.messenger.tools;
+ 
++import static org.telegram.messenger.AndroidUtilities.dp;
++
+ import android.content.ClipData;
+ import android.content.ClipboardManager;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.graphics.Bitmap;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.LayerDrawable;
++import android.view.Gravity;
++import android.view.animation.DecelerateInterpolator;
++import android.widget.FrameLayout;
++import android.widget.HorizontalScrollView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
+ import android.view.View;
+ import android.widget.ImageView;
+ import android.widget.Toast;
+ 
++import androidx.core.graphics.ColorUtils;
++
+ import com.exteragram.messenger.ExteraConfig;
+ import com.exteragram.messenger.utils.ui.NeonColorPicker;
+ import com.exteragram.messenger.utils.ui.NeonDesign;
+@@ -17,9 +30,13 @@ import com.google.zxing.common.BitMatrix;
+ import com.google.zxing.qrcode.QRCodeWriter;
+ 
+ import org.json.JSONObject;
++import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.CameraScanActivity;
++
++import java.util.function.IntConsumer;
+ import org.telegram.ui.Components.LayoutHelper;
+ 
+ /** Neon look editor with a live preview; the look travels as a short text or a QR code. */
+@@ -65,18 +82,147 @@ public class DeatewThemeScreen extends DeatewScreen {
+         }
+     }
+ 
+-    private View rounded(View view, int height) {
+-        view.setOutlineProvider(new android.view.ViewOutlineProvider() {
+-            @Override
+-            public void getOutline(View v, android.graphics.Outline outline) {
+-                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), org.telegram.messenger.AndroidUtilities.dp(22));
++    private final java.util.HashMap<Integer, Integer> segments = new java.util.HashMap<>();
++
++    /** A row of orbs, one per ready look. */
++    private void looks(Context context, int[] colors, String[] names, int current) {
++        final LinearLayout row = new LinearLayout(context);
++        for (int i = 0; i < colors.length; i++) {
++            final int color = colors[i];
++            final boolean selected = i == current;
++            String name = names[Math.min(i, names.length - 1)];
++            name = name.substring(name.indexOf(' ') + 1); // the old names start with a heart emoji
++            final TextView item = text(12, Theme.key_windowBackgroundWhiteBlackText);
++            item.setText(name);
++            item.setGravity(Gravity.CENTER_HORIZONTAL);
++            item.setTypeface(selected ? AndroidUtilities.bold() : null);
++            item.setCompoundDrawablesWithIntrinsicBounds(null, orb(color, selected), null, null);
++            item.setCompoundDrawablePadding(dp(6));
++            item.setOnClickListener(v -> {
++                ExteraConfig.setNeonColor(NeonDesign.CUSTOM);
++                ExteraConfig.setNeonCustomColor(color);
++                rebuild();
++            });
++            DeatewViews.press(item);
++            row.addView(item, LayoutHelper.createLinear(72, LayoutHelper.WRAP_CONTENT));
++        }
++        final HorizontalScrollView scroll = new HorizontalScrollView(context);
++        scroll.setHorizontalScrollBarEnabled(false);
++        scroll.addView(row);
++        add(scroll);
++    }
++
++    private static Drawable orb(int color, boolean selected) {
++        final GradientDrawable ball = new GradientDrawable();
++        ball.setShape(GradientDrawable.OVAL);
++        ball.setGradientType(GradientDrawable.RADIAL_GRADIENT);
++        ball.setGradientCenter(0.35f, 0.3f);
++        ball.setGradientRadius(dp(34));
++        ball.setColors(new int[]{ColorUtils.blendARGB(color, 0xffffffff, 0.65f), color, ColorUtils.blendARGB(color, 0xff000000, 0.45f)});
++        final GradientDrawable ring = new GradientDrawable();
++        ring.setShape(GradientDrawable.OVAL);
++        ring.setColor(0);
++        ring.setStroke(dp(2), selected ? color : DeatewViews.alpha(color, 0x30));
++        final LayerDrawable layers = new LayerDrawable(new Drawable[]{ring, ball});
++        layers.setLayerInset(1, dp(5), dp(5), dp(5), dp(5));
++        layers.setBounds(0, 0, dp(52), dp(52));
++        return new BoundsDrawable(layers, dp(52));
++    }
++
++    /** LayerDrawable of ovals has no size of its own, compound drawables need one. */
++    private static final class BoundsDrawable extends android.graphics.drawable.InsetDrawable {
++        private final int size;
++
++        BoundsDrawable(Drawable drawable, int size) {
++            super(drawable, 0);
++            this.size = size;
++        }
++
++        @Override
++        public int getIntrinsicWidth() {
++            return size;
++        }
++
++        @Override
++        public int getIntrinsicHeight() {
++            return size;
++        }
++    }
++
++    /** A named choice with a pill that slides to the picked part. */
++    private void segmented(Context context, int title, int names, int value, IntConsumer pick) {
++        final LinearLayout box = new LinearLayout(context);
++        box.setOrientation(LinearLayout.VERTICAL);
++        box.setPadding(dp(12), dp(10), dp(12), dp(12));
++        box.setBackground(background(false));
++        final TextView label = text(14, Theme.key_windowBackgroundWhiteBlackText);
++        label.setText(s(title));
++        label.setTypeface(AndroidUtilities.bold());
++        label.setPadding(dp(4), 0, 0, dp(8));
++        box.addView(label);
++
++        final String[] labels = s(names).split("\\|");
++        final int selected = Math.max(0, Math.min(labels.length - 1, value));
++        final FrameLayout track = new FrameLayout(context);
++        final GradientDrawable groove = new GradientDrawable();
++        groove.setColor(0x22888888);
++        groove.setCornerRadius(dp(14));
++        track.setBackground(groove);
++        final View pill = new View(context);
++        final GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
++        fill.setCornerRadius(dp(12));
++        pill.setBackground(fill);
++        track.addView(pill, new FrameLayout.LayoutParams(0, dp(32)));
++        final LinearLayout row = new LinearLayout(context);
++        for (int i = 0; i < labels.length; i++) {
++            final int index = i;
++            final TextView part = text(13, Theme.key_windowBackgroundWhiteBlackText);
++            part.setText(labels[i]);
++            part.setGravity(Gravity.CENTER);
++            part.setSingleLine(true);
++            if (i == selected) {
++                part.setTextColor(0xffffffff);
++                part.setTypeface(AndroidUtilities.bold());
++                part.setShadowLayer(dp(2), 0, dp(1), 0x99000000);
+             }
++            part.setOnClickListener(v -> {
++                pick.accept(index);
++                rebuild();
++            });
++            row.addView(part, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 0, 0, 0, 0));
++        }
++        track.addView(row, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, dp(32)));
++        track.setPadding(dp(3), dp(3), dp(3), dp(3));
++        final Integer before = segments.put(title, selected);
++        track.post(() -> {
++            final int part = row.getWidth() / labels.length;
++            pill.getLayoutParams().width = part;
++            pill.requestLayout();
++            pill.setTranslationX(part * (before == null ? selected : before));
++            pill.animate().translationX(part * selected).setDuration(280).setInterpolator(new DecelerateInterpolator(2f)).start();
+         });
+-        view.setClipToOutline(true);
+-        view.setMinimumHeight(org.telegram.messenger.AndroidUtilities.dp(height));
+-        final android.widget.FrameLayout box = new android.widget.FrameLayout(view.getContext());
+-        box.addView(view, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height));
+-        return box;
++        box.addView(track, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38));
++        add(box);
++    }
++
++    /** Two square actions side by side. */
++    private void tiles(Context context, String[] icons, int[] names, Runnable[] actions) {
++        final LinearLayout row = new LinearLayout(context);
++        for (int i = 0; i < icons.length; i++) {
++            final Runnable action = actions[i];
++            final TextView tile = text(13, Theme.key_windowBackgroundWhiteBlackText);
++            tile.setText(s(names[i]));
++            tile.setGravity(Gravity.CENTER);
++            tile.setMaxLines(2);
++            tile.setCompoundDrawables(null, DeatewArt.icon(icons[i], dp(38)), null, null);
++            tile.setCompoundDrawablePadding(dp(8));
++            tile.setPadding(dp(8), dp(14), dp(8), dp(12));
++            tile.setBackground(background(false));
++            tile.setOnClickListener(v -> action.run());
++            DeatewViews.press(tile);
++            row.addView(tile, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, i == 0 ? 0 : 8, 0, 0, 0));
++        }
++        add(row);
+     }
+ 
+     @Override
+@@ -91,48 +237,41 @@ public class DeatewThemeScreen extends DeatewScreen {
+ 
+     @Override
+     protected void fill(Context context) {
+-        add(rounded(new DeatewViews.ChatPreview(context, false, false), 200));
++        content.addView(new DeatewChatPreview(context, false, false, false),
++                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 10f));
+ 
+         section(s(R.string.DeatewThemePresets));
+         final int[] colors = {0xffb14cff, 0xff00e5ff, 0xffff3d8b, 0xff39ff88, 0xffffa62b, 0xff4d7cff, 0xffff4d4d};
+-        final String[] names = s(R.string.DeatewThemePresetNames).split("\\|");
+         int current = -1;
+-        final String[] labels = new String[colors.length];
+         for (int i = 0; i < colors.length; i++) {
+-            labels[i] = names[Math.min(i, names.length - 1)];
+             if (ExteraConfig.getNeonColor() == NeonDesign.CUSTOM && ExteraConfig.getNeonCustomColor() == colors[i]) {
+                 current = i;
+             }
+         }
+-        chips(labels, current, i -> {
+-            ExteraConfig.setNeonColor(NeonDesign.CUSTOM);
+-            ExteraConfig.setNeonCustomColor(colors[i]);
+-            rebuild();
+-        });
++        looks(context, colors, s(R.string.DeatewThemePresetNames).split("\\|"), current);
++
+         section(s(R.string.DeatewThemeFine));
+-        card("🎨 " + s(R.string.DeatewThemeColor), false, v -> NeonColorPicker.show(context, getResourceProvider(), this::rebuild));
++        final TextView custom = card(s(R.string.DeatewThemeColor), false, v -> NeonColorPicker.show(context, getResourceProvider(), this::rebuild));
++        custom.setGravity(Gravity.CENTER_VERTICAL);
++        final Drawable own = orb(NeonDesign.color(true), true);
++        own.setBounds(0, 0, dp(34), dp(34));
++        custom.setCompoundDrawables(null, null, own, null);
+         toggle(s(R.string.DeatewThemeSwap), ExteraConfig.getNeonSwapColors(), v -> {
+             ExteraConfig.setNeonSwapColors(!ExteraConfig.getNeonSwapColors());
+             rebuild();
+         });
+-        card(s(R.string.DeatewThemeGlow) + ": " + ExteraConfig.getNeonGlowLevel(), false, v -> {
+-            ExteraConfig.setNeonGlowLevel((ExteraConfig.getNeonGlowLevel() + 1) % 4);
+-            rebuild();
+-        });
+-        card(s(R.string.DeatewThemeLine) + ": " + (ExteraConfig.getNeonLineWidth() + 1), false, v -> {
+-            ExteraConfig.setNeonLineWidth((ExteraConfig.getNeonLineWidth() + 1) % 3);
+-            rebuild();
+-        });
+-        card(s(R.string.DeatewThemeBackground) + ": " + ExteraConfig.getNeonChatBackground(), false, v -> {
+-            ExteraConfig.setNeonChatBackground((ExteraConfig.getNeonChatBackground() + 1) % 3);
+-            rebuild();
+-        });
+-        button(s(R.string.DeatewThemeShare), () -> getParentActivity().startActivity(Intent.createChooser(
+-                new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, export()), title())));
+-        button(s(R.string.DeatewThemeQr), () -> {
+-            showQr = !showQr;
+-            rebuild();
+-        });
++        segmented(context, R.string.DeatewThemeGlow, R.string.DeatewThemeGlowNames, ExteraConfig.getNeonGlowLevel(), ExteraConfig::setNeonGlowLevel);
++        segmented(context, R.string.DeatewThemeLine, R.string.DeatewThemeLineNames, ExteraConfig.getNeonLineWidth(), ExteraConfig::setNeonLineWidth);
++        segmented(context, R.string.DeatewThemeBackground, R.string.DeatewThemeBackgroundNames, ExteraConfig.getNeonChatBackground(), ExteraConfig::setNeonChatBackground);
++
++        section(s(R.string.DeatewThemeExchange));
++        tiles(context, new String[]{"share", "qr"}, new int[]{R.string.DeatewThemeShare, R.string.DeatewThemeQr}, new Runnable[]{
++                () -> getParentActivity().startActivity(Intent.createChooser(
++                        new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, export()), title())),
++                () -> {
++                    showQr = !showQr;
++                    rebuild();
++                }});
+         if (showQr) {
+             try {
+                 final BitMatrix matrix = new QRCodeWriter().encode(export(), BarcodeFormat.QR_CODE, 512, 512);
+@@ -149,17 +288,18 @@ public class DeatewThemeScreen extends DeatewScreen {
+                 FileLog.e(e);
+             }
+         }
+-        card("📋 " + s(R.string.DeatewThemePaste), false, v -> {
+-            final ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+-            final ClipData clip = clipboard.getPrimaryClip();
+-            load(clip == null || clip.getItemCount() == 0 ? null : String.valueOf(clip.getItemAt(0).getText()).trim());
+-        });
+-        card("📷 " + s(R.string.DeatewThemeScan), false, v -> CameraScanActivity.showAsSheet(this, true, CameraScanActivity.TYPE_QR, new CameraScanActivity.CameraScanActivityDelegate() {
+-            @Override
+-            public void didFindQr(String text) {
+-                org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> load(text), 300);
+-            }
+-        }));
++        tiles(context, new String[]{"📋", "📷"}, new int[]{R.string.DeatewThemePaste, R.string.DeatewThemeScan}, new Runnable[]{
++                () -> {
++                    final ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
++                    final ClipData clip = clipboard.getPrimaryClip();
++                    load(clip == null || clip.getItemCount() == 0 ? null : String.valueOf(clip.getItemAt(0).getText()).trim());
++                },
++                () -> CameraScanActivity.showAsSheet(this, true, CameraScanActivity.TYPE_QR, new CameraScanActivity.CameraScanActivityDelegate() {
++                    @Override
++                    public void didFindQr(String text) {
++                        AndroidUtilities.runOnUIThread(() -> load(text), 300);
++                    }
++                })});
+         hint(s(R.string.DeatewThemeInfo));
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+index 1a47c9a98..99d835fc0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+@@ -21,7 +21,7 @@ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.LiteMode;
+ import org.telegram.ui.ActionBar.Theme;
+ 
+-/** Drawn pieces of the DeatewGram screens: header, switch, charts and live previews. */
++/** Drawn pieces of the DeatewGram screens: header, switch, charts and controls. */
+ public final class DeatewViews {
+ 
+     private DeatewViews() {
+@@ -131,22 +131,31 @@ public final class DeatewViews {
+             } else {
+                 paint.setTextSize(dp(48) * pop);
+                 final float bob = state == IDLE ? wave * dp(5) : 0;
+-                canvas.drawText(state == IDLE ? "🚀" : state == DONE ? "✅" : "⚠️", cx, cy + dp(17) + bob, paint);
++                DeatewArt.draw(canvas, state == IDLE ? "🚀" : state == DONE ? "✅" : "⚠️", cx, cy + bob, dp(64) * pop);
+             }
+             postInvalidateOnAnimation();
+         }
+     }
+ 
+-    /** Gradient banner with drifting lights and a floating picture. */
++    /** Banner: neon orbs behind a pane of frosted glass, with the screen icon on it. */
+     public static final class Hero extends View {
+         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+         private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+         private final Path clip = new Path();
++        private final Path pane = new Path();
+         private final RectF rect = new RectF();
++        private final RectF glass = new RectF();
+         private final String emoji;
+         private final String subtitle;
+-        private final RadialGradient[] lights = new RadialGradient[2];
++        private final float[] ox = new float[3];
++        private final float[] oy = new float[3];
++        private final float[] or = new float[3];
+         private final android.graphics.Matrix move = new android.graphics.Matrix();
++        private Shader[] solid;
++        private Shader[] soft;
++        private Shader frost, rim, streak;
++        private Shader grain;
++        private int built;
+ 
+         public Hero(Context context, String emoji, String subtitle) {
+             super(context);
+@@ -155,39 +164,106 @@ public final class DeatewViews {
+             text.setTextAlign(Paint.Align.CENTER);
+         }
+ 
++        private void build(float w, float h) {
++            final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++            final int key = (int) w * 31 + (int) h + first * 7 + second;
++            if (key == built) {
++                return;
++            }
++            built = key;
++            final int[] colors = {first, second, androidx.core.graphics.ColorUtils.blendARGB(first, 0xff37d8ff, 0.6f)};
++            solid = new Shader[3];
++            soft = new Shader[3];
++            for (int i = 0; i < 3; i++) {
++                // unit circles, placed with a matrix on every frame
++                solid[i] = new LinearGradient(-1, -1, 1, 1, androidx.core.graphics.ColorUtils.blendARGB(colors[i], 0xffffffff, 0.35f), colors[i], Shader.TileMode.CLAMP);
++                soft[i] = new RadialGradient(0, 0, 1, new int[]{alpha(colors[i], 0xb0), alpha(colors[i], 0x60), alpha(colors[i], 0)}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
++            }
++            glass.set(dp(14), dp(10), w - dp(14), h - dp(10));
++            frost = new LinearGradient(glass.left, glass.top, glass.right, glass.bottom, new int[]{0x38ffffff, 0x0cffffff, 0x1effffff}, null, Shader.TileMode.CLAMP);
++            rim = new LinearGradient(glass.left, glass.top, glass.right, glass.bottom, new int[]{0xe6ffffff, 0x18ffffff, 0x10ffffff, 0x88ffffff}, new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP);
++            streak = new LinearGradient(0, 0, dp(90), dp(30), new int[]{0, 0x26ffffff, 0, 0x14ffffff, 0}, new float[]{0f, 0.35f, 0.55f, 0.7f, 1f}, Shader.TileMode.CLAMP);
++            final int[] noise = new int[64 * 64];
++            final java.util.Random random = new java.util.Random(7);
++            for (int i = 0; i < noise.length; i++) {
++                noise[i] = (random.nextInt(18) << 24) | 0x00ffffff;
++            }
++            grain = new android.graphics.BitmapShader(android.graphics.Bitmap.createBitmap(noise, 64, 64, android.graphics.Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
++        }
++
++        private void orb(Canvas canvas, int i, Shader shader, float scale) {
++            move.setScale(or[i] * scale, or[i] * scale);
++            move.postTranslate(ox[i], oy[i]);
++            shader.setLocalMatrix(move);
++            paint.setShader(shader);
++            canvas.drawCircle(ox[i], oy[i], or[i] * scale, paint);
++        }
++
+         @Override
+         protected void onDraw(Canvas canvas) {
+             final float w = getWidth(), h = getHeight();
+-            final double time = SystemClock.uptimeMillis() / 1600.0;
+-            final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++            if (w <= 0 || h <= 0) {
++                return;
++            }
++            build(w, h);
++            final double time = SystemClock.uptimeMillis() / 2200.0;
++            for (int i = 0; i < 3; i++) {
++                ox[i] = w * (i == 0 ? 0.1f : i == 1 ? 0.9f : 0.68f) + (float) Math.sin(time + i * 2.1) * dp(22);
++                oy[i] = h * (i == 0 ? 0.3f : i == 1 ? 0.72f : 0.12f) + (float) Math.cos(time * 0.8 + i) * dp(12);
++                or[i] = h * (i == 2 ? 0.17f : 0.34f);
++            }
+             rect.set(0, 0, w, h);
+             clip.rewind();
+-            clip.addRoundRect(rect, dp(22), dp(22), Path.Direction.CW);
++            clip.addRoundRect(rect, dp(24), dp(24), Path.Direction.CW);
+             canvas.save();
+             canvas.clipPath(clip);
+-            canvas.drawColor(0xff100b1f);
+-            for (int i = 0; i < 2; i++) {
+-                final float x = w * (i == 0 ? 0.2f : 0.8f) + (float) Math.sin(time + i * 3) * dp(36);
+-                final float y = h * 0.5f + (float) Math.cos(time * 0.8 + i) * dp(30);
+-                if (lights[i] == null) {
+-                    lights[i] = new RadialGradient(0, 0, dp(120), alpha(i == 0 ? first : second, 0x99), 0, Shader.TileMode.CLAMP);
+-                }
+-                move.setTranslate(x, y);
+-                lights[i].setLocalMatrix(move);
+-                paint.setShader(lights[i]);
+-                canvas.drawRect(rect, paint);
++            canvas.drawColor(0xff0c0918);
++            paint.setStyle(Paint.Style.FILL);
++            for (int i = 0; i < 3; i++) {
++                orb(canvas, i, solid[i], 1f);
+             }
++            // under the glass the orbs are blurred and slightly magnified
++            pane.rewind();
++            pane.addRoundRect(glass, dp(20), dp(20), Path.Direction.CW);
++            canvas.save();
++            canvas.clipPath(pane);
++            canvas.drawColor(0xff151026);
++            for (int i = 0; i < 3; i++) {
++                orb(canvas, i, soft[i], 1.9f);
++            }
++            paint.setShader(frost);
++            canvas.drawRect(glass, paint);
++            paint.setShader(grain);
++            canvas.drawRect(glass, paint);
++            final float slide = (float) (SystemClock.uptimeMillis() % 6000) / 6000f * (w + dp(180)) - dp(120);
++            move.setTranslate(slide, 0);
++            streak.setLocalMatrix(move);
++            paint.setShader(streak);
++            canvas.drawRect(glass, paint);
++            canvas.restore();
++            // the bevel catches the light on the top left and bottom right
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(1.4f));
++            paint.setShader(rim);
++            canvas.drawPath(pane, paint);
+             paint.setShader(null);
+-            text.setTextSize(dp(46));
+-            text.setColor(0xffffffff);
+-            canvas.drawText(emoji, w / 2, h * 0.52f + (float) Math.sin(time * 1.7) * dp(5), text);
++            paint.setStyle(Paint.Style.FILL);
++
++            final float size = Math.min(dp(56), h * 0.46f);
++            final float cy = h * 0.42f + (float) Math.sin(time * 2.4) * dp(2);
++            paint.setColor(0x01000000);
++            paint.setShadowLayer(dp(10), 0, dp(5), 0x99000000);
++            canvas.drawRoundRect(w / 2 - size * 0.4f, cy - size * 0.35f, w / 2 + size * 0.4f, cy + size * 0.45f, size * 0.25f, size * 0.25f, paint);
++            paint.clearShadowLayer();
++            DeatewArt.draw(canvas, emoji, w / 2, cy, size);
+             text.setTextSize(dp(13));
+-            text.setColor(0xddffffff);
++            text.setColor(0xeeffffff);
++            text.setShadowLayer(dp(3), 0, dp(1), 0x99000000);
+             String line = subtitle;
+-            while (line.length() > 4 && text.measureText(line) > w - dp(24)) {
++            while (line.length() > 4 && text.measureText(line) > w - dp(48)) {
+                 line = line.substring(0, line.length() - 2) + "…";
+             }
+-            canvas.drawText(line, w / 2, h - dp(18), text);
++            canvas.drawText(line, w / 2, h - dp(20), text);
+             canvas.restore();
+             // power saving and weak phones get a still picture
+             if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+@@ -335,111 +411,4 @@ public final class DeatewViews {
+             }
+         }
+     }
+-
+-    /** A small phone chat drawn in the current neon color. */
+-    static final class ChatPreview extends View {
+-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+-        private final Path path = new Path();
+-        private final boolean snow;
+-        private final boolean lights;
+-
+-        ChatPreview(Context context, boolean snow, boolean lights) {
+-            super(context);
+-            this.snow = snow;
+-            this.lights = lights;
+-        }
+-
+-        private void bubble(Canvas canvas, float left, float top, float right, float bottom, int color, int glow) {
+-            path.rewind();
+-            path.addRoundRect(new RectF(left, top, right, bottom), dp(18), dp(18), Path.Direction.CW);
+-            paint.setStyle(Paint.Style.FILL);
+-            paint.setColor(0xff171325);
+-            canvas.drawPath(path, paint);
+-            NeonDesign.outline(canvas, path, color, glow);
+-            // two lines of "text"
+-            paint.setColor(0x55ffffff);
+-            canvas.drawRoundRect(left + dp(14), top + dp(13), right - dp(30), top + dp(19), dp(3), dp(3), paint);
+-            canvas.drawRoundRect(left + dp(14), top + dp(27), left + (right - left) * 0.55f, top + dp(33), dp(3), dp(3), paint);
+-        }
+-
+-        private android.graphics.Bitmap bubbles;
+-
+-        @Override
+-        protected void onDraw(Canvas canvas) {
+-            final long now = SystemClock.uptimeMillis();
+-            final float w = getWidth();
+-            if (getWidth() <= 0 || getHeight() <= 0) {
+-                return;
+-            }
+-            if (bubbles == null || bubbles.getWidth() != getWidth()) {
+-                bubbles = android.graphics.Bitmap.createBitmap(getWidth(), getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+-                final Canvas picture = new Canvas(bubbles);
+-                picture.drawColor(0xff07060d);
+-                bubble(picture, dp(14), dp(20), w * 0.68f, dp(66), NeonDesign.color(true), 255);
+-                bubble(picture, w * 0.34f, dp(80), w - dp(14), dp(126), NeonDesign.color(false), 255);
+-                bubble(picture, dp(14), dp(140), w - dp(14), dp(186), NeonDesign.color(true), 255);
+-            }
+-            canvas.drawBitmap(bubbles, 0, 0, null);
+-            paint.setStyle(Paint.Style.FILL);
+-            if (snow) {
+-                paint.setColor(0xccffffff);
+-                for (int i = 0; i < 34; i++) {
+-                    final float x = (i * 97 % 101) / 101f * w + (float) Math.sin(now / 900.0 + i) * dp(6);
+-                    final float y = (now / (18f + i % 7 * 4) + i * dp(23)) % getHeight();
+-                    canvas.drawCircle(x, y, dp(1 + i % 3 * 0.6f), paint);
+-                }
+-            }
+-            if (lights) {
+-                final int[] colors = {0xffff4d6d, 0xffffd166, 0xff06d6a0, 0xff4cc9f0, 0xffb46bff};
+-                for (int i = 0, x = dp(10); x < w; i++, x += dp(22)) {
+-                    paint.setColor(alpha(colors[i % colors.length], (i + now / 500) % 3 == 0 ? 90 : 255));
+-                    canvas.drawCircle(x, dp(6) + i % 2 * dp(2), dp(3), paint);
+-                }
+-            }
+-            if (snow || lights) {
+-                postInvalidateDelayed(40);
+-            }
+-        }
+-    }
+-
+-    /** The bottom bar as it will look; tabs glide to their new places. */
+-    static final class TabsPreview extends View {
+-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+-        private final String[] from;
+-        private final String[] to;
+-        private final long start = SystemClock.uptimeMillis();
+-
+-        TabsPreview(Context context, String[] from, String[] to) {
+-            super(context);
+-            this.from = from;
+-            this.to = to;
+-        }
+-
+-        @Override
+-        protected void onDraw(Canvas canvas) {
+-            final float t = ease(start, 420);
+-            paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+-            canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(22), dp(22), paint);
+-            final float step = getWidth() / (float) to.length;
+-            paint.setColor(alpha(NeonDesign.color(true), 0x44));
+-            canvas.drawRoundRect(dp(6), dp(6), step - dp(6), getHeight() - dp(6), dp(18), dp(18), paint);
+-            paint.setTextAlign(Paint.Align.CENTER);
+-            paint.setTextSize(dp(24));
+-            paint.setColor(0xffffffff);
+-            for (int i = 0; i < to.length; i++) {
+-                int old = i;
+-                for (int j = 0; j < from.length; j++) {
+-                    if (from[j].equals(to[i])) {
+-                        old = j;
+-                        break;
+-                    }
+-                }
+-                final float x = step * (old + (i - old) * t) + step / 2;
+-                canvas.drawText(to[i], x, getHeight() / 2f + dp(8), paint);
+-            }
+-            if (t < 1f) {
+-                invalidate();
+-            }
+-        }
+-    }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java
+index 6efd0308a..3a5a0ff38 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGuide.java
+@@ -2,118 +2,583 @@ package com.exteragram.messenger.utils.system;
+ 
+ import static org.telegram.messenger.AndroidUtilities.dp;
+ 
++import android.animation.ValueAnimator;
++import android.annotation.SuppressLint;
+ import android.app.Activity;
+ import android.app.Dialog;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.PorterDuff;
++import android.graphics.PorterDuffXfermode;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.graphics.drawable.ColorDrawable;
++import android.graphics.drawable.Drawable;
+ import android.graphics.drawable.GradientDrawable;
++import android.os.SystemClock;
+ import android.view.Gravity;
++import android.view.KeyEvent;
++import android.view.MotionEvent;
+ import android.view.View;
+-import android.view.animation.OvershootInterpolator;
++import android.view.Window;
++import android.view.WindowManager;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
++import androidx.core.graphics.ColorUtils;
++
++import com.exteragram.messenger.preferences.DeatewPreferencesActivity;
++import com.exteragram.messenger.tools.DeatewArt;
+ import com.exteragram.messenger.utils.ui.NeonDesign;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.R;
++import org.telegram.ui.ActionBar.BaseFragment;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Components.CubicBezierInterpolator;
+ import org.telegram.ui.Components.LayoutHelper;
++import org.telegram.ui.LaunchActivity;
++
++import java.util.ArrayList;
++import java.util.List;
+ 
+-/** A short full screen tour: four pages, can be skipped, and opened again from the settings. */
++/**
++ * Coach marks over the real DeatewGram settings: the screen is dimmed, the button being explained
++ * stays fully lit, and a message bubble points at it.
++ */
+ public final class DeatewGuide {
+ 
+-    private static final String[] PICTURES = {"💎", "🧭", "👻", "🎨"};
+-    private static final int[] TITLES = {R.string.DeatewGuide1, R.string.DeatewGuide2, R.string.DeatewGuide3, R.string.DeatewGuide4};
+-    private static final int[] TEXTS = {R.string.DeatewGuide1Text, R.string.DeatewGuide2Text, R.string.DeatewGuide3Text, R.string.DeatewGuide4Text};
++    private static final class Step {
++        final String target;
++        final String icon;
++        final int title;
++        /** body|bullet|bullet... */
++        final int text;
+ 
+-    private DeatewGuide() {
++        Step(String target, String icon, int title, int text) {
++            this.target = target;
++            this.icon = icon;
++            this.title = title;
++            this.text = text;
++        }
+     }
+ 
+-    private static TextView text(Activity activity, int size, int color) {
+-        final TextView view = new TextView(activity);
+-        view.setTextSize(size);
+-        view.setTextColor(color);
+-        view.setGravity(Gravity.CENTER);
+-        return view;
++    private static final Step[] STEPS = {
++            new Step(null, "✨", R.string.DeatewTourWelcome, R.string.DeatewTourWelcomeText),
++            new Step("tiles", "🗂", R.string.DeatewTourSections, R.string.DeatewTourSectionsText),
++            new Step("CHATS", "💬", R.string.DeatewTourChats, R.string.DeatewTourChatsText),
++            new Step("LOOK", "🎨", R.string.DeatewTourLook, R.string.DeatewTourLookText),
++            new Step("PRIVACY", "👻", R.string.DeatewTourPrivacy, R.string.DeatewTourPrivacyText),
++            new Step("SYSTEM", "⚙️", R.string.DeatewTourSystem, R.string.DeatewTourSystemText),
++            new Step("PLUGINS", "🧩", R.string.DeatewTourPlugins, R.string.DeatewTourPluginsText),
++            new Step("search", "✨", R.string.DeatewTourSearch, R.string.DeatewTourSearchText),
++            new Step("sort", "🎛", R.string.DeatewTourSort, R.string.DeatewTourSortText),
++            new Step("preset", "🚀", R.string.DeatewTourPreset, R.string.DeatewTourPresetText),
++            new Step("backup", "📤", R.string.DeatewTourBackup, R.string.DeatewTourBackupText),
++            new Step("guide", "✅", R.string.DeatewTourDone, R.string.DeatewTourDoneText),
++    };
++
++    private DeatewGuide() {
+     }
+ 
++    /** Opens the DeatewGram settings if needed and starts the tour over them. */
+     public static void show(Activity activity) {
+-        final Dialog dialog = new Dialog(activity, android.R.style.Theme_Black_NoTitleBar);
+-        final LinearLayout root = new LinearLayout(activity);
+-        root.setOrientation(LinearLayout.VERTICAL);
+-        root.setGravity(Gravity.CENTER_HORIZONTAL);
+-        root.setPadding(dp(28), dp(48), dp(28), dp(28));
+-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF1B0B33, 0xFF07060D, 0xFF06202B}));
+-
+-        final TextView skip = text(activity, 15, 0x99FFFFFF);
+-        skip.setGravity(Gravity.RIGHT);
+-        skip.setPadding(dp(8), dp(8), 0, dp(8));
+-        skip.setText(LocaleController.getString(R.string.DeatewGuideSkip));
+-        skip.setOnClickListener(v -> dialog.dismiss());
+-        root.addView(skip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+-
+-        final LinearLayout page = new LinearLayout(activity);
+-        page.setOrientation(LinearLayout.VERTICAL);
+-        page.setGravity(Gravity.CENTER);
+-        final TextView picture = text(activity, 64, 0xFFFFFFFF);
+-        final GradientDrawable circle = new GradientDrawable();
+-        circle.setShape(GradientDrawable.OVAL);
+-        circle.setColor(0x22FFFFFF);
+-        circle.setStroke(dp(2), NeonDesign.color(true));
+-        picture.setBackground(circle);
+-        final TextView title = text(activity, 24, 0xFFFFFFFF);
+-        title.setTypeface(AndroidUtilities.bold());
+-        final TextView body = text(activity, 16, 0xCCFFFFFF);
+-        body.setLineSpacing(dp(4), 1f);
+-        page.addView(picture, LayoutHelper.createLinear(150, 150));
+-        page.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 32f, 0f, 12f));
+-        page.addView(body, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+-        root.addView(page, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
+-
+-        final TextView dots = text(activity, 18, NeonDesign.color(false));
+-        root.addView(dots, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 16f));
+-
+-        final TextView next = text(activity, 16, 0xFFFFFFFF);
+-        next.setTypeface(AndroidUtilities.bold());
+-        next.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
+-        final GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
+-        gradient.setCornerRadius(dp(16));
+-        next.setBackground(gradient);
+-        root.addView(next, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+-
+-        final int[] index = {0};
+-        final Runnable bind = () -> {
+-            final int i = index[0];
+-            picture.setText(PICTURES[i]);
+-            title.setText(LocaleController.getString(TITLES[i]));
+-            body.setText(LocaleController.getString(TEXTS[i]));
+-            final StringBuilder marks = new StringBuilder();
+-            for (int d = 0; d < TITLES.length; d++) {
+-                marks.append(d == i ? "●  " : "○  ");
+-            }
+-            dots.setText(marks.toString().trim());
+-            next.setText(LocaleController.getString(i == TITLES.length - 1 ? R.string.DeatewGuideStart : R.string.DeatewGuideNext));
+-            page.setAlpha(0f);
+-            page.setTranslationX(dp(60));
+-            page.animate().alpha(1f).translationX(0).setDuration(350).start();
+-            picture.setScaleX(0.6f);
+-            picture.setScaleY(0.6f);
+-            picture.animate().scaleX(1f).scaleY(1f).setInterpolator(new OvershootInterpolator(2f)).setDuration(500).start();
+-        };
+-        next.setOnClickListener((View v) -> {
+-            if (index[0] == TITLES.length - 1) {
+-                dialog.dismiss();
+-                return;
+-            }
+-            index[0]++;
+-            bind.run();
+-        });
+-        bind.run();
+-        dialog.setContentView(root);
++        final BaseFragment last = LaunchActivity.getSafeLastFragment();
++        if (last == null) {
++            return;
++        }
++        if (last instanceof DeatewPreferencesActivity) {
++            start(activity, (DeatewPreferencesActivity) last);
++            return;
++        }
++        final DeatewPreferencesActivity settings = new DeatewPreferencesActivity();
++        last.presentFragment(settings);
++        // wait for the opening transition, positions are read from the screen
++        AndroidUtilities.runOnUIThread(() -> start(activity, settings), 750);
++    }
++
++    private static void start(Activity activity, DeatewPreferencesActivity settings) {
++        if (activity.isFinishing() || settings.getParentActivity() == null) {
++            return;
++        }
+         try {
+-            dialog.show();
++            new Tour(activity, settings).open();
+         } catch (Exception e) {
+             FileLog.e(e);
+         }
+     }
++
++    private static String s(int id) {
++        return LocaleController.getString(id);
++    }
++
++    private static final class Tour {
++        private final Activity activity;
++        private final DeatewPreferencesActivity settings;
++        private final Dialog dialog;
++        private final Overlay overlay;
++        private final ArrayList<Step> steps = new ArrayList<>();
++        private int index;
++        private int generation;
++
++        Tour(Activity activity, DeatewPreferencesActivity settings) {
++            this.activity = activity;
++            this.settings = settings;
++            for (Step step : STEPS) {
++                // plugins are missing in some builds
++                if (!"PLUGINS".equals(step.target) || !settings.guideViews(step.target).isEmpty()
++                        || com.exteragram.messenger.plugins.PluginsController.isPluginEngineSupported()) {
++                    steps.add(step);
++                }
++            }
++            dialog = new Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar);
++            overlay = new Overlay(activity, this);
++        }
++
++        void open() {
++            dialog.setContentView(overlay);
++            final Window window = dialog.getWindow();
++            if (window != null) {
++                window.setBackgroundDrawable(new ColorDrawable(0));
++                window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
++                window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
++                window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
++            }
++            dialog.setOnKeyListener((d, code, event) -> {
++                if (code == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
++                    if (index > 0) {
++                        go(index - 1);
++                    } else {
++                        close();
++                    }
++                    return true;
++                }
++                return code == KeyEvent.KEYCODE_BACK;
++            });
++            dialog.show();
++            overlay.setAlpha(0f);
++            overlay.animate().alpha(1f).setDuration(320).start();
++            go(0);
++        }
++
++        void close() {
++            generation++;
++            overlay.animate().alpha(0f).setDuration(220).withEndAction(() -> {
++                try {
++                    dialog.dismiss();
++                } catch (Exception e) {
++                    FileLog.e(e);
++                }
++            }).start();
++        }
++
++        void next() {
++            if (index >= steps.size() - 1) {
++                close();
++            } else {
++                go(index + 1);
++            }
++        }
++
++        void go(int to) {
++            index = to;
++            final int current = ++generation;
++            final Step step = steps.get(to);
++            overlay.hideCard();
++            if (step.target != null) {
++                settings.guideScroll(step.target);
++            }
++            // the list needs a layout pass after scrolling
++            AndroidUtilities.runOnUIThread(() -> {
++                if (current == generation && dialog.isShowing()) {
++                    overlay.bind(step, to, steps.size(), targets(step.target));
++                }
++            }, 170);
++        }
++
++        /** Places of the highlighted views in the overlay. */
++        private ArrayList<RectF> targets(String target) {
++            final ArrayList<RectF> result = new ArrayList<>();
++            if (target == null) {
++                return result;
++            }
++            final int[] base = new int[2];
++            overlay.getLocationOnScreen(base);
++            final int[] at = new int[2];
++            final List<View> views = settings.guideViews(target);
++            for (View view : views) {
++                if (view == null || !view.isAttachedToWindow() || view.getWidth() == 0) {
++                    continue;
++                }
++                view.getLocationOnScreen(at);
++                result.add(new RectF(at[0] - base[0], at[1] - base[1], at[0] - base[0] + view.getWidth(), at[1] - base[1] + view.getHeight()));
++            }
++            return result;
++        }
++    }
++
++    /** The bubble of the message, with a tail towards the highlighted place. */
++    private static final class Bubble extends Drawable {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path path = new Path();
++        private final Path tail = new Path();
++        float tailX;
++        /** -1 tail on top, 1 at the bottom, 0 none. */
++        int side;
++
++        @Override
++        public void draw(Canvas canvas) {
++            final float l = getBounds().left, t = getBounds().top + dp(10), r = getBounds().right, b = getBounds().bottom - dp(10);
++            path.rewind();
++            path.addRoundRect(l, t, r, b, dp(22), dp(22), Path.Direction.CW);
++            if (side != 0) {
++                final float x = Math.max(l + dp(32), Math.min(r - dp(32), tailX));
++                final float y = side < 0 ? t : b;
++                tail.rewind();
++                tail.moveTo(x - dp(12), y);
++                tail.quadTo(x - dp(2), y + side * dp(2), x, y + side * dp(10));
++                tail.quadTo(x + dp(2), y + side * dp(2), x + dp(12), y);
++                tail.close();
++                path.op(tail, Path.Op.UNION);
++            }
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(0xff000000 | Theme.getColor(Theme.key_dialogBackground));
++            canvas.drawPath(path, paint);
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(1.5f));
++            paint.setShader(new LinearGradient(l, t, r, b, NeonDesign.color(true), NeonDesign.color(false), Shader.TileMode.CLAMP));
++            canvas.drawPath(path, paint);
++            paint.setShader(null);
++        }
++
++        @Override
++        public boolean getPadding(android.graphics.Rect padding) {
++            padding.set(dp(18), dp(26), dp(18), dp(24));
++            return true;
++        }
++
++        @Override
++        public void setAlpha(int alpha) {
++        }
++
++        @Override
++        public void setColorFilter(ColorFilter filter) {
++        }
++
++        @Override
++        public int getOpacity() {
++            return PixelFormat.TRANSLUCENT;
++        }
++    }
++
++    @SuppressLint("ViewConstructor")
++    private static final class Overlay extends FrameLayout {
++        private final Tour tour;
++        private final Paint dim = new Paint();
++        private final Paint clear = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Bubble bubble = new Bubble();
++        private final LinearLayout card;
++        private final ImageView icon;
++        private final TextView counter;
++        private final TextView title;
++        private final TextView body;
++        private final LinearLayout bullets;
++        private final View progress;
++        private final TextView back;
++        private final TextView next;
++        private final ArrayList<RectF> from = new ArrayList<>();
++        private final ArrayList<RectF> to = new ArrayList<>();
++        private final ArrayList<RectF> drawn = new ArrayList<>();
++        private String target;
++        private float morph = 1f;
++        private float progressShown;
++        private float progressTarget;
++        private ValueAnimator animator;
++
++        Overlay(Context context, Tour tour) {
++            super(context);
++            this.tour = tour;
++            setWillNotDraw(false);
++            dim.setColor(0xbd05030b);
++            clear.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
++
++            final int text = Theme.getColor(Theme.key_dialogTextBlack);
++            card = new LinearLayout(context);
++            card.setOrientation(LinearLayout.VERTICAL);
++            card.setBackground(bubble);
++            card.setClickable(true);
++            card.setElevation(0);
++            card.setVisibility(INVISIBLE);
++
++            final LinearLayout header = new LinearLayout(context);
++            header.setGravity(Gravity.CENTER_VERTICAL);
++            icon = new ImageView(context);
++            header.addView(icon, LayoutHelper.createLinear(40, 40));
++            final LinearLayout names = new LinearLayout(context);
++            names.setOrientation(LinearLayout.VERTICAL);
++            final TextView name = label(14, NeonDesign.color(true), true);
++            name.setText("DeatewGram");
++            names.addView(name);
++            counter = label(12, ColorUtils.setAlphaComponent(text, 0x88), false);
++            names.addView(counter);
++            header.addView(names, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 10, 0, 0, 0));
++            final TextView skip = label(13, ColorUtils.setAlphaComponent(text, 0x99), false);
++            skip.setText(s(R.string.DeatewGuideSkip));
++            skip.setPadding(dp(10), dp(8), 0, dp(8));
++            skip.setOnClickListener(v -> tour.close());
++            header.addView(skip);
++            card.addView(header);
++
++            title = label(19, text, true);
++            card.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 12f, 0f, 4f));
++            body = label(15, ColorUtils.setAlphaComponent(text, 0xdd), false);
++            body.setLineSpacing(dp(2), 1f);
++            card.addView(body);
++            bullets = new LinearLayout(context);
++            bullets.setOrientation(LinearLayout.VERTICAL);
++            card.addView(bullets, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f));
++
++            progress = new View(context) {
++                private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++
++                @Override
++                protected void onDraw(Canvas canvas) {
++                    final float h = getHeight();
++                    paint.setShader(null);
++                    paint.setColor(0x33888888);
++                    canvas.drawRoundRect(0, 0, getWidth(), h, h / 2, h / 2, paint);
++                    paint.setShader(new LinearGradient(0, 0, getWidth(), 0, NeonDesign.color(true), NeonDesign.color(false), Shader.TileMode.CLAMP));
++                    canvas.drawRoundRect(0, 0, getWidth() * progressShown, h, h / 2, h / 2, paint);
++                    if (Math.abs(progressTarget - progressShown) > 0.002f) {
++                        progressShown += (progressTarget - progressShown) * 0.16f;
++                        postInvalidateOnAnimation();
++                    }
++                }
++            };
++            card.addView(progress, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 4, 0f, 14f, 0f, 12f));
++
++            final LinearLayout buttons = new LinearLayout(context);
++            back = label(14, text, true);
++            back.setText(s(R.string.DeatewGuideBack));
++            back.setGravity(Gravity.CENTER);
++            final GradientDrawable outline = new GradientDrawable();
++            outline.setCornerRadius(dp(14));
++            outline.setStroke(dp(1), 0x55888888);
++            back.setBackground(outline);
++            back.setOnClickListener(v -> tour.go(tour.index - 1));
++            buttons.addView(back, LayoutHelper.createLinear(0, 44, 1f, 0, 0, 10, 0));
++            next = label(14, 0xffffffff, true);
++            next.setGravity(Gravity.CENTER);
++            next.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
++            final GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
++            gradient.setCornerRadius(dp(14));
++            next.setBackground(gradient);
++            next.setOnClickListener(v -> tour.next());
++            buttons.addView(next, LayoutHelper.createLinear(0, 44, 1.6f, 0, 0, 0, 0));
++            card.addView(buttons);
++
++            addView(card, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.TOP));
++        }
++
++        private TextView label(int size, int color, boolean bold) {
++            final TextView view = new TextView(getContext());
++            view.setTextSize(size);
++            view.setTextColor(color);
++            if (bold) {
++                view.setTypeface(AndroidUtilities.bold());
++            }
++            return view;
++        }
++
++        void hideCard() {
++            card.animate().cancel();
++            card.animate().alpha(0f).scaleX(0.96f).scaleY(0.96f).setDuration(150).start();
++        }
++
++        void bind(Step step, int number, int total, ArrayList<RectF> targets) {
++            target = step.target;
++            // the light glides from where it was
++            final ArrayList<RectF> start = new ArrayList<>(drawn);
++            from.clear();
++            to.clear();
++            final float cx = getWidth() / 2f, cy = getHeight() / 2f;
++            final RectF previous = union(start);
++            for (RectF rect : targets) {
++                from.add(previous != null ? new RectF(previous) : new RectF(rect.centerX(), rect.centerY(), rect.centerX(), rect.centerY()));
++                to.add(rect);
++            }
++            if (targets.isEmpty() && previous != null) {
++                from.add(previous);
++                to.add(new RectF(cx, cy, cx, cy));
++            }
++            if (animator != null) {
++                animator.cancel();
++            }
++            morph = 0f;
++            animator = ValueAnimator.ofFloat(0f, 1f);
++            animator.setDuration(460);
++            animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
++            animator.addUpdateListener(a -> {
++                morph = (float) a.getAnimatedValue();
++                invalidate();
++            });
++            animator.start();
++
++            final String[] parts = s(step.text).split("\\|");
++            icon.setImageDrawable(DeatewArt.icon(step.icon, dp(40)));
++            counter.setText(String.format(s(R.string.DeatewGuideCounter), number + 1, total));
++            title.setText(s(step.title));
++            body.setText(parts[0]);
++            bullets.removeAllViews();
++            for (int i = 1; i < parts.length; i++) {
++                final TextView line = label(14, Theme.getColor(Theme.key_dialogTextBlack), false);
++                line.setText(parts[i]);
++                final GradientDrawable dot = new GradientDrawable();
++                dot.setShape(GradientDrawable.OVAL);
++                dot.setColor(NeonDesign.color(i % 2 == 1));
++                dot.setSize(dp(7), dp(7));
++                line.setCompoundDrawablesWithIntrinsicBounds(dot, null, null, null);
++                line.setCompoundDrawablePadding(dp(10));
++                bullets.addView(line, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 2f, 0f, 2f));
++            }
++            progressTarget = (number + 1f) / total;
++            progress.invalidate();
++            back.setVisibility(number == 0 ? GONE : VISIBLE);
++            next.setText(s(number == total - 1 ? R.string.DeatewGuideStart : R.string.DeatewGuideNext));
++            place(targets);
++        }
++
++        /** Puts the message under or over the highlighted place, wherever there is more room. */
++        private void place(ArrayList<RectF> targets) {
++            final int margin = dp(14);
++            final int width = Math.min(getWidth() - margin * 2, dp(420));
++            card.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
++            final int height = card.getMeasuredHeight();
++            final int top = AndroidUtilities.statusBarHeight + dp(4);
++            final int bottom = getHeight() - Math.max(AndroidUtilities.navigationBarHeight, dp(24)) - dp(4);
++            final RectF all = union(targets);
++            float y;
++            float pivot = height / 2f;
++            bubble.side = 0;
++            if (all == null) {
++                y = (getHeight() - height) / 2f;
++            } else if (bottom - all.bottom >= all.top - top) {
++                y = all.bottom + dp(2);
++                bubble.side = -1;
++                pivot = 0;
++            } else {
++                y = all.top - height - dp(2);
++                bubble.side = 1;
++                pivot = height;
++            }
++            final float wanted = y;
++            y = Math.max(top, Math.min(bottom - height, y));
++            if (Math.abs(wanted - y) > dp(6)) {
++                bubble.side = 0; // no room: the message lies over the edge of the target without a tail
++            }
++            final LayoutParams params = (LayoutParams) card.getLayoutParams();
++            params.width = width;
++            params.leftMargin = (getWidth() - width) / 2;
++            params.topMargin = (int) y;
++            card.setLayoutParams(params);
++            if (all != null) {
++                bubble.tailX = all.centerX() - params.leftMargin;
++            }
++            card.setPivotX(all == null ? width / 2f : bubble.tailX);
++            card.setPivotY(pivot);
++            card.invalidate();
++            card.setVisibility(VISIBLE);
++            card.animate().cancel();
++            card.setAlpha(0f);
++            card.setScaleX(0.92f);
++            card.setScaleY(0.92f);
++            card.setTranslationY(bubble.side < 0 ? dp(14) : -dp(14));
++            card.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setStartDelay(90).setDuration(360)
++                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
++        }
++
++        private static RectF union(ArrayList<RectF> rects) {
++            RectF all = null;
++            for (RectF rect : rects) {
++                if (all == null) {
++                    all = new RectF(rect);
++                } else {
++                    all.union(rect);
++                }
++            }
++            return all;
++        }
++
++        private float radius(RectF rect) {
++            if ("search".equals(target) || "sort".equals(target)) {
++                return Math.min(rect.width(), rect.height()) / 2f;
++            }
++            return Math.min(dp("preset".equals(target) || "backup".equals(target) || "guide".equals(target) ? 14 : 18), rect.height() / 2f);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            drawn.clear();
++            for (int i = 0; i < to.size(); i++) {
++                final RectF a = from.get(i), b = to.get(i);
++                final RectF now = new RectF(AndroidUtilities.lerp(a.left, b.left, morph), AndroidUtilities.lerp(a.top, b.top, morph),
++                        AndroidUtilities.lerp(a.right, b.right, morph), AndroidUtilities.lerp(a.bottom, b.bottom, morph));
++                if (now.width() > 1 && now.height() > 1) {
++                    drawn.add(now);
++                }
++            }
++            final int layer = canvas.saveLayer(0, 0, getWidth(), getHeight(), null);
++            canvas.drawRect(0, 0, getWidth(), getHeight(), dim);
++            for (RectF rect : drawn) {
++                canvas.drawRoundRect(rect, radius(rect), radius(rect), clear);
++            }
++            canvas.restoreToCount(layer);
++
++            final float pulse = (SystemClock.uptimeMillis() % 1500) / 1500f;
++            final int color = NeonDesign.color(true);
++            glow.setStyle(Paint.Style.STROKE);
++            for (RectF rect : drawn) {
++                final float r = radius(rect);
++                for (int k = 3; k >= 1; k--) { // soft halo outside the button
++                    glow.setStrokeWidth(dp(2.5f) * k);
++                    glow.setColor(ColorUtils.setAlphaComponent(color, 36));
++                    canvas.drawRoundRect(rect, r, r, glow);
++                }
++                glow.setStrokeWidth(dp(2));
++                glow.setColor(color);
++                canvas.drawRoundRect(rect, r, r, glow);
++                final float spread = dp(10) * pulse;
++                glow.setColor(ColorUtils.setAlphaComponent(color, (int) (150 * (1f - pulse))));
++                canvas.drawRoundRect(rect.left - spread, rect.top - spread, rect.right + spread, rect.bottom + spread, r + spread, r + spread, glow);
++            }
++            if (!drawn.isEmpty()) {
++                postInvalidateOnAnimation();
++            }
++        }
++
++        @Override
++        @SuppressLint("ClickableViewAccessibility")
++        public boolean onTouchEvent(MotionEvent event) {
++            // nothing reaches the settings below; a tap on the lit button goes on
++            if (event.getActionMasked() == MotionEvent.ACTION_UP && morph > 0.9f && card.getAlpha() > 0.9f) {
++                for (RectF rect : drawn) {
++                    if (rect.contains(event.getX(), event.getY())) {
++                        tour.next();
++                        break;
++                    }
++                }
++            }
++            return true;
++        }
++    }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+index 16e2bce38..fd4203e71 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+@@ -53,27 +53,60 @@ public final class DeatewHolidayEffect {
+         if (type == 0) {
+             return false;
+         }
++        particles(canvas, type, view.getMeasuredWidth(), view.getMeasuredHeight());
++        view.postInvalidateDelayed(33);
++        return true;
++    }
++
++    /** New Year snow regardless of the date, for the preview. */
++    public static void snow(Canvas canvas, float width, float height) {
++        particles(canvas, 1, width, height);
++    }
++
++    /** Three depths: far ones small, slow and faint, near ones large with a visible shape. */
++    private static void particles(Canvas canvas, int type, float width, float height) {
+         final float time = (SystemClock.elapsedRealtime() % 600_000) / 1000f;
+-        final int width = view.getMeasuredWidth();
+-        final int height = view.getMeasuredHeight();
+-        for (int i = 0; i < COUNT; i++) {
+-            final float fall = (time * (0.12f + 0.03f * (i % 4)) + i * 0.137f) % 1f;
+-            final float x = ((i * 0.618f) % 1f) * width + (float) Math.sin(time + i) * AndroidUtilities.dp(6);
++        final int count = Math.max(COUNT, (int) (COUNT * height / AndroidUtilities.dp(160)));
++        final int color = type == 1 ? 0xFFFFFFFF : type == 2 ? 0xFFFF5C8A : type == 3 ? 0xFFFFA6C9 : 0xFFFF8A1F;
++        for (int i = 0; i < count; i++) {
++            final int depth = i % 3;
++            final float speed = (0.05f + 0.035f * depth) * AndroidUtilities.dp(160) / Math.max(1f, height);
++            final float fall = (time * speed + i * 0.137f) % 1f;
++            final float x = ((i * 0.618f) % 1f) * width + (float) Math.sin(time * 0.9f + i) * AndroidUtilities.dp(4 + depth * 3);
+             final float y = fall * height;
+-            final float size = AndroidUtilities.dp(2 + i % 3);
+-            paint.setColor(type == 1 ? 0xFFFFFFFF : type == 2 ? 0xFFFF5C8A : type == 3 ? 0xFFFFA6C9 : 0xFFFF8A1F);
+-            paint.setAlpha((int) (200 * (1f - fall)));
++            final float size = AndroidUtilities.dp(1.4f + depth * 1.5f);
++            final float fade = Math.min(1f, Math.min(fall * 8f, (1f - fall) * 3f));
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(color);
++            paint.setAlpha((int) ((100 + depth * 60) * fade));
++            if (depth == 0) {
++                canvas.drawCircle(x, y, size, paint);
++                continue;
++            }
++            canvas.save();
++            canvas.translate(x, y);
++            canvas.rotate((time * (20 + i % 5 * 8) + i * 47) % 360);
+             if (type == 2) {
+-                canvas.save();
+-                canvas.translate(x, y);
+                 canvas.scale(size * 1.4f, size * 1.4f);
+                 canvas.drawPath(heart, paint);
+-                canvas.restore();
+-            } else {
+-                canvas.drawCircle(x, y, size, paint);
++            } else if (type == 1) {
++                flake(canvas, size * 1.7f);
++            } else { // petals in spring, leaves in autumn
++                canvas.drawOval(-size * 0.7f, -size * 1.5f, size * 0.7f, size * 1.5f, paint);
+             }
++            canvas.restore();
++        }
++    }
++
++    private static void flake(Canvas canvas, float r) {
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(Math.max(1f, r / 6f));
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        for (int arm = 0; arm < 6; arm++) {
++            canvas.drawLine(0, 0, 0, -r, paint);
++            canvas.drawLine(0, -r * 0.55f, -r * 0.3f, -r * 0.82f, paint);
++            canvas.drawLine(0, -r * 0.55f, r * 0.3f, -r * 0.82f, paint);
++            canvas.rotate(60);
+         }
+-        view.postInvalidateDelayed(33);
+-        return true;
+     }
+ }
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 7f4500634..316589720 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Кнопка перевода снова переводит и видна с первого сообщения\n• Экспорт переписки есть в настройках\n• «Плагины» в меню чата открывают плагины</string>
++    <string name="DeatewWhatsNewText">• Строки в настройках больше не обрезаются при открытии\n• Новые значки, стеклянные баннеры и редактор неоновой темы\n• Вкладки нижней панели перетаскиваются пальцем\n• Новая гирлянда, снежинки и живые примеры сообщений\n• Новый гид по настройкам с подсветкой кнопок</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1891,7 +1891,7 @@
+     <string name="DeatewThemeBad">Это не тема DeatewGram</string>
+     <string name="DeatewTabs">Нижняя панель</string>
+     <string name="DeatewTabsCalls">Звонки вместо настроек</string>
+-    <string name="DeatewTabsOrder">Порядок: нажмите на вкладку, чтобы поднять её. «Чаты» всегда первые.</string>
++    <string name="DeatewTabsOrder">Зажмите вкладку и перетащите её на новое место. «Чаты» всегда первые.</string>
+     <string name="DeatewTabsRestart">Порядок применится после перезапуска.</string>
+     <string name="DeatewRestart">Перезапустить</string>
+     <string name="DeatewYear">Итоги года</string>
+@@ -1984,4 +1984,37 @@
+     <string name="DeatewChatExportSub">Сохраните историю чата в файл</string>
+     <string name="DeatewChatExportPick">Выбрать чат</string>
+     <string name="DeatewChatExportInfo">Откроется обычный экран экспорта с выбором формата и медиа. Секретные чаты не экспортируются.</string>
++    <string name="DeatewPreviewChat">Аня|в сети|Ты уже видел новый неон? Глаз не оторвать ✨|Ага, свечение выкрутил на максимум|А скинь свою тему, хочу такую же!|Держи QR-код, отсканируй в редакторе|Вы</string>
++    <string name="DeatewPreviewHoliday">Максим|печатает…|С наступающим! Ёлку уже нарядили? 🎄|Да! Гирлянда горит даже в мессенджере|Тогда 31-го собираемся у меня. Придёшь?|Конечно, с меня мандарины и торт 🍊|Вы</string>
++    <string name="DeatewThemeGlowNames">Нет|Мягкое|Яркое|Макс.</string>
++    <string name="DeatewThemeLineNames">Тонкая|Средняя|Толстая</string>
++    <string name="DeatewThemeBackgroundNames">Нет|Частицы|Волны</string>
++    <string name="DeatewThemeExchange">Обмен темами</string>
++    <string name="DeatewTabsCallsShort">Звонки</string>
++    <string name="DeatewGuideBack">Назад</string>
++    <string name="DeatewGuideCounter">Шаг %1$d из %2$d</string>
++    <string name="DeatewTourWelcome">Добро пожаловать!</string>
++    <string name="DeatewTourWelcomeText">За минуту покажу, где что лежит, прямо на настоящих настройках.|Подсвечено то, о чём идёт речь|Нажмите на подсветку или «Далее»</string>
++    <string name="DeatewTourSections">Разделы</string>
++    <string name="DeatewTourSectionsText">Все функции DeatewGram разложены по плиткам. Внутри каждой свой список настроек.</string>
++    <string name="DeatewTourChats">Чаты</string>
++    <string name="DeatewTourChatsText">Всё про переписку.|Меню сообщений и перевод|Архив и уведомления|Итоги года</string>
++    <string name="DeatewTourLook">Внешний вид</string>
++    <string name="DeatewTourLookText">Сделайте клиент своим.|Редактор неоновой темы|Нижняя панель и праздники|Вид плеера</string>
++    <string name="DeatewTourPrivacy">Приватность</string>
++    <string name="DeatewTourPrivacyText">То, что видно только вам.|Режим призрака|Удалённые сообщения и медиа|PIN-замок и статистика</string>
++    <string name="DeatewTourSystem">Система</string>
++    <string name="DeatewTourSystemText">Порядок и скорость.|Память, сеть и экономия трафика|Второе пространство аккаунтов|Отчёт об ошибке</string>
++    <string name="DeatewTourPlugins">Плагины</string>
++    <string name="DeatewTourPluginsText">Дополнительные возможности, которые можно ставить и отключать по желанию.</string>
++    <string name="DeatewTourSearch">Поиск настроек</string>
++    <string name="DeatewTourSearchText">Не помните, где переключатель? Нажмите на лупу и напишите пару букв.</string>
++    <string name="DeatewTourSort">Порядок разделов</string>
++    <string name="DeatewTourSortText">Разделы можно расставить по-своему.|Как задумано|Сначала часто открываемые|По алфавиту</string>
++    <string name="DeatewTourPreset">Быстрые пресеты</string>
++    <string name="DeatewTourPresetText">Один тап настраивает сразу несколько переключателей.|Обычный|Невидимка|Экономия трафика</string>
++    <string name="DeatewTourBackup">Резервная копия</string>
++    <string name="DeatewTourBackupText">Перенесите настройки на другой телефон.|Экспорт сохраняет их в файл|Импорт возвращает из файла</string>
++    <string name="DeatewTourDone">Готово!</string>
++    <string name="DeatewTourDoneText">Этот гид всегда можно открыть снова этой кнопкой. Приятного общения!</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 94889462b..03b239025 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• The translate button translates again and shows from the first message\n• Chat export is in the settings\n• “Plugins” in the chat menu opens plugins</string>
++    <string name="DeatewWhatsNewText">• Settings rows are no longer cut off when a screen opens\n• New icons, glass banners and neon theme editor\n• Drag the bottom bar tabs with a finger\n• New garland, snowflakes and lifelike sample messages\n• A new settings tour that lights up the buttons</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -1937,7 +1937,7 @@
+     <string name="DeatewThemeBad">This is not a DeatewGram theme</string>
+     <string name="DeatewTabs">Bottom bar</string>
+     <string name="DeatewTabsCalls">Calls instead of settings</string>
+-    <string name="DeatewTabsOrder">Order: tap a tab to move it up. Chats always come first.</string>
++    <string name="DeatewTabsOrder">Hold a tab and drag it to its new place. “Chats” always stays first.</string>
+     <string name="DeatewTabsRestart">The order applies after a restart.</string>
+     <string name="DeatewRestart">Restart</string>
+     <string name="DeatewYear">Year in review</string>
+@@ -2030,4 +2030,37 @@
+     <string name="DeatewChatExportSub">Save a chat to a file</string>
+     <string name="DeatewChatExportPick">Choose a chat</string>
+     <string name="DeatewChatExportInfo">The usual export screen opens, with format and media options. Secret chats are not exported.</string>
++    <string name="DeatewPreviewChat">Anna|online|Have you seen the new neon? Can’t look away ✨|Yep, turned the glow all the way up|Send me your theme, I want the same!|Here’s a QR code, scan it in the editor|You</string>
++    <string name="DeatewPreviewHoliday">Max|typing…|Happy holidays! Is your tree up yet? 🎄|Yes! Even my messenger has a garland|Then let’s meet at mine on the 31st. Coming?|Of course, I’ll bring tangerines and a cake 🍊|You</string>
++    <string name="DeatewThemeGlowNames">Off|Soft|Bright|Max</string>
++    <string name="DeatewThemeLineNames">Thin|Medium|Thick</string>
++    <string name="DeatewThemeBackgroundNames">Off|Particles|Waves</string>
++    <string name="DeatewThemeExchange">Theme sharing</string>
++    <string name="DeatewTabsCallsShort">Calls</string>
++    <string name="DeatewGuideBack">Back</string>
++    <string name="DeatewGuideCounter">Step %1$d of %2$d</string>
++    <string name="DeatewTourWelcome">Welcome!</string>
++    <string name="DeatewTourWelcomeText">A one minute tour right on the real settings.|The lit part is what the message is about|Tap the light or “Next”</string>
++    <string name="DeatewTourSections">Sections</string>
++    <string name="DeatewTourSectionsText">All DeatewGram features are sorted into tiles. Each one opens its own list.</string>
++    <string name="DeatewTourChats">Chats</string>
++    <string name="DeatewTourChatsText">Everything about messaging.|Message menu and translation|Archive and notifications|Year review</string>
++    <string name="DeatewTourLook">Look</string>
++    <string name="DeatewTourLookText">Make the app yours.|Neon theme editor|Bottom bar and holidays|Player style</string>
++    <string name="DeatewTourPrivacy">Privacy</string>
++    <string name="DeatewTourPrivacyText">What only you can see.|Ghost mode|Deleted messages and media|PIN lock and statistics</string>
++    <string name="DeatewTourSystem">System</string>
++    <string name="DeatewTourSystemText">Order and speed.|Storage, network and data saver|Second account space|Bug report</string>
++    <string name="DeatewTourPlugins">Plugins</string>
++    <string name="DeatewTourPluginsText">Extra features you can add and switch off as you like.</string>
++    <string name="DeatewTourSearch">Search settings</string>
++    <string name="DeatewTourSearchText">Can’t find a switch? Tap the magnifier and type a few letters.</string>
++    <string name="DeatewTourSort">Section order</string>
++    <string name="DeatewTourSortText">Arrange the sections your way.|Default|Most used first|Alphabetical</string>
++    <string name="DeatewTourPreset">Quick presets</string>
++    <string name="DeatewTourPresetText">One tap sets several switches at once.|Normal|Invisible|Data saver</string>
++    <string name="DeatewTourBackup">Backup</string>
++    <string name="DeatewTourBackupText">Move your settings to another phone.|Export saves them to a file|Import brings them back</string>
++    <string name="DeatewTourDone">All set!</string>
++    <string name="DeatewTourDoneText">This button opens the tour again at any time. Enjoy!</string>
+ </resources>
