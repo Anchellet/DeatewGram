@@ -1,6 +1,6 @@
 # DeatewGram: guide for AI assistants
 
-Read this first and open only the files your task needs. State described: patches up to **v48** (2026-12-25).
+Read this first and open only the files your task needs. State described: patches up to **v56** (2026-12-27).
 
 ## Project
 - Android Telegram client based on exteraGram (GPL-3). Repo `Anchellet/deatewgram`, work branch `beta`.
@@ -30,6 +30,13 @@ Read this first and open only the files your task needs. State described: patche
 - PIN lock: `M/tools/DeatewLock.java` (chats, second space). Per chat neon: `DeatewChatColor.java` sets `NeonDesign.chatColor` while the chat is shown.
 - Own send icon `drawable/deatew_send_24.xml`. Keep credits to exteraGram, but user-visible app name and update links are DeatewGram.
 - Loops over account slots must skip slots that are not logged in before touching per-account controllers.
+
+## Added in v56
+- Own screen icons instead of emoji: `M/tools/DeatewArt.java` (the emoji string is the key; add a case for a new one).
+- Sample chat: `DeatewChatPreview.java` (strings `DeatewPreviewChat`, `DeatewPreviewHoliday`). Draggable bottom bar editor: `DeatewTabBar.java`.
+- Glass banner: `DeatewViews.Hero`. Garland: `DeatewGarland.hang`.
+- Settings tour: `M/utils/system/DeatewGuide.java` (coach marks over `DeatewPreferencesActivity`; targets in its `guideViews`/`guideScroll`, strings `DeatewTour*`).
+- `BasePreferencesActivity.animateEntrance` must invalidate the list on every frame (section clipping).
 
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
