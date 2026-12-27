@@ -1,0 +1,110 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 4cf791f4..2d89416f 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -67,6 +67,9 @@ import kotlin.math.roundToInt
+ abstract class BasePreferencesActivity : BaseFragment() {
+ 
+     internal lateinit var listView: UniversalRecyclerView
++
++    /** isInitialized is only visible to the declaring class, subclasses ask here. */
++    protected val isListReady: Boolean get() = ::listView.isInitialized
+     private var pinnedHeader: View? = null
+     protected lateinit var layoutManager: LinearLayoutManager
+     private var headerFadeView: View? = null
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 5bb0a5e4..70daa222 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -460,7 +460,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
+     /** The buttons the guide lights up, as they are on the screen now. */
+     fun guideViews(target: String): List<View> {
+-        if (!::listView.isInitialized) return emptyList()
++        if (!isListReady) return emptyList()
+         fun rows(vararg ids: Int): List<View> = ids.toList().mapNotNull { listView.findViewByItemId(it) }
+         return when (target) {
+             "search" -> listOfNotNull(searchItem)
+@@ -475,7 +475,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
+     /** Brings the target of a guide step into view. */
+     fun guideScroll(target: String) {
+-        if (!::listView.isInitialized) return
++        if (!isListReady) return
+         listView.stopScroll()
+         val id = when (target) {
+             "preset" -> presetId
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index 069ce573..ed60fe86 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -165,6 +165,8 @@ public class MessagesController extends BaseController implements NotificationCe
+     public static int stableIdPointer = 100;
+ 
+     private final HashMap<Long, TLRPC.Chat> activeVoiceChatsMap = new HashMap<>();
++    /** Cached "unsupported" messages already asked from the server again since the app started. */
++    private final Set<String> retriedUnsupported = ConcurrentHashMap.newKeySet();
+ 
+     private final ArrayList<Long> joiningToChannels = new ArrayList<>();
+ 
+@@ -12275,10 +12277,9 @@ public class MessagesController extends BaseController implements NotificationCe
+                 if (message.legacy && message.layer < TLRPC.LAYER) {
+                     messagesToReload.add(message.id);
+                 } else if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaUnsupported) {
+-                    if (MessageObject.getMedia(message).bytes != null && (MessageObject.getMedia(message).bytes.length == 0 || MessageObject.getMedia(message).bytes.length == 1 && MessageObject.getMedia(message).bytes[0] < TLRPC.LAYER || MessageObject.getMedia(message).bytes.length == 4 && Utilities.bytesToInt(MessageObject.getMedia(message).bytes) < TLRPC.LAYER)) {
+-                        if (!MessageObject.isEphemeral(message)) {
+-                            messagesToReload.add(message.id);
+-                        }
++                    // the saved copy may come from a connection that had not told the server its layer
++                    if (!MessageObject.isEphemeral(message) && retriedUnsupported.add(dialogId + "_" + message.id)) {
++                        messagesToReload.add(message.id);
+                     }
+                 }
+                 if (MessageObject.getMedia(message) instanceof TLRPC.TL_messageMediaWebPage) {
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 20012b8c..1b148af9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -282,7 +282,15 @@ public class ConnectionsManager extends BaseController {
+         if (getUserConfig().getCurrentUser() != null) {
+             userPremium = getUserConfig().getCurrentUser().premium;
+         }
+-        init(SharedConfig.buildVersion(), TLRPC.LAYER, BuildVars.getExteraAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
++        init(initVersion(), TLRPC.LAYER, BuildVars.getExteraAppId(), deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, FileLog.getNetworkLogPath(), pushString, fingerprint, timezoneOffset, getUserConfig().getClientUserId(), userPremium, enablePushConnection);
++    }
++
++    /**
++     * The native part repeats initConnection (and with it tells the server our API layer) only when this
++     * number changes. versionCode is the same in every DeatewGram beta, so the build and layer are mixed in.
++     */
++    private static int initVersion() {
++        return (SharedConfig.buildVersion() + "/" + org.telegram.messenger.BuildConfig.DEATEW_BUILD + "/" + TLRPC.LAYER).hashCode();
+     }
+ 
+     private static SharedPreferences getDebugDnsPreferences() {
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 31658972..6ef615e4 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Строки в настройках больше не обрезаются при открытии\n• Новые значки, стеклянные баннеры и редактор неоновой темы\n• Вкладки нижней панели перетаскиваются пальцем\n• Новая гирлянда, снежинки и живые примеры сообщений\n• Новый гид по настройкам с подсветкой кнопок</string>
++    <string name="DeatewWhatsNewText">• Исправлены сообщения «не поддерживается»: подарки и статьи снова должны открываться\n• Строки в настройках больше не обрезаются при открытии\n• Новые значки, стеклянные баннеры и редактор неоновой темы\n• Вкладки нижней панели перетаскиваются пальцем\n• Новая гирлянда, снежинки и гид по настройкам</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 03b23902..aad4b1b8 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Settings rows are no longer cut off when a screen opens\n• New icons, glass banners and neon theme editor\n• Drag the bottom bar tabs with a finger\n• New garland, snowflakes and lifelike sample messages\n• A new settings tour that lights up the buttons</string>
++    <string name="DeatewWhatsNewText">• Fixed \"unsupported message\": gifts and articles should open again\n• Settings rows are no longer cut off when a screen opens\n• New icons, glass banners and neon theme editor\n• Drag the bottom bar tabs with a finger\n• New garland, snowflakes and settings tour</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
