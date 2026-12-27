@@ -1,0 +1,13 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSessionScreen.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSessionScreen.kt
+index a1d34cf8..3c2bb078 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSessionScreen.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSessionScreen.kt
+@@ -45,7 +45,7 @@ class DeatewSessionScreen : BasePreferencesActivity() {
+     private var seq = 0
+ 
+     private fun refresh() {
+-        if (::listView.isInitialized) {
++        if (isListReady) {
+             listView.adapter?.update(true)
+         }
+     }
