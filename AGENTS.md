@@ -1,6 +1,6 @@
 # DeatewGram: guide for AI assistants
 
-Read this first and open only the files your task needs. State described: patches up to **v56** (2026-12-27).
+Read this first and open only the files your task needs. State described: patches up to **v58** (2026-12-27).
 
 ## Project
 - Android Telegram client based on exteraGram (GPL-3). Repo `Anchellet/deatewgram`, work branch `beta`.
@@ -38,6 +38,10 @@ Read this first and open only the files your task needs. State described: patche
 - Settings tour: `M/utils/system/DeatewGuide.java` (coach marks over `DeatewPreferencesActivity`; targets in its `guideViews`/`guideScroll`, strings `DeatewTour*`).
 - `BasePreferencesActivity.animateEntrance` must invalidate the list on every frame (section clipping).
 
+## Added in v58
+- `ConnectionsManager.initVersion()` mixes versionCode, DEATEW_BUILD and TLRPC.LAYER, so every new build repeats initConnection (versionCode alone never changes between betas).
+- Cached "unsupported" messages are re-requested once per app start (`MessagesController.retriedUnsupported`).
+
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
 
@@ -47,6 +51,7 @@ Read this first and open only the files your task needs. State described: patche
 - Re-creating a feature that already exists (reminders, full screen player). **Search first.**
 - Startup crash: `ExteraConfig` and `SharedConfig` initialised each other. Compute such defaults lazily (`LazyBooleanPref`).
 - Name clash with an existing class.
+- Kotlin: `::lateinitField.isInitialized` in a subclass does not compile; add a property in the declaring class (`isListReady`).
 
 ## Map
 Short paths: `M/` = `TMessagesProj/src/main/java/com/exteragram/messenger/`, `T/` = `TMessagesProj/src/main/java/org/telegram/`, `R/` = `TMessagesProj/src/main/res/`.
