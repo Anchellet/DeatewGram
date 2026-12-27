@@ -1,0 +1,19 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewSessionImport.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewSessionImport.java
+index 47a1dbd9..f7c823da 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewSessionImport.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewSessionImport.java
+@@ -381,11 +381,13 @@ public final class DeatewSessionImport {
+             if (!TextUtils.isEmpty(SharedConfig.pushString)) {
+                 PushListenerController.sendRegistrationToServer(SharedConfig.pushType, SharedConfig.pushString);
+             }
++            final int finishedDone = done;
++            final int finishedFailed = failed;
+             AndroidUtilities.runOnUIThread(() -> {
+                 importing = false;
+                 DeatewSpaces.apply();
+                 if (listener != null) {
+-                    listener.onFinished(done, failed);
++                    listener.onFinished(finishedDone, finishedFailed);
+                 }
+             });
+         });
