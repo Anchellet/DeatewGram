@@ -1,0 +1,222 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 5628f0ccf..923268cc1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -28,6 +28,7 @@ import android.view.Gravity
+ import android.view.View
+ import android.widget.FrameLayout
+ import com.exteragram.messenger.updater.DeatewUpdateBanner
++import com.exteragram.messenger.tools.DeatewExportScreen
+ import com.exteragram.messenger.utils.system.DeatewGuide
+ import org.telegram.messenger.AndroidUtilities
+ import org.telegram.ui.Components.LayoutHelper
+@@ -91,6 +92,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private val exportId = 501
+     private val importId = 502
+     private val supportId = 503
++    private val chatExportId = 509
+     private val guideId = 508
+     private val holidayId = 504
+     private val capsuleId = 505
+@@ -298,6 +300,8 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         items.add(uButton(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, searchable = false))
+         items.add(uButton(importId, getString(R.string.DeatewImport), R.drawable.msg_download, searchable = false))
+         items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
++        items.add(uButton(chatExportId, getString(R.string.DeatewChatExport), R.drawable.msg_shareout, searchable = false))
++        items.add(UItem.asShadow(getString(R.string.DeatewChatExportSub)))
+         items.add(UItem.asCheck(holidayId, getString(R.string.DeatewHolidays)).setChecked(deatewHolidayEffects))
+         items.add(UItem.asShadow(getString(R.string.DeatewHolidaysInfo)))
+         items.add(UItem.asCheck(capsuleId, getString(R.string.DeatewCapsule)).setChecked(deatewCapsule))
+@@ -319,6 +323,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             showPresetDialog()
+             return
+         }
++        if (item.id == chatExportId) {
++            presentFragment(DeatewExportScreen())
++            return
++        }
+         if (item.id == exportId) {
+             PreferencesUtils.getInstance().exportSettings(this)
+             return
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewExportScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewExportScreen.java
+new file mode 100644
+index 000000000..02cab76d0
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewExportScreen.java
+@@ -0,0 +1,53 @@
++package com.exteragram.messenger.tools;
++
++import android.content.Context;
++import android.os.Bundle;
++
++import com.exteragram.messenger.export.ui.ExportActivity;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.DialogObject;
++import org.telegram.messenger.R;
++import org.telegram.ui.DialogsActivity;
++
++/** Export of a chat history from the settings: pick a chat, then the usual export screen. */
++public class DeatewExportScreen extends DeatewScreen {
++
++    @Override
++    protected String title() {
++        return s(R.string.DeatewChatExport);
++    }
++
++    @Override
++    protected String emoji() {
++        return "📤";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewChatExportSub);
++    }
++
++    @Override
++    protected void fill(Context context) {
++        button(s(R.string.DeatewChatExportPick), this::pick);
++        hint(s(R.string.DeatewChatExportInfo));
++    }
++
++    private void pick() {
++        final Bundle args = new Bundle();
++        args.putBoolean("onlySelect", true);
++        args.putBoolean("allowSwitchAccount", false);
++        final DialogsActivity picker = new DialogsActivity(args);
++        picker.setDelegate((fragment, dids, message, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
++            if (dids.isEmpty() || DialogObject.isEncryptedDialog(dids.get(0).dialogId)) {
++                return false; // secret chats are not exported
++            }
++            final long dialogId = dids.get(0).dialogId;
++            fragment.finishFragment();
++            AndroidUtilities.runOnUIThread(() -> ExportActivity.open(this, getMessagesController().getInputPeer(dialogId), 0, null), 350);
++            return true;
++        });
++        presentFragment(picker);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index 0329a5edf..d47313976 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1911,7 +1911,7 @@ public class ChatActivity extends BaseFragment implements
+     private final static int forward = 11;
+     private final static int forward_noquote = 96;
+     private final static int export_image = 97;
+-    private final static int deatew_translate = 98;
++    private final static int deatew_translate = 9006; // 98 is export_history
+     private final static int deatew_drafts = 9003;
+     private final static int deatew_color = 9004;
+     private final static int deatew_lock = 9005;
+@@ -1965,7 +1965,7 @@ public class ChatActivity extends BaseFragment implements
+     private final static int view_as_topics = 59;
+ 
+     private final static int search = 40;
+-    private final static int deatew_plugins = 9001;
++    private final static int deatew_plugins = 9007; // 9001 is deatew_wallpaper
+     private final static int deatew_note = 9002;
+ 
+     private final static int topic_close = 60;
+@@ -11430,18 +11430,43 @@ public class ChatActivity extends BaseFragment implements
+         for (int a = 1; a >= 0; a--) {
+             for (int i = 0; i < selectedMessagesIds[a].size(); i++) {
+                 final MessageObject message = selectedMessagesIds[a].valueAt(i);
+-                if (message == null || message.messageOwner == null || TextUtils.isEmpty(message.messageOwner.message)) {
++                final String part = message == null ? null : deatewTextOf(message.messageOwner);
++                if (TextUtils.isEmpty(part)) {
+                     continue;
+                 }
+                 if (text.length() > 0) {
+                     text.append("\n\n");
+                 }
+-                text.append(message.messageOwner.message);
++                text.append(part);
+             }
+         }
+         return text.toString();
+     }
+ 
++    /** Text or caption, a poll with its answers, or the transcription of a voice message. */
++    private static String deatewTextOf(TLRPC.Message message) {
++        if (message == null) {
++            return null;
++        }
++        if (!TextUtils.isEmpty(message.message)) {
++            return message.message;
++        }
++        final TLRPC.MessageMedia media = MessageObject.getMedia(message);
++        if (media instanceof TLRPC.TL_messageMediaPoll) {
++            final TLRPC.Poll poll = ((TLRPC.TL_messageMediaPoll) media).poll;
++            if (poll != null && poll.question != null) {
++                final StringBuilder text = new StringBuilder(poll.question.text);
++                for (int i = 0; i < poll.answers.size(); i++) {
++                    if (poll.answers.get(i).text != null) {
++                        text.append("\n• ").append(poll.answers.get(i).text.text);
++                    }
++                }
++                return text.toString();
++            }
++        }
++        return message.voiceTranscription;
++    }
++
+     private void deatewUpdateTranslateItem() {
+         final ActionBarMenu actionMode = actionBar.getActionMode();
+         if (actionMode != null) {
+@@ -38546,6 +38571,10 @@ public class ChatActivity extends BaseFragment implements
+     }
+ 
+     public void updateVisibleRows() {
++        // the first selected message does not pass through updateActionModeTitle
++        if (actionBar != null && actionBar.isActionModeShowed() && !isReport()) {
++            deatewUpdateTranslateItem();
++        }
+         updateVisibleRows(false);
+     }
+ 
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 165aa9c11..7f4500634 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• PIN на чаты и второе пространство, быстрое переключение\n• Свой неон для каждого чата\n• Плавнее запуск и меньше лишней нагрузки\n• Новое окно скачивания обновления\n• Шапки и анимации во всех разделах настроек\n• Новый вид разделов: анимации, переключатели, живые примеры\n• Сохранённые сообщения карточками с миниатюрами и фильтрами\n• Готовые неоновые образы и диаграммы</string>
++    <string name="DeatewWhatsNewText">• Кнопка перевода снова переводит и видна с первого сообщения\n• Экспорт переписки есть в настройках\n• «Плагины» в меню чата открывают плагины</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1980,4 +1980,8 @@
+     <string name="DeatewChatColorCommon">Как везде</string>
+     <string name="DeatewYearMonths">%1$d год по месяцам: %2$d</string>
+     <string name="DeatewYearMonthsInfo">Помесячный счёт начинается с этой версии, прошлые месяцы в нём пустые.</string>
++    <string name="DeatewChatExport">Экспорт переписки</string>
++    <string name="DeatewChatExportSub">Сохраните историю чата в файл</string>
++    <string name="DeatewChatExportPick">Выбрать чат</string>
++    <string name="DeatewChatExportInfo">Откроется обычный экран экспорта с выбором формата и медиа. Секретные чаты не экспортируются.</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 50a5d06dd..94889462b 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• PIN for chats and the second space, quick switching\n• Own neon for every chat\n• Smoother start and less wasted work\n• New update download window\n• Banners and animations in every settings section\n• New look of the tool screens: animations, switches, live previews\n• Saved messages as cards with thumbnails and filters\n• Ready neon looks and charts</string>
++    <string name="DeatewWhatsNewText">• The translate button translates again and shows from the first message\n• Chat export is in the settings\n• “Plugins” in the chat menu opens plugins</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -2026,4 +2026,8 @@
+     <string name="DeatewChatColorCommon">Same as everywhere</string>
+     <string name="DeatewYearMonths">%1$d by month: %2$d</string>
+     <string name="DeatewYearMonthsInfo">Monthly counting starts with this version, earlier months stay empty.</string>
++    <string name="DeatewChatExport">Export chat history</string>
++    <string name="DeatewChatExportSub">Save a chat to a file</string>
++    <string name="DeatewChatExportPick">Choose a chat</string>
++    <string name="DeatewChatExportInfo">The usual export screen opens, with format and media options. Secret chats are not exported.</string>
+ </resources>
