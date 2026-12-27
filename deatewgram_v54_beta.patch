@@ -1,0 +1,33 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+index b37ed181a..897c7f33b 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+@@ -103,7 +103,7 @@ public class DeatewCleanupScreen extends DeatewScreen {
+                     }
+                     final long total = freed;
+                     AndroidUtilities.runOnUIThread(() -> {
+-                        Toast.makeText(context, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(used)), Toast.LENGTH_LONG).show();
++                        Toast.makeText(context, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(total)), Toast.LENGTH_LONG).show();
+                         count();
+                     });
+                 }))
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+index e09746341..9c6ae7c3c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/FragmentContextView.java
+@@ -2761,7 +2761,6 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+         return currentStyle;
+     }
+ 
+-    @Override
+     private final Paint deatewPulsePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+ 
+     private void deatewDrawPulse(Canvas canvas) {
+@@ -2782,6 +2781,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
+         postInvalidateDelayed(32);
+     }
+ 
++    @Override
+     protected void dispatchDraw(@NonNull Canvas canvas) {
+         if (frameLayout == null) {
+             return;
