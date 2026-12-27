@@ -26,6 +26,11 @@ Read this first and open only the files your task needs. State described: patche
 - Tools screens: `M/tools/` (shell `DeatewScreen.java`): saved copies, cleanup, theme editor, bottom bar order, year review, bug report, draft history, holiday look.
 - v50: two spaces of 16 slots (`M/tools/DeatewSpaces.java`). `MAX_ACCOUNT_COUNT` is 32 in Java and in `jni/tgnet/Defines.h`; `ConnectionsManager::getInstance` has a case per slot. Account lists must filter with `DeatewSpaces.visible(a)`.
 
+## Added in v53
+- PIN lock: `M/tools/DeatewLock.java` (chats, second space). Per chat neon: `DeatewChatColor.java` sets `NeonDesign.chatColor` while the chat is shown.
+- Own send icon `drawable/deatew_send_24.xml`. Keep credits to exteraGram, but user-visible app name and update links are DeatewGram.
+- Loops over account slots must skip slots that are not logged in before touching per-account controllers.
+
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
 
