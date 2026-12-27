@@ -1,0 +1,1590 @@
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+index 89f92fdf0..3e1d9275d 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+@@ -2,6 +2,8 @@ package com.exteragram.messenger.preferences.components
+ 
+ import android.annotation.SuppressLint
+ import android.content.Context
++import android.view.MotionEvent
++import android.view.animation.OvershootInterpolator
+ import android.graphics.Canvas
+ import android.graphics.ColorFilter
+ import android.graphics.Path
+@@ -35,6 +37,9 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         }
+     }
+ 
++    // tiles fly in once per screen, not on every rebind of the list
++    private var appeared = false
++
+     init {
+         orientation = VERTICAL
+     }
+@@ -54,6 +59,20 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+                 setMargins(0, dp(GAP / 2f), 0, dp(GAP / 2f))
+             })
+         }
++        if (!appeared) {
++            appeared = true
++            rows.indices.forEach { i ->
++                val row = getChildAt(i) as LinearLayout
++                for (j in 0 until row.childCount) {
++                    val tile = row.getChildAt(j)
++                    tile.alpha = 0f
++                    tile.scaleX = 0.85f
++                    tile.scaleY = 0.85f
++                    tile.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(i * 70L + j * 40L)
++                        .setDuration(340).setInterpolator(OvershootInterpolator(1.4f)).start()
++                }
++            }
++        }
+     }
+ 
+     private fun tile(hub: DeatewSettingsMap.Hub, onOpen: (DeatewSettingsMap.Hub) -> Unit): LinearLayout {
+@@ -68,6 +87,13 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         )
+         tile.foreground = NeonFrame(NeonDesign.color(true))
+         tile.setOnClickListener { onOpen(hub) }
++        tile.setOnTouchListener { view, event ->
++            when (event.actionMasked) {
++                MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.95f).scaleY(0.95f).setStartDelay(0).setDuration(90).start()
++                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setStartDelay(0).setDuration(220).start()
++            }
++            false
++        }
+ 
+         val icon = ImageView(context)
+         icon.setImageResource(hub.icon)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+index 276284043..b37ed181a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+@@ -59,16 +59,33 @@ public class DeatewCleanupScreen extends DeatewScreen {
+         });
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🧹";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubCleanup);
++    }
++
+     @Override
+     protected void fill(Context context) {
+         if (!counted) {
+-            hint("…");
++            hint("⏳");
+             count();
+             return;
+         }
++        long used = 0;
++        for (long size : sizes) {
++            used += size;
++        }
++        content.addView(new DeatewViews.Donut(context, sizes.clone(), AndroidUtilities.formatFileSize(used)),
++                org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 190));
++        final String[] dots = {"🟣", "🔵", "🟢", "🟡"};
+         for (int i = 0; i < types.length; i++) {
+             final int index = i;
+-            toggle(s(names[i]) + " · " + AndroidUtilities.formatFileSize(sizes[i]), chosen[i], v -> {
++            toggle(dots[i] + "  " + s(names[i]) + " · " + AndroidUtilities.formatFileSize(sizes[i]), chosen[i], v -> {
+                 chosen[index] = !chosen[index];
+                 rebuild();
+             });
+@@ -86,7 +103,7 @@ public class DeatewCleanupScreen extends DeatewScreen {
+                     }
+                     final long total = freed;
+                     AndroidUtilities.runOnUIThread(() -> {
+-                        Toast.makeText(context, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(total)), Toast.LENGTH_LONG).show();
++                        Toast.makeText(context, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(used)), Toast.LENGTH_LONG).show();
+                         count();
+                     });
+                 }))
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCopies.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCopies.java
+index 8da1a2d0d..37ea182d9 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCopies.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCopies.java
+@@ -75,6 +75,25 @@ public final class DeatewCopies {
+         return result;
+     }
+ 
++    /** Drops one record from the message log. */
++    static void removeEntry(String removed) {
++        final File file = new File(root(), "Deleted/messages.txt");
++        final StringBuilder kept = new StringBuilder();
++        boolean found = false;
++        for (String entry : log()) {
++            if (!found && entry.equals(removed)) {
++                found = true;
++            } else {
++                kept.append(entry).append("\n\n");
++            }
++        }
++        try (FileOutputStream out = new FileOutputStream(file)) {
++            out.write(kept.toString().getBytes(StandardCharsets.UTF_8));
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
++    }
++
+     public static void cleanOld() {
+         final int days = days();
+         if (days <= 0) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
+index a3cf3192b..b82857ff9 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
+@@ -24,6 +24,16 @@ public class DeatewDraftsScreen extends DeatewScreen {
+         return s(R.string.DeatewDrafts);
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "📝";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubDrafts);
++    }
++
+     @Override
+     protected void fill(Context context) {
+         final java.util.List<String> drafts = DeatewDrafts.list(chat);
+@@ -32,7 +42,7 @@ public class DeatewDraftsScreen extends DeatewScreen {
+             return;
+         }
+         for (String draft : drafts) {
+-            card(draft, false, v -> {
++            card(draft + "\n\n↩ " + draft.length(), false, v -> {
+                 restore.restore(draft);
+                 finishFragment();
+             });
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
+index 637a1de8f..2bc74b54a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewHolidayScreen.java
+@@ -13,8 +13,20 @@ public class DeatewHolidayScreen extends DeatewScreen {
+         return s(R.string.DeatewHolidayTitle);
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🎄";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubHoliday);
++    }
++
+     @Override
+     protected void fill(Context context) {
++        content.addView(new DeatewViews.ChatPreview(context, ExteraConfig.getDeatewHolidayEffects(), DeatewGarland.lights()),
++                org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 200, 0f, 0f, 0f, 10f));
+         toggle(s(R.string.DeatewHolidays), ExteraConfig.getDeatewHolidayEffects(), v -> {
+             ExteraConfig.setDeatewHolidayEffects(!ExteraConfig.getDeatewHolidayEffects());
+             rebuild();
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewReportScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewReportScreen.java
+index d878f0bd5..19fc52c66 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewReportScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewReportScreen.java
+@@ -20,13 +20,24 @@ public class DeatewReportScreen extends DeatewScreen {
+         return s(R.string.DeatewReport);
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🐞";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubReport);
++    }
++
+     @Override
+     protected void fill(Context context) {
+         final String crash = context.getSharedPreferences("deatew_crashlog", Context.MODE_PRIVATE).getString("text", "—");
+         final EditText text = new EditText(context);
+         text.setTextSize(13);
+         text.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+-        text.setPadding(dp(12), dp(12), dp(12), dp(12));
++        text.setBackground(background(false));
++        text.setPadding(dp(14), dp(14), dp(14), dp(14));
+         text.setText(s(R.string.DeatewReportWhat) + "\n\n\n"
+                 + "DeatewGram " + BuildConfig.DEATEW_BUILD + "\n"
+                 + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + "\n\n"
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSavedScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSavedScreen.java
+index 3c53ea1e7..1052406b4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSavedScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSavedScreen.java
+@@ -3,35 +3,78 @@ package com.exteragram.messenger.tools;
+ import static org.telegram.messenger.AndroidUtilities.dp;
+ 
+ import android.content.Context;
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.graphics.drawable.GradientDrawable;
++import android.media.ThumbnailUtils;
++import android.provider.MediaStore;
+ import android.text.Editable;
+ import android.text.TextWatcher;
++import android.view.Gravity;
+ import android.webkit.MimeTypeMap;
+ import android.widget.EditText;
++import android.widget.FrameLayout;
++import android.widget.ImageView;
+ import android.widget.LinearLayout;
++import android.widget.TextView;
+ 
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.R;
++import org.telegram.messenger.Utilities;
++import org.telegram.ui.ActionBar.AlertDialog;
+ import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.Components.LayoutHelper;
+ 
+ import java.io.File;
+ import java.util.ArrayList;
++import java.util.HashMap;
+ import java.util.List;
+ import java.util.Locale;
+ 
+-/** Saved deleted and view-once messages: search by chat or text, tap to open the file. */
++/** Saved deleted and view-once messages as cards with thumbnails, filters and search. */
+ public class DeatewSavedScreen extends DeatewScreen {
+ 
+-    private final List<String> entries = new ArrayList<>();
+-    private final List<File> files = new ArrayList<>();
++    private static final String[] FOLDERS = {null, "text", "Photos", "Videos", "Round", "Voice", "Files", "ViewOnce"};
++    private static final int PAGE = 40;
++
++    private static final class Item {
++        String chat;
++        String date;
++        String body;
++        String entry; // null for a file without a log record
++        File file;
++    }
++
++    private final List<Item> items = new ArrayList<>();
+     private LinearLayout list;
++    private int filter;
++    private String query = "";
++    private int limit = PAGE;
+ 
+     @Override
+     protected String title() {
+         return s(R.string.DeatewSaved);
+     }
+ 
+-    private static void collect(File dir, List<File> out) {
++    @Override
++    protected String emoji() {
++        return "🗂";
++    }
++
++    @Override
++    protected String subtitle() {
++        long size = 0;
++        int files = 0;
++        for (Item item : items) {
++            if (item.file != null) {
++                files++;
++                size += item.file.length();
++            }
++        }
++        return String.format(Locale.getDefault(), s(R.string.DeatewSavedStats), items.size(), files, AndroidUtilities.formatFileSize(size));
++    }
++
++    private static void collect(File dir, HashMap<String, File> out) {
+         final File[] children = dir.listFiles();
+         if (children == null) {
+             return;
+@@ -40,31 +83,102 @@ public class DeatewSavedScreen extends DeatewScreen {
+             if (child.isDirectory()) {
+                 collect(child, out);
+             } else if (!child.getName().equals(".nomedia") && !child.getName().equals("messages.txt")) {
+-                out.add(child);
++                out.put(child.getName(), child);
+             }
+         }
+     }
+ 
+-    @Override
+-    protected void fill(Context context) {
+-        entries.clear();
+-        entries.addAll(DeatewCopies.log());
+-        files.clear();
++    /** Entry: "date | chat [| sender]", then the text, then "[file name]". */
++    private void load() {
++        items.clear();
++        final HashMap<String, File> files = new HashMap<>();
+         collect(DeatewCopies.root(), files);
+-        files.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
++        final HashMap<String, File> unused = new HashMap<>(files);
++        final List<String> log = DeatewCopies.log();
++        for (int i = log.size() - 1; i >= 0; i--) {
++            final String entry = log.get(i);
++            final Item item = new Item();
++            item.entry = entry;
++            final int line = entry.indexOf('\n');
++            final String head = line < 0 ? entry : entry.substring(0, line);
++            item.date = head.length() >= 16 ? head.substring(0, 16) : "";
++            item.chat = head.length() > 19 ? head.substring(19) : head;
++            item.body = line < 0 ? "" : entry.substring(line + 1);
++            if (item.body.endsWith("]")) {
++                final int open = item.body.lastIndexOf('[');
++                final File file = open < 0 ? null : files.get(item.body.substring(open + 1, item.body.length() - 1));
++                if (file != null) {
++                    item.file = file;
++                    unused.remove(file.getName());
++                    item.body = item.body.substring(0, open).trim();
++                }
++            }
++            items.add(item);
++        }
++        final List<File> rest = new ArrayList<>(unused.values());
++        rest.sort((a, b) -> Long.compare(b.lastModified(), a.lastModified()));
++        for (File file : rest) {
++            final Item item = new Item();
++            item.file = file;
++            item.chat = s(R.string.DeatewSavedMedia);
++            item.date = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(new java.util.Date(file.lastModified()));
++            item.body = "";
++            items.add(item);
++        }
++    }
+ 
+-        hint(s(R.string.DeatewAutoDelete));
+-        for (int days : new int[]{0, 7, 30}) {
+-            toggle(days == 0 ? s(R.string.DeatewNever) : String.format(Locale.getDefault(), s(R.string.DeatewDays), days), DeatewCopies.days() == days, v -> {
+-                DeatewCopies.setDays(days);
+-                rebuild();
+-            });
++    private boolean matches(Item item) {
++        if (!query.isEmpty() && !(item.chat + "\n" + item.body).toLowerCase(Locale.getDefault()).contains(query)) {
++            return false;
++        }
++        final String folder = FOLDERS[filter];
++        if (folder == null) {
++            return true;
+         }
++        if (folder.equals("text")) {
++            return item.file == null;
++        }
++        return item.file != null && item.file.getAbsolutePath().contains("/" + folder + "/");
++    }
++
++    @Override
++    public android.view.View createView(Context context) {
++        load();
++        return super.createView(context);
++    }
++
++    @Override
++    protected void fill(Context context) {
++        section(s(R.string.DeatewAutoDelete));
++        final int[] days = {0, 7, 30};
++        final String[] names = {s(R.string.DeatewNever), String.format(Locale.getDefault(), s(R.string.DeatewDays), 7), String.format(Locale.getDefault(), s(R.string.DeatewDays), 30)};
++        chips(names, DeatewCopies.days() == 7 ? 1 : DeatewCopies.days() == 30 ? 2 : 0, i -> {
++            if (days[i] == 0) {
++                DeatewCopies.setDays(0);
++                rebuild();
++                return;
++            }
++            // old files are removed at once, so ask first
++            showDialog(new AlertDialog.Builder(getParentActivity())
++                    .setTitle(s(R.string.DeatewAutoDelete))
++                    .setMessage(names[i] + "?")
++                    .setPositiveButton(s(R.string.Delete), (dialog, which) -> {
++                        DeatewCopies.setDays(days[i]);
++                        rebuild();
++                    })
++                    .setNegativeButton(s(R.string.Cancel), null)
++                    .create());
++        });
++
+         final EditText search = new EditText(context);
+-        search.setHint(s(R.string.Search));
++        search.setHint("🔍  " + s(R.string.Search));
++        search.setText(query);
+         search.setSingleLine(true);
++        search.setTextSize(15);
+         search.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+         search.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++        search.setBackground(background(false));
++        search.setPadding(dp(16), dp(12), dp(16), dp(12));
+         search.addTextChangedListener(new TextWatcher() {
+             @Override
+             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+@@ -76,49 +190,204 @@ public class DeatewSavedScreen extends DeatewScreen {
+ 
+             @Override
+             public void afterTextChanged(Editable s) {
+-                show(s.toString());
++                query = s.toString().toLowerCase(Locale.getDefault());
++                limit = PAGE;
++                show(false);
+             }
+         });
+-        content.addView(search, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++        add(search);
++
++        final String[] filters = s(R.string.DeatewSavedFilters).split("\\|");
++        chips(filters, filter, i -> {
++            filter = i;
++            limit = PAGE;
++            rebuild();
++        });
++
+         list = new LinearLayout(context);
+         list.setOrientation(LinearLayout.VERTICAL);
+-        content.addView(list, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+-        show("");
++        add(list);
++        show(true);
+     }
+ 
+-    private void show(String query) {
++    private void show(boolean animate) {
+         list.removeAllViews();
+-        final String needle = query.toLowerCase(Locale.getDefault());
+         final LinearLayout outer = content;
+         content = list;
+         int shown = 0;
+-        for (int i = entries.size() - 1; i >= 0 && shown < 150; i--) {
+-            final String entry = entries.get(i);
+-            if (!needle.isEmpty() && !entry.toLowerCase(Locale.getDefault()).contains(needle)) {
++        boolean more = false;
++        for (Item item : items) {
++            if (!matches(item)) {
+                 continue;
+             }
+-            File attached = null;
+-            for (File file : files) {
+-                if (entry.endsWith("[" + file.getName() + "]")) {
+-                    attached = file;
+-                    break;
+-                }
++            if (shown == limit) {
++                more = true;
++                break;
+             }
+-            final File open = attached;
+-            card(entry, open != null, open == null ? null : v -> open(open));
++            message(item);
+             shown++;
+         }
+-        if (needle.isEmpty()) {
+-            for (int i = 0; i < files.size() && i < 100; i++) {
+-                final File file = files.get(i);
+-                card("📎 " + file.getParentFile().getName() + " · " + file.getName(), false, v -> open(file));
+-                shown++;
+-            }
+-        }
+         if (shown == 0) {
+-            hint(s(R.string.DeatewNothing));
++            final TextView empty = text(48, Theme.key_windowBackgroundWhiteBlackText);
++            empty.setText("🫥");
++            empty.setGravity(Gravity.CENTER);
++            empty.setPadding(0, dp(24), 0, 0);
++            add(empty);
++            hint(s(R.string.DeatewSavedEmpty));
++        }
++        if (more) {
++            button(s(R.string.DeatewMore), () -> {
++                limit += PAGE;
++                show(false);
++            });
+         }
+         content = outer;
++        if (animate) {
++            enter(list, 0);
++        }
++    }
++
++    private void message(Item item) {
++        final Context context = content.getContext();
++        final LinearLayout card = new LinearLayout(context);
++        card.setOrientation(LinearLayout.VERTICAL);
++        card.setPadding(dp(14), dp(12), dp(14), dp(12));
++        card.setBackground(background(false));
++
++        final LinearLayout head = new LinearLayout(context);
++        head.setGravity(Gravity.CENTER_VERTICAL);
++        final int[] palette = DeatewViews.Donut.COLORS;
++        final int color = palette[(item.chat.hashCode() & 0x7fffffff) % palette.length];
++        final TextView avatar = text(16, Theme.key_windowBackgroundWhiteBlackText);
++        avatar.setText(item.chat.isEmpty() ? "?" : new String(Character.toChars(item.chat.codePointAt(0))).toUpperCase());
++        avatar.setTextColor(0xffffffff);
++        avatar.setGravity(Gravity.CENTER);
++        avatar.setTypeface(AndroidUtilities.bold());
++        final GradientDrawable circle = new GradientDrawable();
++        circle.setShape(GradientDrawable.OVAL);
++        circle.setColor(color);
++        avatar.setBackground(circle);
++        head.addView(avatar, LayoutHelper.createLinear(38, 38, 0, 0, 10, 0));
++
++        final LinearLayout names = new LinearLayout(context);
++        names.setOrientation(LinearLayout.VERTICAL);
++        final TextView chat = text(14, Theme.key_windowBackgroundWhiteBlackText);
++        chat.setTypeface(AndroidUtilities.bold());
++        chat.setSingleLine(true);
++        chat.setText(item.chat);
++        names.addView(chat);
++        final TextView date = text(12, Theme.key_windowBackgroundWhiteGrayText);
++        final boolean once = item.file != null && item.file.getAbsolutePath().contains("/ViewOnce/");
++        date.setText((once ? "👁 " : "🗑 ") + item.date);
++        names.addView(date);
++        head.addView(names, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
++        card.addView(head);
++
++        if (!item.body.isEmpty()) {
++            final TextView body = text(15, Theme.key_windowBackgroundWhiteBlackText);
++            body.setText(item.body);
++            body.setMaxLines(8);
++            body.setEllipsize(android.text.TextUtils.TruncateAt.END);
++            card.addView(body, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f));
++        }
++        if (item.file != null) {
++            media(card, item.file);
++        }
++        card.setOnClickListener(v -> {
++            if (item.file != null) {
++                open(item.file);
++            } else {
++                copy(item.body);
++            }
++        });
++        card.setOnLongClickListener(v -> {
++            menu(item);
++            return true;
++        });
++        DeatewViews.press(card);
++        add(card);
++    }
++
++    private void media(LinearLayout card, File file) {
++        final Context context = card.getContext();
++        final String path = file.getAbsolutePath();
++        final boolean video = path.endsWith(".mp4");
++        final boolean photo = path.endsWith(".jpg") || path.endsWith(".png") || path.endsWith(".webp");
++        if (!video && !photo) {
++            final TextView chip = text(13, Theme.key_windowBackgroundWhiteBlackText);
++            chip.setText((path.endsWith(".ogg") ? "🎤 " : "📎 ") + file.getName() + " · " + AndroidUtilities.formatFileSize(file.length()));
++            chip.setBackground(background(true));
++            chip.setPadding(dp(12), dp(8), dp(12), dp(8));
++            card.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 0f));
++            return;
++        }
++        final FrameLayout frame = new FrameLayout(context);
++        final ImageView image = new ImageView(context);
++        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
++        final GradientDrawable placeholder = new GradientDrawable();
++        placeholder.setColor(0x22888888);
++        placeholder.setCornerRadius(dp(14));
++        image.setBackground(placeholder);
++        image.setClipToOutline(true);
++        frame.addView(image, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
++        if (video) {
++            final TextView play = text(30, Theme.key_windowBackgroundWhiteBlackText);
++            play.setText("▶");
++            play.setTextColor(0xffffffff);
++            play.setShadowLayer(dp(8), 0, 0, 0xff000000);
++            frame.addView(play, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
++        }
++        card.addView(frame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 170, 0f, 8f, 0f, 0f));
++        Utilities.globalQueue.postRunnable(() -> {
++            Bitmap bitmap = null;
++            try {
++                if (video) {
++                    bitmap = ThumbnailUtils.createVideoThumbnail(path, MediaStore.Video.Thumbnails.MINI_KIND);
++                } else {
++                    final BitmapFactory.Options options = new BitmapFactory.Options();
++                    options.inJustDecodeBounds = true;
++                    BitmapFactory.decodeFile(path, options);
++                    options.inSampleSize = Math.max(1, options.outWidth / 600);
++                    options.inJustDecodeBounds = false;
++                    bitmap = BitmapFactory.decodeFile(path, options);
++                }
++            } catch (Throwable ignored) {
++            }
++            final Bitmap result = bitmap;
++            AndroidUtilities.runOnUIThread(() -> {
++                if (result != null) {
++                    image.setImageBitmap(result);
++                    image.setAlpha(0f);
++                    image.animate().alpha(1f).setDuration(250).start();
++                }
++            });
++        });
++    }
++
++    private void copy(String value) {
++        AndroidUtilities.addToClipboard(value);
++        android.widget.Toast.makeText(getParentActivity(), s(R.string.TextCopied), android.widget.Toast.LENGTH_SHORT).show();
++    }
++
++    private void menu(Item item) {
++        final CharSequence[] actions = {s(R.string.Copy), s(R.string.Delete)};
++        showDialog(new AlertDialog.Builder(getParentActivity())
++                .setTitle(item.chat)
++                .setItems(actions, (dialog, which) -> {
++                    if (which == 0) {
++                        copy(item.body.isEmpty() ? item.chat : item.body);
++                        return;
++                    }
++                    if (item.file != null) {
++                        item.file.delete();
++                    }
++                    if (item.entry != null) {
++                        DeatewCopies.removeEntry(item.entry);
++                    }
++                    items.remove(item);
++                    rebuild();
++                })
++                .create());
+     }
+ 
+     private void open(File file) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
+index 58fc64f1b..b27a2cff7 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
+@@ -6,12 +6,15 @@ import android.content.Context;
+ import android.graphics.drawable.GradientDrawable;
+ import android.view.Gravity;
+ import android.view.View;
++import android.view.animation.DecelerateInterpolator;
++import android.widget.HorizontalScrollView;
+ import android.widget.LinearLayout;
+ import android.widget.ScrollView;
+ import android.widget.TextView;
+ 
+ import com.exteragram.messenger.utils.ui.NeonDesign;
+ 
++import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.R;
+ import org.telegram.ui.ActionBar.ActionBar;
+@@ -19,15 +22,28 @@ import org.telegram.ui.ActionBar.BaseFragment;
+ import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.Components.LayoutHelper;
+ 
+-/** A scrolling screen of cards and buttons, the common shell of the DeatewGram tools. */
++import java.util.HashMap;
++import java.util.function.IntConsumer;
++
++/** A scrolling screen with a banner and cards, the common shell of the DeatewGram tools. */
+ public abstract class DeatewScreen extends BaseFragment {
+ 
+     protected LinearLayout content;
++    private final HashMap<String, Boolean> switches = new HashMap<>();
+ 
+     protected abstract String title();
+ 
+     protected abstract void fill(Context context);
+ 
++    /** Picture of the banner; null for none. */
++    protected String emoji() {
++        return null;
++    }
++
++    protected String subtitle() {
++        return "";
++    }
++
+     @Override
+     public View createView(Context context) {
+         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+@@ -42,19 +58,39 @@ public abstract class DeatewScreen extends BaseFragment {
+         });
+         content = new LinearLayout(context);
+         content.setOrientation(LinearLayout.VERTICAL);
+-        content.setPadding(dp(14), dp(10), dp(14), dp(32));
++        content.setPadding(dp(14), dp(12), dp(14), dp(32));
+         final ScrollView scroll = new ScrollView(context);
+         scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+         scroll.addView(content);
+-        fill(context);
++        switches.clear();
++        build(context);
++        enter(content, 0);
+         fragmentView = scroll;
+         return fragmentView;
+     }
+ 
++    private void build(Context context) {
++        if (emoji() != null) {
++            content.addView(new DeatewViews.Hero(context, emoji(), subtitle()), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 130, 0f, 0f, 0f, 12f));
++        }
++        fill(context);
++    }
++
++    /** Children slide up one after another. */
++    protected static void enter(LinearLayout parent, int from) {
++        for (int i = from; i < parent.getChildCount(); i++) {
++            final View child = parent.getChildAt(i);
++            child.setAlpha(0f);
++            child.setTranslationY(dp(26));
++            child.animate().alpha(1f).translationY(0).setStartDelay(Math.min(i - from, 10) * 45L)
++                    .setDuration(320).setInterpolator(new DecelerateInterpolator(1.6f)).start();
++        }
++    }
++
+     protected void rebuild() {
+         if (content != null) {
+             content.removeAllViews();
+-            fill(content.getContext());
++            build(content.getContext());
+         }
+     }
+ 
+@@ -62,54 +98,121 @@ public abstract class DeatewScreen extends BaseFragment {
+         return LocaleController.getString(id);
+     }
+ 
+-    private GradientDrawable background(boolean selected) {
++    protected GradientDrawable background(boolean selected) {
++        final int white = Theme.getColor(Theme.key_windowBackgroundWhite);
+         final GradientDrawable drawable = new GradientDrawable();
+-        drawable.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+-        drawable.setCornerRadius(dp(16));
+         if (selected) {
++            drawable.setOrientation(GradientDrawable.Orientation.TL_BR);
++            drawable.setColors(new int[]{
++                    androidx.core.graphics.ColorUtils.blendARGB(white, NeonDesign.color(true), 0.16f),
++                    androidx.core.graphics.ColorUtils.blendARGB(white, NeonDesign.color(false), 0.06f)});
+             drawable.setStroke(dp(1.5f), NeonDesign.color(true));
++        } else {
++            drawable.setColor(white);
++            drawable.setStroke(dp(1), DeatewViews.alpha(NeonDesign.color(true), 0x38));
+         }
++        drawable.setCornerRadius(dp(18));
+         return drawable;
+     }
+ 
+-    protected TextView card(CharSequence text, boolean selected, View.OnClickListener click) {
++    protected TextView text(int size, int colorKey) {
+         final TextView view = new TextView(content.getContext());
+-        view.setText(text);
+-        view.setTextSize(15);
+-        view.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++        view.setTextSize(size);
++        view.setTextColor(Theme.getColor(colorKey));
++        return view;
++    }
++
++    protected void add(View view) {
++        content.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f));
++    }
++
++    protected TextView card(CharSequence value, boolean selected, View.OnClickListener click) {
++        final TextView view = text(15, Theme.key_windowBackgroundWhiteBlackText);
++        view.setText(value);
+         view.setBackground(background(selected));
+         view.setPadding(dp(16), dp(14), dp(16), dp(14));
+         if (click != null) {
+             view.setOnClickListener(click);
++            DeatewViews.press(view);
+         }
+-        content.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f));
++        add(view);
+         return view;
+     }
+ 
+-    protected TextView toggle(String label, boolean value, View.OnClickListener click) {
+-        return card((value ? "☑  " : "☐  ") + label, value, click);
++    private void row(String label, boolean value, boolean round, View.OnClickListener click) {
++        final Context context = content.getContext();
++        final LinearLayout row = new LinearLayout(context);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setPadding(dp(16), dp(13), dp(16), dp(13));
++        row.setBackground(background(value));
++        final TextView name = text(15, Theme.key_windowBackgroundWhiteBlackText);
++        name.setText(label);
++        row.addView(name, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
++        final Boolean before = switches.put(label, value);
++        row.addView(new DeatewViews.Switch(context, before == null ? value : before, value, round), LayoutHelper.createLinear(44, 30));
++        row.setOnClickListener(click);
++        DeatewViews.press(row);
++        add(row);
+     }
+ 
+-    protected void hint(CharSequence text) {
+-        final TextView view = new TextView(content.getContext());
+-        view.setText(text);
+-        view.setTextSize(13);
+-        view.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++    protected void toggle(String label, boolean value, View.OnClickListener click) {
++        row(label, value, false, click);
++    }
++
++    /** One of several. */
++    protected void choice(String label, boolean value, View.OnClickListener click) {
++        row(label, value, true, click);
++    }
++
++    protected void chips(String[] labels, int selected, IntConsumer pick) {
++        final Context context = content.getContext();
++        final LinearLayout row = new LinearLayout(context);
++        for (int i = 0; i < labels.length; i++) {
++            final int index = i;
++            final TextView chip = text(14, Theme.key_windowBackgroundWhiteBlackText);
++            chip.setText(labels[i]);
++            chip.setTypeface(AndroidUtilities.bold());
++            chip.setPadding(dp(16), dp(9), dp(16), dp(9));
++            chip.setBackground(background(i == selected));
++            chip.setOnClickListener(v -> pick.accept(index));
++            DeatewViews.press(chip);
++            row.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
++        }
++        final HorizontalScrollView scroll = new HorizontalScrollView(context);
++        scroll.setHorizontalScrollBarEnabled(false);
++        scroll.addView(row);
++        add(scroll);
++    }
++
++    protected void section(String title) {
++        final TextView view = text(14, Theme.key_windowBackgroundWhiteBlueHeader);
++        view.setText(title);
++        view.setTypeface(AndroidUtilities.bold());
++        view.setPadding(dp(6), dp(8), 0, 0);
++        add(view);
++    }
++
++    protected void hint(CharSequence value) {
++        final TextView view = text(13, Theme.key_windowBackgroundWhiteGrayText);
++        view.setText(value);
+         view.setGravity(Gravity.CENTER);
+-        content.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 8f, 4f, 8f, 12f));
++        view.setPadding(dp(8), dp(4), dp(8), dp(4));
++        add(view);
+     }
+ 
+-    protected void button(String text, Runnable run) {
+-        final TextView view = new TextView(content.getContext());
+-        view.setText(text);
+-        view.setTextSize(15);
++    protected void button(String label, Runnable run) {
++        final TextView view = text(15, Theme.key_windowBackgroundWhiteBlackText);
++        view.setText(label);
+         view.setTextColor(0xffffffff);
++        view.setTypeface(AndroidUtilities.bold());
+         view.setShadowLayer(dp(2), 0, dp(1), 0x80000000);
+         view.setGravity(Gravity.CENTER);
+         final GradientDrawable gradient = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{NeonDesign.color(true), NeonDesign.color(false)});
+-        gradient.setCornerRadius(dp(14));
++        gradient.setCornerRadius(dp(25));
+         view.setBackground(gradient);
++        view.setElevation(dp(4));
+         view.setOnClickListener(v -> run.run());
+-        content.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0f, 6f, 0f, 8f));
++        DeatewViews.press(view);
++        content.addView(view, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50, 4f, 6f, 4f, 10f));
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+index 96864a1a1..604a712f0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+@@ -12,6 +12,16 @@ public class DeatewSpaceScreen extends DeatewScreen {
+         return s(R.string.DeatewSpace);
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🪐";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubSpace);
++    }
++
+     @Override
+     protected void fill(Context context) {
+         card(LocaleController.formatString(R.string.DeatewSpaceNow, DeatewSpaces.current() + 1, DeatewSpaces.count(), DeatewSpaces.SIZE), true, null);
+@@ -20,7 +30,7 @@ public class DeatewSpaceScreen extends DeatewScreen {
+         final int[] names = {R.string.DeatewSpaceOnline, R.string.DeatewSpaceEconomy, R.string.DeatewSpaceOff};
+         for (int i = 0; i < names.length; i++) {
+             final int mode = i;
+-            toggle(s(names[i]), DeatewSpaces.mode() == i, v -> {
++            choice(s(names[i]), DeatewSpaces.mode() == i, v -> {
+                 DeatewSpaces.setMode(mode);
+                 rebuild();
+             });
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
+index 6a30df0ee..d03eb6363 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewTabsScreen.java
+@@ -15,8 +15,40 @@ public class DeatewTabsScreen extends DeatewScreen {
+         return s(R.string.DeatewTabs);
+     }
+ 
++    private String[] shown;
++
++    private String[] bar() {
++        final boolean middle = getUserConfig().showContactsTab || ExteraConfig.getShowFeedTab();
++        final java.util.ArrayList<String> tabs = new java.util.ArrayList<>();
++        tabs.add("💬");
++        for (char slot : DeatewTabOrder.get().toCharArray()) {
++            if (slot == 'C') {
++                if (middle) {
++                    tabs.add(ExteraConfig.getShowFeedTab() ? "📰" : "👥");
++                }
++            } else {
++                tabs.add(slot == 'S' ? getUserConfig().showCallsTab ? "📞" : "⚙️" : "👤");
++            }
++        }
++        return tabs.toArray(new String[0]);
++    }
++
++    @Override
++    protected String emoji() {
++        return "🧭";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubTabs);
++    }
++
+     @Override
+     protected void fill(Context context) {
++        final String[] bar = bar();
++        final DeatewViews.TabsPreview preview = new DeatewViews.TabsPreview(context, shown == null ? bar : shown, bar);
++        shown = bar;
++        content.addView(preview, org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 62, 0f, 0f, 0f, 12f));
+         toggle(s(R.string.MainTabsContacts), getUserConfig().showContactsTab, v -> {
+             getUserConfig().setShowContactsTab(null, !getUserConfig().showContactsTab);
+             rebuild();
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
+index 11f3b0f83..48ba5defc 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewThemeScreen.java
+@@ -1,15 +1,10 @@
+ package com.exteragram.messenger.tools;
+ 
+-import static org.telegram.messenger.AndroidUtilities.dp;
+-
+ import android.content.ClipData;
+ import android.content.ClipboardManager;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.graphics.Bitmap;
+-import android.graphics.Canvas;
+-import android.graphics.Paint;
+-import android.graphics.Path;
+ import android.view.View;
+ import android.widget.ImageView;
+ import android.widget.Toast;
+@@ -24,7 +19,6 @@ import com.google.zxing.qrcode.QRCodeWriter;
+ import org.json.JSONObject;
+ import org.telegram.messenger.FileLog;
+ import org.telegram.messenger.R;
+-import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.CameraScanActivity;
+ import org.telegram.ui.Components.LayoutHelper;
+ 
+@@ -71,30 +65,51 @@ public class DeatewThemeScreen extends DeatewScreen {
+         }
+     }
+ 
++    private View rounded(View view, int height) {
++        view.setOutlineProvider(new android.view.ViewOutlineProvider() {
++            @Override
++            public void getOutline(View v, android.graphics.Outline outline) {
++                outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), org.telegram.messenger.AndroidUtilities.dp(22));
++            }
++        });
++        view.setClipToOutline(true);
++        view.setMinimumHeight(org.telegram.messenger.AndroidUtilities.dp(height));
++        final android.widget.FrameLayout box = new android.widget.FrameLayout(view.getContext());
++        box.addView(view, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height));
++        return box;
++    }
++
++    @Override
++    protected String emoji() {
++        return "🎨";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubTheme);
++    }
++
+     @Override
+     protected void fill(Context context) {
+-        final View preview = new View(context) {
+-            private final Path path = new Path();
+-            private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
++        add(rounded(new DeatewViews.ChatPreview(context, false, false), 200));
+ 
+-            @Override
+-            protected void onDraw(Canvas canvas) {
+-                canvas.drawColor(0xff07060d);
+-                // two bubbles and the input line
+-                final float[][] boxes = {{16, 16, 220, 62}, {110, 76, 314, 122}, {16, 140, 314, 182}};
+-                final float scale = getWidth() / (float) dp(330);
+-                for (int i = 0; i < boxes.length; i++) {
+-                    path.rewind();
+-                    path.addRoundRect(dp(boxes[i][0]) * scale, dp(boxes[i][1]), dp(boxes[i][2]) * scale, dp(boxes[i][3]), dp(18), dp(18), Path.Direction.CW);
+-                    fill.setColor(0xff15121f);
+-                    canvas.drawPath(path, fill);
+-                    NeonDesign.outline(canvas, path, NeonDesign.color(i != 1), 255);
+-                }
++        section(s(R.string.DeatewThemePresets));
++        final int[] colors = {0xffb14cff, 0xff00e5ff, 0xffff3d8b, 0xff39ff88, 0xffffa62b, 0xff4d7cff, 0xffff4d4d};
++        final String[] names = s(R.string.DeatewThemePresetNames).split("\\|");
++        int current = -1;
++        final String[] labels = new String[colors.length];
++        for (int i = 0; i < colors.length; i++) {
++            labels[i] = names[Math.min(i, names.length - 1)];
++            if (ExteraConfig.getNeonColor() == NeonDesign.CUSTOM && ExteraConfig.getNeonCustomColor() == colors[i]) {
++                current = i;
+             }
+-        };
+-        preview.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+-        content.addView(preview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 200, 0f, 0f, 0f, 10f));
+-
++        }
++        chips(labels, current, i -> {
++            ExteraConfig.setNeonColor(NeonDesign.CUSTOM);
++            ExteraConfig.setNeonCustomColor(colors[i]);
++            rebuild();
++        });
++        section(s(R.string.DeatewThemeFine));
+         card("🎨 " + s(R.string.DeatewThemeColor), false, v -> NeonColorPicker.show(context, getResourceProvider(), this::rebuild));
+         toggle(s(R.string.DeatewThemeSwap), ExteraConfig.getNeonSwapColors(), v -> {
+             ExteraConfig.setNeonSwapColors(!ExteraConfig.getNeonSwapColors());
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+new file mode 100644
+index 000000000..fb31c5213
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+@@ -0,0 +1,333 @@
++package com.exteragram.messenger.tools;
++
++import static org.telegram.messenger.AndroidUtilities.dp;
++
++import android.annotation.SuppressLint;
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.RadialGradient;
++import android.graphics.RectF;
++import android.graphics.Shader;
++import android.os.SystemClock;
++import android.view.MotionEvent;
++import android.view.View;
++
++import com.exteragram.messenger.utils.ui.NeonDesign;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.ui.ActionBar.Theme;
++
++/** Drawn pieces of the DeatewGram screens: header, switch, charts and live previews. */
++final class DeatewViews {
++
++    private DeatewViews() {
++    }
++
++    static int alpha(int color, int alpha) {
++        return (color & 0x00ffffff) | (alpha << 24);
++    }
++
++    private static float ease(long start, long duration) {
++        final float t = Math.min(1f, (SystemClock.uptimeMillis() - start) / (float) duration);
++        final float u = 1f - t;
++        return 1f - u * u * u;
++    }
++
++    /** A card that shrinks a little under the finger. */
++    @SuppressLint("ClickableViewAccessibility")
++    static void press(View view) {
++        view.setOnTouchListener((v, event) -> {
++            final int action = event.getActionMasked();
++            if (action == MotionEvent.ACTION_DOWN) {
++                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
++            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
++                v.animate().scaleX(1f).scaleY(1f).setDuration(220).start();
++            }
++            return false;
++        });
++    }
++
++    /** Gradient banner with drifting lights and a floating picture. */
++    static final class Hero extends View {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path clip = new Path();
++        private final RectF rect = new RectF();
++        private final String emoji;
++        private final String subtitle;
++
++        Hero(Context context, String emoji, String subtitle) {
++            super(context);
++            this.emoji = emoji;
++            this.subtitle = subtitle;
++            text.setTextAlign(Paint.Align.CENTER);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float w = getWidth(), h = getHeight();
++            final double time = SystemClock.uptimeMillis() / 1600.0;
++            final int first = NeonDesign.color(true), second = NeonDesign.color(false);
++            rect.set(0, 0, w, h);
++            clip.rewind();
++            clip.addRoundRect(rect, dp(22), dp(22), Path.Direction.CW);
++            canvas.save();
++            canvas.clipPath(clip);
++            canvas.drawColor(0xff100b1f);
++            for (int i = 0; i < 2; i++) {
++                final float x = w * (i == 0 ? 0.2f : 0.8f) + (float) Math.sin(time + i * 3) * dp(36);
++                final float y = h * 0.5f + (float) Math.cos(time * 0.8 + i) * dp(30);
++                paint.setShader(new RadialGradient(x, y, dp(120), alpha(i == 0 ? first : second, 0x99), 0, Shader.TileMode.CLAMP));
++                canvas.drawRect(rect, paint);
++            }
++            paint.setShader(null);
++            text.setTextSize(dp(46));
++            text.setColor(0xffffffff);
++            canvas.drawText(emoji, w / 2, h * 0.52f + (float) Math.sin(time * 1.7) * dp(5), text);
++            text.setTextSize(dp(13));
++            text.setColor(0xddffffff);
++            String line = subtitle;
++            while (line.length() > 4 && text.measureText(line) > w - dp(24)) {
++                line = line.substring(0, line.length() - 2) + "…";
++            }
++            canvas.drawText(line, w / 2, h - dp(18), text);
++            canvas.restore();
++            postInvalidateDelayed(32);
++        }
++    }
++
++    /** Neon switch that slides from its previous position. */
++    static final class Switch extends View {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final RectF rect = new RectF();
++        private final boolean on;
++        private final boolean from;
++        private final boolean round;
++        private final long start = SystemClock.uptimeMillis();
++
++        Switch(Context context, boolean from, boolean on, boolean round) {
++            super(context);
++            this.from = from;
++            this.on = on;
++            this.round = round;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float t = ease(start, 280);
++            final float value = (from ? 1 : 0) + ((on ? 1 : 0) - (from ? 1 : 0)) * t;
++            final int accent = NeonDesign.color(true);
++            final float cy = getHeight() / 2f;
++            if (round) {
++                final float cx = getWidth() - dp(12);
++                paint.setStyle(Paint.Style.STROKE);
++                paint.setStrokeWidth(dp(2));
++                paint.setColor(value > 0.5f ? accent : 0x66888888);
++                canvas.drawCircle(cx, cy, dp(10), paint);
++                paint.setStyle(Paint.Style.FILL);
++                paint.setColor(accent);
++                canvas.drawCircle(cx, cy, dp(5.5f) * value, paint);
++            } else {
++                rect.set(0, cy - dp(11), getWidth(), cy + dp(11));
++                paint.setStyle(Paint.Style.FILL);
++                paint.setColor(0x44888888);
++                canvas.drawRoundRect(rect, dp(11), dp(11), paint);
++                paint.setColor(alpha(accent, (int) (255 * value)));
++                canvas.drawRoundRect(rect, dp(11), dp(11), paint);
++                final float x = dp(11) + (getWidth() - dp(22)) * value;
++                paint.setColor(0xffffffff);
++                paint.setShadowLayer(dp(6) * value + 1, 0, 0, accent);
++                canvas.drawCircle(x, cy, dp(8.5f), paint);
++                paint.clearShadowLayer();
++            }
++            if (t < 1f) {
++                invalidate();
++            }
++        }
++    }
++
++    /** Ring of shares that grows in, with a total in the middle. */
++    static final class Donut extends View {
++        static final int[] COLORS = {0xffb46bff, 0xff4cc9f0, 0xff06d6a0, 0xffffb703};
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final RectF rect = new RectF();
++        private final long[] values;
++        private final String center;
++        private final long start = SystemClock.uptimeMillis();
++
++        Donut(Context context, long[] values, String center) {
++            super(context);
++            this.values = values;
++            this.center = center;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float t = ease(start, 700);
++            final float r = getHeight() / 2f - dp(14);
++            rect.set(getWidth() / 2f - r, getHeight() / 2f - r, getWidth() / 2f + r, getHeight() / 2f + r);
++            paint.setStyle(Paint.Style.STROKE);
++            paint.setStrokeWidth(dp(18));
++            paint.setColor(0x22888888);
++            canvas.drawArc(rect, 0, 360, false, paint);
++            long total = 0;
++            for (long v : values) {
++                total += v;
++            }
++            float angle = -90;
++            for (int i = 0; total > 0 && i < values.length; i++) {
++                final float sweep = 360f * values[i] / total * t;
++                paint.setColor(COLORS[i % COLORS.length]);
++                canvas.drawArc(rect, angle, Math.max(0, sweep - 1.5f), false, paint);
++                angle += sweep;
++            }
++            paint.setStyle(Paint.Style.FILL);
++            paint.setTextAlign(Paint.Align.CENTER);
++            paint.setTextSize(dp(20));
++            paint.setTypeface(AndroidUtilities.bold());
++            paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
++            canvas.drawText(center, getWidth() / 2f, getHeight() / 2f + dp(7), paint);
++            if (t < 1f) {
++                invalidate();
++            }
++        }
++    }
++
++    /** 24 bars of activity by hour. */
++    static final class Bars extends View {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final long[] values;
++        private final long start = SystemClock.uptimeMillis();
++
++        Bars(Context context, long[] values) {
++            super(context);
++            this.values = values;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float t = ease(start, 800);
++            long max = 1;
++            for (long v : values) {
++                max = Math.max(max, v);
++            }
++            final float step = getWidth() / (float) values.length;
++            final float bottom = getHeight() - dp(18);
++            paint.setShader(new LinearGradient(0, 0, 0, bottom, NeonDesign.color(true), NeonDesign.color(false), Shader.TileMode.CLAMP));
++            for (int i = 0; i < values.length; i++) {
++                final float height = Math.max(dp(3), (bottom - dp(4)) * values[i] / max * t);
++                canvas.drawRoundRect(i * step + dp(1.5f), bottom - height, (i + 1) * step - dp(1.5f), bottom, dp(3), dp(3), paint);
++            }
++            paint.setShader(null);
++            paint.setTextSize(dp(11));
++            paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++            paint.setTextAlign(Paint.Align.CENTER);
++            for (int hour = 0; hour < values.length; hour += 6) {
++                canvas.drawText(hour + ":00", Math.max(dp(14), hour * step + step / 2), getHeight() - dp(3), paint);
++            }
++            if (t < 1f) {
++                invalidate();
++            }
++        }
++    }
++
++    /** A small phone chat drawn in the given neon color; breathing outline. */
++    static final class ChatPreview extends View {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final Path path = new Path();
++        private final boolean snow;
++        private final boolean lights;
++
++        ChatPreview(Context context, boolean snow, boolean lights) {
++            super(context);
++            this.snow = snow;
++            this.lights = lights;
++            setLayerType(LAYER_TYPE_SOFTWARE, null); // the neon blur needs it
++        }
++
++        private void bubble(Canvas canvas, float left, float top, float right, float bottom, int color, int glow) {
++            path.rewind();
++            path.addRoundRect(new RectF(left, top, right, bottom), dp(18), dp(18), Path.Direction.CW);
++            paint.setStyle(Paint.Style.FILL);
++            paint.setColor(0xff171325);
++            canvas.drawPath(path, paint);
++            NeonDesign.outline(canvas, path, color, glow);
++            // two lines of "text"
++            paint.setColor(0x55ffffff);
++            canvas.drawRoundRect(left + dp(14), top + dp(13), right - dp(30), top + dp(19), dp(3), dp(3), paint);
++            canvas.drawRoundRect(left + dp(14), top + dp(27), left + (right - left) * 0.55f, top + dp(33), dp(3), dp(3), paint);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final long now = SystemClock.uptimeMillis();
++            final float w = getWidth();
++            final int glow = 190 + (int) (65 * Math.sin(now / 600.0));
++            canvas.drawColor(0xff07060d);
++            bubble(canvas, dp(14), dp(20), w * 0.68f, dp(66), NeonDesign.color(true), glow);
++            bubble(canvas, w * 0.34f, dp(80), w - dp(14), dp(126), NeonDesign.color(false), glow);
++            bubble(canvas, dp(14), dp(140), w - dp(14), dp(186), NeonDesign.color(true), glow);
++            paint.setStyle(Paint.Style.FILL);
++            if (snow) {
++                paint.setColor(0xccffffff);
++                for (int i = 0; i < 34; i++) {
++                    final float x = (i * 97 % 101) / 101f * w + (float) Math.sin(now / 900.0 + i) * dp(6);
++                    final float y = (now / (18f + i % 7 * 4) + i * dp(23)) % getHeight();
++                    canvas.drawCircle(x, y, dp(1 + i % 3 * 0.6f), paint);
++                }
++            }
++            if (lights) {
++                final int[] colors = {0xffff4d6d, 0xffffd166, 0xff06d6a0, 0xff4cc9f0, 0xffb46bff};
++                for (int i = 0, x = dp(10); x < w; i++, x += dp(22)) {
++                    paint.setColor(alpha(colors[i % colors.length], (i + now / 500) % 3 == 0 ? 90 : 255));
++                    canvas.drawCircle(x, dp(6) + i % 2 * dp(2), dp(3), paint);
++                }
++            }
++            postInvalidateDelayed(40);
++        }
++    }
++
++    /** The bottom bar as it will look; tabs glide to their new places. */
++    static final class TabsPreview extends View {
++        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final String[] from;
++        private final String[] to;
++        private final long start = SystemClock.uptimeMillis();
++
++        TabsPreview(Context context, String[] from, String[] to) {
++            super(context);
++            this.from = from;
++            this.to = to;
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            final float t = ease(start, 420);
++            paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
++            canvas.drawRoundRect(0, 0, getWidth(), getHeight(), dp(22), dp(22), paint);
++            final float step = getWidth() / (float) to.length;
++            paint.setColor(alpha(NeonDesign.color(true), 0x44));
++            canvas.drawRoundRect(dp(6), dp(6), step - dp(6), getHeight() - dp(6), dp(18), dp(18), paint);
++            paint.setTextAlign(Paint.Align.CENTER);
++            paint.setTextSize(dp(24));
++            paint.setColor(0xffffffff);
++            for (int i = 0; i < to.length; i++) {
++                int old = i;
++                for (int j = 0; j < from.length; j++) {
++                    if (from[j].equals(to[i])) {
++                        old = j;
++                        break;
++                    }
++                }
++                final float x = step * (old + (i - old) * t) + step / 2;
++                canvas.drawText(to[i], x, getHeight() / 2f + dp(8), paint);
++            }
++            if (t < 1f) {
++                invalidate();
++            }
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewYearScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewYearScreen.java
+index cd6d800bc..611b92c84 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewYearScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewYearScreen.java
+@@ -36,6 +36,16 @@ public class DeatewYearScreen extends DeatewScreen {
+         return "ID " + id;
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🏆";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubYear);
++    }
++
+     @Override
+     protected void fill(Context context) {
+         final List<DeatewStats.Entry> list = DeatewStats.list(currentAccount);
+@@ -70,7 +80,9 @@ public class DeatewYearScreen extends DeatewScreen {
+             card(text, true, null);
+             share.append(text).append('\n');
+         }
+-        hint(s(R.string.DeatewYearTop));
++        section(s(R.string.DeatewYearHours));
++        content.addView(new DeatewViews.Bars(context, hours), org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 140, 0f, 0f, 0f, 8f));
++        section(s(R.string.DeatewYearTop));
+         final String[] medals = {"🥇", "🥈", "🥉", "4.", "5."};
+         for (int i = 0; i < list.size() && i < medals.length; i++) {
+             card(medals[i] + " " + name(list.get(i).dialogId) + " — " + list.get(i).total(), false, null);
+diff --git a/TMessagesProj/src/main/java/javac.20261226_180441.args b/TMessagesProj/src/main/java/javac.20261226_180441.args
+new file mode 100644
+index 000000000..8935d3f6a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/javac.20261226_180441.args
+@@ -0,0 +1,21 @@
++-proc:none
++-Xmaxerrs
++5000
++-d
++/tmp/jc
++com/exteragram/messenger/tools/DeatewCleanupScreen.java
++com/exteragram/messenger/tools/DeatewCopies.java
++com/exteragram/messenger/tools/DeatewDrafts.java
++com/exteragram/messenger/tools/DeatewDraftsScreen.java
++com/exteragram/messenger/tools/DeatewGarland.java
++com/exteragram/messenger/tools/DeatewHolidayScreen.java
++com/exteragram/messenger/tools/DeatewReportScreen.java
++com/exteragram/messenger/tools/DeatewSavedScreen.java
++com/exteragram/messenger/tools/DeatewScreen.java
++com/exteragram/messenger/tools/DeatewSpaceScreen.java
++com/exteragram/messenger/tools/DeatewSpaces.java
++com/exteragram/messenger/tools/DeatewTabOrder.java
++com/exteragram/messenger/tools/DeatewTabsScreen.java
++com/exteragram/messenger/tools/DeatewThemeScreen.java
++com/exteragram/messenger/tools/DeatewViews.java
++com/exteragram/messenger/tools/DeatewYearScreen.java
+diff --git a/TMessagesProj/src/main/java/javac.20261226_180657.args b/TMessagesProj/src/main/java/javac.20261226_180657.args
+new file mode 100644
+index 000000000..8935d3f6a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/javac.20261226_180657.args
+@@ -0,0 +1,21 @@
++-proc:none
++-Xmaxerrs
++5000
++-d
++/tmp/jc
++com/exteragram/messenger/tools/DeatewCleanupScreen.java
++com/exteragram/messenger/tools/DeatewCopies.java
++com/exteragram/messenger/tools/DeatewDrafts.java
++com/exteragram/messenger/tools/DeatewDraftsScreen.java
++com/exteragram/messenger/tools/DeatewGarland.java
++com/exteragram/messenger/tools/DeatewHolidayScreen.java
++com/exteragram/messenger/tools/DeatewReportScreen.java
++com/exteragram/messenger/tools/DeatewSavedScreen.java
++com/exteragram/messenger/tools/DeatewScreen.java
++com/exteragram/messenger/tools/DeatewSpaceScreen.java
++com/exteragram/messenger/tools/DeatewSpaces.java
++com/exteragram/messenger/tools/DeatewTabOrder.java
++com/exteragram/messenger/tools/DeatewTabsScreen.java
++com/exteragram/messenger/tools/DeatewThemeScreen.java
++com/exteragram/messenger/tools/DeatewViews.java
++com/exteragram/messenger/tools/DeatewYearScreen.java
+diff --git a/TMessagesProj/src/main/java/javac.20261226_180918.args b/TMessagesProj/src/main/java/javac.20261226_180918.args
+new file mode 100644
+index 000000000..8935d3f6a
+--- /dev/null
++++ b/TMessagesProj/src/main/java/javac.20261226_180918.args
+@@ -0,0 +1,21 @@
++-proc:none
++-Xmaxerrs
++5000
++-d
++/tmp/jc
++com/exteragram/messenger/tools/DeatewCleanupScreen.java
++com/exteragram/messenger/tools/DeatewCopies.java
++com/exteragram/messenger/tools/DeatewDrafts.java
++com/exteragram/messenger/tools/DeatewDraftsScreen.java
++com/exteragram/messenger/tools/DeatewGarland.java
++com/exteragram/messenger/tools/DeatewHolidayScreen.java
++com/exteragram/messenger/tools/DeatewReportScreen.java
++com/exteragram/messenger/tools/DeatewSavedScreen.java
++com/exteragram/messenger/tools/DeatewScreen.java
++com/exteragram/messenger/tools/DeatewSpaceScreen.java
++com/exteragram/messenger/tools/DeatewSpaces.java
++com/exteragram/messenger/tools/DeatewTabOrder.java
++com/exteragram/messenger/tools/DeatewTabsScreen.java
++com/exteragram/messenger/tools/DeatewThemeScreen.java
++com/exteragram/messenger/tools/DeatewViews.java
++com/exteragram/messenger/tools/DeatewYearScreen.java
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index 745951bc5..17f487e84 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Просмотр и автоудаление сохранённых копий\n• Очистка памяти и история черновиков\n• Редактор темы с QR, порядок вкладок\n• Скорость 0,5–3× для каждого чата\n• Расшифровка кружков офлайн\n• Пересылка всегда открывает список чатов с папками\n• Второе пространство: ещё 16 аккаунтов\n• Итоги года, гирлянда, отчёт об ошибке</string>
++    <string name="DeatewWhatsNewText">• Новый вид разделов: анимации, переключатели, живые примеры\n• Сохранённые сообщения карточками с миниатюрами и фильтрами\n• Готовые неоновые образы и диаграммы</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1918,4 +1918,21 @@
+     <string name="DeatewSpaceEconomy">Экономно: проверять примерно раз в 15 минут</string>
+     <string name="DeatewSpaceOff">Выключены, пока не перейдёте</string>
+     <string name="DeatewSpaceInfo">В каждом пространстве до 16 своих аккаунтов. В экономном режиме сообщения и ответы из уведомлений могут задерживаться, а если Android закрыл приложение, проверки не будет. Это не защита паролем: переключить пространство может любой, у кого открыт клиент.</string>
++    <string name="DeatewSavedStats">Записей: %1$d · файлов: %2$d · %3$s</string>
++    <string name="DeatewSavedFilters">Все|Тексты|Фото|Видео|Кружки|Голосовые|Файлы|Одноразовые</string>
++    <string name="DeatewSavedMedia">Сохранённый файл</string>
++    <string name="DeatewSavedEmpty">Здесь появятся удалённые и одноразовые сообщения. Сохранение включается в разделе «Приватность».</string>
++    <string name="DeatewMore">Показать ещё</string>
++    <string name="DeatewThemePresets">Готовые образы</string>
++    <string name="DeatewThemePresetNames">💜 Неон|🩵 Лёд|🩷 Сакура|💚 Матрица|🧡 Закат|💙 Океан|❤️ Рубин</string>
++    <string name="DeatewThemeFine">Тонкая настройка</string>
++    <string name="DeatewYearHours">Активность по часам</string>
++    <string name="DeatewSubTheme">Соберите свой неон</string>
++    <string name="DeatewSubTabs">Панель под вашу руку</string>
++    <string name="DeatewSubCleanup">Сколько места занимают медиа</string>
++    <string name="DeatewSubYear">Ваше общение в цифрах</string>
++    <string name="DeatewSubHoliday">Немного праздника в клиенте</string>
++    <string name="DeatewSubSpace">Ещё 16 аккаунтов по соседству</string>
++    <string name="DeatewSubReport">Помогите сделать клиент лучше</string>
++    <string name="DeatewSubDrafts">Нажмите, чтобы вернуть текст</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 30b167b8b..5579b393a 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Browse and auto-remove saved copies\n• Free up space, draft history\n• Theme editor with QR, tab order\n• Speed 0.5–3× for every chat\n• Offline round video transcription\n• Forwarding always opens the chat list with folders\n• Second space: 16 more accounts\n• Year in review, garland, bug report</string>
++    <string name="DeatewWhatsNewText">• New look of the tool screens: animations, switches, live previews\n• Saved messages as cards with thumbnails and filters\n• Ready neon looks and charts</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -1964,4 +1964,21 @@
+     <string name="DeatewSpaceEconomy">Economy: check about every 15 minutes</string>
+     <string name="DeatewSpaceOff">Off until you go there</string>
+     <string name="DeatewSpaceInfo">Each space holds up to 16 accounts of its own. In economy mode messages and replies from notifications may be late, and nothing is checked if Android closed the app. This is not password protection: anyone with the open app can switch.</string>
++    <string name="DeatewSavedStats">Records: %1$d · files: %2$d · %3$s</string>
++    <string name="DeatewSavedFilters">All|Text|Photos|Videos|Round|Voice|Files|View once</string>
++    <string name="DeatewSavedMedia">Saved file</string>
++    <string name="DeatewSavedEmpty">Deleted and view-once messages appear here. Turn saving on in Privacy.</string>
++    <string name="DeatewMore">Show more</string>
++    <string name="DeatewThemePresets">Ready looks</string>
++    <string name="DeatewThemePresetNames">💜 Neon|🩵 Ice|🩷 Sakura|💚 Matrix|🧡 Sunset|💙 Ocean|❤️ Ruby</string>
++    <string name="DeatewThemeFine">Fine tuning</string>
++    <string name="DeatewYearHours">Activity by hour</string>
++    <string name="DeatewSubTheme">Build your own neon</string>
++    <string name="DeatewSubTabs">A bar that fits your hand</string>
++    <string name="DeatewSubCleanup">How much room the media takes</string>
++    <string name="DeatewSubYear">Your chats in numbers</string>
++    <string name="DeatewSubHoliday">A bit of holiday in the app</string>
++    <string name="DeatewSubSpace">16 more accounts next door</string>
++    <string name="DeatewSubReport">Help make the client better</string>
++    <string name="DeatewSubDrafts">Tap to bring the text back</string>
+ </resources>
