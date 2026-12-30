@@ -1,0 +1,2837 @@
+diff --git a/TMessagesProj/jni/TgNetWrapper.cpp b/TMessagesProj/jni/TgNetWrapper.cpp
+index 2db8223b..d6d0ef19 100644
+--- a/TMessagesProj/jni/TgNetWrapper.cpp
++++ b/TMessagesProj/jni/TgNetWrapper.cpp
+@@ -755,9 +755,7 @@ void init(JNIEnv *env, jclass c, jint instanceNum, jint version, jint layer, jin
+ void setJava(JNIEnv *env, jclass c, jboolean useJavaByteBuffers) {
+     ConnectionsManager::useJavaVM(java, useJavaByteBuffers);
+     static Delegate *delegate = new Delegate();
+-    for (int a = 0; a < MAX_ACCOUNT_COUNT; a++) {
+-        ConnectionsManager::getInstance(a).setDelegate(delegate);
+-    }
++    ConnectionsManager::defaultDelegate = delegate;
+ }
+ 
+ static const char *ConnectionsManagerClassPathName = "org/telegram/tgnet/ConnectionsManager";
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+index 51e5b142..ea3c69d4 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
++++ b/TMessagesProj/jni/tgnet/ConnectionsManager.cpp
+@@ -48,6 +48,7 @@ static constexpr int32_t MAX_CAPTCHA_CHECKS = 5;
+ 
+ ConnectionsManager::ConnectionsManager(int32_t instance) {
+     instanceNum = instance;
++    delegate = defaultDelegate;
+     if ((epolFd = epoll_create(128)) == -1) {
+         if (LOGS_ENABLED) DEBUG_E("unable to create epoll instance");
+         exit(1);
+@@ -142,105 +143,22 @@ ConnectionsManager::~ConnectionsManager() {
+ }
+ 
+ ConnectionsManager& ConnectionsManager::getInstance(int32_t instanceNum) {
+-    switch (instanceNum) {
+-        case 0:
+-            static ConnectionsManager instance0(0);
+-            return instance0;
+-        case 1:
+-            static ConnectionsManager instance1(1);
+-            return instance1;
+-        case 2:
+-            static ConnectionsManager instance2(2);
+-            return instance2;
+-        case 3:
+-            static ConnectionsManager instance3(3);
+-            return instance3;
+-        case 4:
+-            static ConnectionsManager instance4(4);
+-            return instance4;
+-        case 5:
+-            static ConnectionsManager instance5(5);
+-            return instance5;
+-        case 6:
+-            static ConnectionsManager instance6(6);
+-            return instance6;
+-        case 7:
+-            static ConnectionsManager instance7(7);
+-            return instance7;
+-        case 8:
+-            static ConnectionsManager instance8(8);
+-            return instance8;
+-        case 9:
+-            static ConnectionsManager instance9(9);
+-            return instance9;
+-        case 10:
+-            static ConnectionsManager instance10(10);
+-            return instance10;
+-        case 11:
+-            static ConnectionsManager instance11(11);
+-            return instance11;
+-        case 12:
+-            static ConnectionsManager instance12(12);
+-            return instance12;
+-        case 13:
+-            static ConnectionsManager instance13(13);
+-            return instance13;
+-        case 14:
+-            static ConnectionsManager instance14(14);
+-            return instance14;
+-        case 15:
+-            static ConnectionsManager instance15(15);
+-            return instance15;
+-        case 16:
+-            static ConnectionsManager instance16(16);
+-            return instance16;
+-        case 17:
+-            static ConnectionsManager instance17(17);
+-            return instance17;
+-        case 18:
+-            static ConnectionsManager instance18(18);
+-            return instance18;
+-        case 19:
+-            static ConnectionsManager instance19(19);
+-            return instance19;
+-        case 20:
+-            static ConnectionsManager instance20(20);
+-            return instance20;
+-        case 21:
+-            static ConnectionsManager instance21(21);
+-            return instance21;
+-        case 22:
+-            static ConnectionsManager instance22(22);
+-            return instance22;
+-        case 23:
+-            static ConnectionsManager instance23(23);
+-            return instance23;
+-        case 24:
+-            static ConnectionsManager instance24(24);
+-            return instance24;
+-        case 25:
+-            static ConnectionsManager instance25(25);
+-            return instance25;
+-        case 26:
+-            static ConnectionsManager instance26(26);
+-            return instance26;
+-        case 27:
+-            static ConnectionsManager instance27(27);
+-            return instance27;
+-        case 28:
+-            static ConnectionsManager instance28(28);
+-            return instance28;
+-        case 29:
+-            static ConnectionsManager instance29(29);
+-            return instance29;
+-        case 30:
+-            static ConnectionsManager instance30(30);
+-            return instance30;
+-        case 31:
+-        default:
+-            static ConnectionsManager instance31(31);
+-            return instance31;
++    // created on first use: an instance owns an epoll, an eventfd and a 2 MB buffer
++    static std::atomic<ConnectionsManager *> instances[MAX_ACCOUNT_COUNT];
++    static std::mutex instancesMutex;
++    if (instanceNum < 0 || instanceNum >= MAX_ACCOUNT_COUNT) {
++        instanceNum = MAX_ACCOUNT_COUNT - 1;
+     }
++    ConnectionsManager *instance = instances[instanceNum].load(std::memory_order_acquire);
++    if (instance == nullptr) {
++        std::lock_guard<std::mutex> guard(instancesMutex);
++        instance = instances[instanceNum].load(std::memory_order_relaxed);
++        if (instance == nullptr) {
++            instance = new ConnectionsManager(instanceNum);
++            instances[instanceNum].store(instance, std::memory_order_release);
++        }
++    }
++    return *instance;
+ }
+ 
+ int ConnectionsManager::callEvents(int64_t now) {
+@@ -3715,6 +3633,8 @@ ConnectionState ConnectionsManager::getConnectionState() {
+     return connectionState;
+ }
+ 
++ConnectiosManagerDelegate *ConnectionsManager::defaultDelegate = nullptr;
++
+ void ConnectionsManager::setDelegate(ConnectiosManagerDelegate *connectiosManagerDelegate) {
+     delegate = connectiosManagerDelegate;
+ }
+diff --git a/TMessagesProj/jni/tgnet/ConnectionsManager.h b/TMessagesProj/jni/tgnet/ConnectionsManager.h
+index 265e446e..0de4109e 100644
+--- a/TMessagesProj/jni/tgnet/ConnectionsManager.h
++++ b/TMessagesProj/jni/tgnet/ConnectionsManager.h
+@@ -15,6 +15,7 @@
+ #include <sys/epoll.h>
+ #include <map>
+ #include <atomic>
++#include <mutex>
+ #include <unordered_set>
+ #include "Defines.h"
+ 
+@@ -60,6 +61,8 @@ public:
+     void applyDatacenterAddress(uint32_t datacenterId, std::string ipAddress, uint32_t port);
+     void importSessionAuthKey(uint32_t datacenterId, uint8_t *authKey);
+     void setDelegate(ConnectiosManagerDelegate *connectiosManagerDelegate);
++    /** Given to every instance created later. */
++    static ConnectiosManagerDelegate *defaultDelegate;
+     ConnectionState getConnectionState();
+     void setUserId(int64_t userId);
+     void setUserPremium(bool premium);
+diff --git a/TMessagesProj/jni/tgnet/Defines.h b/TMessagesProj/jni/tgnet/Defines.h
+index a4c41c04..f6967c3b 100644
+--- a/TMessagesProj/jni/tgnet/Defines.h
++++ b/TMessagesProj/jni/tgnet/Defines.h
+@@ -28,7 +28,7 @@
+ #define DOWNLOAD_CONNECTIONS_COUNT 8
+ #define UPLOAD_CONNECTIONS_COUNT 8
+ #define CONNECTION_BACKGROUND_KEEP_TIME 10000
+-#define MAX_ACCOUNT_COUNT 32
++#define MAX_ACCOUNT_COUNT 128
+ #define USE_DELEGATE_HOST_RESOLVE
+ 
+ #define USE_IPV4_ONLY 0
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index e06bbc80..b6afd311 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -254,6 +254,7 @@ var neonChecks by BooleanPref(true)
+ var neonWaveform by BooleanPref(true)
+ var holographicMessages by BooleanPref(false)
+ var deatewStatsEnabled by BooleanPref(true)
++var clearGlass by BooleanPref(true)
+ var glassPress by BooleanPref(true)
+ var glassMessages by BooleanPref(true)
+ var glassReactions by BooleanPref(true)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java b/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java
+index f625e1b7..2bd689ff 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/camera/DeatewCameraTools.java
+@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable;
+ import android.view.Gravity;
+ import android.view.View;
+ import android.view.ViewGroup;
++import android.view.ViewTreeObserver;
+ import android.widget.LinearLayout;
+ import android.widget.TextView;
+ 
+@@ -64,14 +65,25 @@ public final class DeatewCameraTools {
+             update();
+         });
+         // the bar follows the camera controls, whatever shows or hides them
+-        panel.getViewTreeObserver().addOnPreDrawListener(() -> {
+-            sync();
+-            return true;
+-        });
+-        container.getViewTreeObserver().addOnPreDrawListener(() -> {
++        // listen only while on screen: a listener left on the window keeps the whole sheet alive
++        final ViewTreeObserver.OnPreDrawListener follow = () -> {
+             sync();
+             return true;
++        };
++        bar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
++            @Override
++            public void onViewAttachedToWindow(View v) {
++                v.getViewTreeObserver().addOnPreDrawListener(follow);
++            }
++
++            @Override
++            public void onViewDetachedFromWindow(View v) {
++                v.getViewTreeObserver().removeOnPreDrawListener(follow);
++            }
+         });
++        if (bar.isAttachedToWindow()) {
++            bar.getViewTreeObserver().addOnPreDrawListener(follow);
++        }
+         update();
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/export/ExportService.java b/TMessagesProj/src/main/java/com/exteragram/messenger/export/ExportService.java
+index 82256d1e..383e6860 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/export/ExportService.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/export/ExportService.java
+@@ -202,7 +202,7 @@ public class ExportService extends Service implements NotificationCenter.Notific
+ 
+     private static int processingAccount() {
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (ExportController.getInstance(a).isRunning()) {
++            if (UserConfig.getInstance(a).isClientActivated() && ExportController.getInstance(a).isRunning()) {
+                 return a;
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+index 65a075c5..6a96a5c8 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ghost/GhostStore.java
+@@ -22,6 +22,7 @@ import org.telegram.messenger.MessagesStorage;
+ import org.telegram.messenger.NotificationCenter;
+ import org.telegram.messenger.UserConfig;
+ import org.telegram.messenger.UserObject;
++import org.telegram.tgnet.ConnectionsManager;
+ import org.telegram.tgnet.TLRPC;
+ 
+ import java.io.File;
+@@ -69,20 +70,15 @@ public class GhostStore {
+     }
+     private static boolean loading;
+ 
+-    // in-memory indexes, so the UI thread never has to touch the database
+-    @SuppressWarnings("unchecked")
+-    private static final HashMap<Long, HashSet<Integer>>[] deleted = new HashMap[UserConfig.MAX_ACCOUNT_COUNT];
+-    @SuppressWarnings("unchecked")
+-    private static final HashMap<Long, HashSet<Integer>>[] edited = new HashMap[UserConfig.MAX_ACCOUNT_COUNT];
++    // in-memory indexes, so the UI thread never has to touch the database:
++    // owner user id -> dialog key -> message id -> when it was recorded
++    private static final HashMap<Long, HashMap<Long, HashMap<Integer, Integer>>> deleted = new HashMap<>();
++    private static final HashMap<Long, HashMap<Long, HashMap<Integer, Integer>>> edited = new HashMap<>();
+     private static final HashSet<String> savedOneTime = new HashSet<>();
++    /** How far a message may be dated after its recorded deletion (clock differences of old rows). */
++    private static final int DATE_SLACK = 600;
+ 
+-    static {
+-        for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
+-            deleted[i] = new HashMap<>();
+-            edited[i] = new HashMap<>();
+-        }
+-    }
+-
++    /** The acc column holds the user id: account slots are reused and can swap places. */
+     private static SQLiteDatabase db() {
+         synchronized (lock) {
+             if (db == null || !db.isOpen()) {
+@@ -92,11 +88,44 @@ public class GhostStore {
+                 db.execSQL("CREATE INDEX IF NOT EXISTS edits_idx ON edits(acc, dlg, mid)");
+                 db.execSQL("CREATE TABLE IF NOT EXISTS typing(acc INTEGER, dlg INTEGER, ts INTEGER, dur INTEGER)");
+                 db.execSQL("CREATE INDEX IF NOT EXISTS typing_idx ON typing(acc, ts)");
++                if (db.getVersion() < 1) {
++                    migrateToOwners(db);
++                }
+             }
+             return db;
+         }
+     }
+ 
++    /** Rows of earlier versions are keyed by slot. What was recorded before its account logged in is not its own. */
++    private static void migrateToOwners(SQLiteDatabase d) {
++        d.beginTransaction();
++        try {
++            for (int a = 0; a < com.exteragram.messenger.tools.DeatewSpaces.slots(); a++) {
++                final UserConfig config = UserConfig.getInstance(a);
++                config.loadConfig();
++                final long owner = config.getClientUserId();
++                if (owner == 0) {
++                    continue;
++                }
++                d.execSQL("UPDATE OR IGNORE deleted SET acc=? WHERE acc=? AND ts>=?", new Object[]{owner, a, config.loginTime});
++                // edits carry the message date, not the time they were seen, so they cannot be filtered by login
++                d.execSQL("UPDATE edits SET acc=? WHERE acc=?", new Object[]{owner, a});
++                d.execSQL("UPDATE typing SET acc=? WHERE acc=? AND ts>=?", new Object[]{owner, a, config.loginTime * 1000L});
++            }
++            for (String table : new String[]{"deleted", "edits", "typing"}) {
++                d.execSQL("DELETE FROM " + table + " WHERE acc<" + UserConfig.MAX_ACCOUNT_COUNT);
++            }
++            d.setVersion(1);
++            d.setTransactionSuccessful();
++        } finally {
++            d.endTransaction();
++        }
++    }
++
++    private static long owner(int account) {
++        return UserConfig.getInstance(account).getClientUserId();
++    }
++
+     /** Loads the in-memory indexes in the background (once). */
+     public static void init() {
+         synchronized (lock) {
+@@ -108,16 +137,16 @@ public class GhostStore {
+         io.execute(() -> {
+             try {
+                 SQLiteDatabase d = db();
+-                Cursor c = d.rawQuery("SELECT acc, dlg, mid FROM deleted", null);
+-                while (c.moveToNext()) {
+-                    put(deleted, c.getInt(0), c.getLong(1), c.getInt(2));
++                try (Cursor c = d.rawQuery("SELECT acc, dlg, mid, ts FROM deleted", null)) {
++                    while (c.moveToNext()) {
++                        put(deleted, c.getLong(0), c.getLong(1), c.getInt(2), c.getInt(3));
++                    }
+                 }
+-                c.close();
+-                c = d.rawQuery("SELECT DISTINCT acc, dlg, mid FROM edits", null);
+-                while (c.moveToNext()) {
+-                    put(edited, c.getInt(0), c.getLong(1), c.getInt(2));
++                try (Cursor c = d.rawQuery("SELECT DISTINCT acc, dlg, mid FROM edits", null)) {
++                    while (c.moveToNext()) {
++                        put(edited, c.getLong(0), c.getLong(1), c.getInt(2), 0);
++                    }
+                 }
+-                c.close();
+             } catch (Throwable e) {
+                 FileLog.e(e);
+             }
+@@ -159,32 +188,35 @@ public class GhostStore {
+         }
+     }
+ 
+-    private static void put(HashMap<Long, HashSet<Integer>>[] index, int account, long dialog, int mid) {
+-        if (account < 0 || account >= index.length) {
++    private static void put(HashMap<Long, HashMap<Long, HashMap<Integer, Integer>>> index, long owner, long dialog, int mid, int time) {
++        if (owner == 0) {
+             return;
+         }
+         synchronized (index) {
+-            HashSet<Integer> set = index[account].get(dialog);
+-            if (set == null) {
+-                set = new HashSet<>();
+-                index[account].put(dialog, set);
++            HashMap<Long, HashMap<Integer, Integer>> dialogs = index.get(owner);
++            if (dialogs == null) {
++                index.put(owner, dialogs = new HashMap<>());
+             }
+-            set.add(mid);
++            HashMap<Integer, Integer> ids = dialogs.get(dialog);
++            if (ids == null) {
++                dialogs.put(dialog, ids = new HashMap<>());
++            }
++            ids.put(mid, time);
+         }
+         version++;
+     }
+ 
+-    private static boolean has(HashMap<Long, HashSet<Integer>>[] index, int account, long dialog, int mid) {
++    /** When the mark was recorded, or null if there is none. */
++    private static Integer find(HashMap<Long, HashMap<Long, HashMap<Integer, Integer>>> index, int account, long dialog, int mid) {
+         if (!loaded) {
+             init();
+-            return false;
+-        }
+-        if (account < 0 || account >= index.length) {
+-            return false;
++            return null;
+         }
++        final long owner = owner(account);
+         synchronized (index) {
+-            HashSet<Integer> set = index[account].get(dialog);
+-            return set != null && set.contains(mid);
++            final HashMap<Long, HashMap<Integer, Integer>> dialogs = index.get(owner);
++            final HashMap<Integer, Integer> ids = dialogs == null ? null : dialogs.get(dialog);
++            return ids == null ? null : ids.get(mid);
+         }
+     }
+ 
+@@ -205,9 +237,12 @@ public class GhostStore {
+      * and removed from the batch, so the normal code path does not delete them. Returns the (possibly null) batch.
+      */
+     public static LongSparseArray<ArrayList<Integer>> keepDeleted(int account, LongSparseArray<ArrayList<Integer>> batch) {
+-        if (batch == null || !GhostMode.keepDeleted()) {
++        final long owner = owner(account);
++        if (batch == null || owner == 0 || !GhostMode.keepDeleted()) {
+             return batch;
+         }
++        // server time, comparable with the date of the message
++        final int now = ConnectionsManager.getInstance(account).getCurrentTime();
+         final ArrayList<long[]> rows = new ArrayList<>();
+         for (int a = 0, size = batch.size(); a < size; a++) {
+             long key = batch.keyAt(a);
+@@ -216,11 +251,10 @@ public class GhostStore {
+                 continue;
+             }
+             for (int i = 0; i < ids.size(); i++) {
+-                put(deleted, account, key, ids.get(i));
++                put(deleted, owner, key, ids.get(i), now);
+                 rows.add(new long[]{key, ids.get(i)});
+             }
+         }
+-        final int now = (int) (System.currentTimeMillis() / 1000);
+         io.execute(() -> {
+             try {
+                 SQLiteDatabase d = db();
+@@ -228,11 +262,11 @@ public class GhostStore {
+                 try {
+                     for (long[] r : rows) {
+                         ContentValues v = new ContentValues();
+-                        v.put("acc", account);
++                        v.put("acc", owner);
+                         v.put("dlg", r[0]);
+                         v.put("mid", r[1]);
+                         v.put("ts", now);
+-                        d.insertWithOnConflict("deleted", null, v, SQLiteDatabase.CONFLICT_IGNORE);
++                        d.insertWithOnConflict("deleted", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+                     }
+                     d.setTransactionSuccessful();
+                 } finally {
+@@ -249,16 +283,23 @@ public class GhostStore {
+     }
+ 
+     public static boolean isDeleted(MessageObject m) {
+-        if (m == null || m.messageOwner == null || m.getId() <= 0) {
++        // scheduled and quick reply messages number themselves separately
++        if (m == null || m.messageOwner == null || m.getId() <= 0 || m.eventId != 0 || m.scheduled || m.messageOwner.quick_reply_shortcut_id != 0) {
+             return false;
+         }
+-        return has(deleted, m.currentAccount, deletedKey(m), m.getId());
++        final Integer time = find(deleted, m.currentAccount, deletedKey(m), m.getId());
++        // a message written after the deletion cannot be the deleted one
++        return time != null && m.messageOwner.date <= time + DATE_SLACK;
+     }
+ 
+     // ------------------------------------------------------------------ edit history
+ 
+     /** Must run on the MessagesStorage queue, before the edited messages are written. */
+     public static void recordEdits(int account, MessagesStorage storage, long dialogId, List<TLRPC.Message> newMessages) {
++        final long owner = owner(account);
++        if (owner == 0) {
++            return;
++        }
+         try {
+             SQLiteDatabase d = db();
+             boolean changed = false;
+@@ -273,13 +314,13 @@ public class GhostStore {
+                     continue;
+                 }
+                 ContentValues v = new ContentValues();
+-                v.put("acc", account);
++                v.put("acc", owner);
+                 v.put("dlg", dialogId);
+                 v.put("mid", msg.id);
+                 v.put("ts", old.edit_date != 0 ? old.edit_date : old.date);
+                 v.put("txt", oldText);
+                 d.insert("edits", null, v);
+-                put(edited, account, dialogId, msg.id);
++                put(edited, owner, dialogId, msg.id, 0);
+                 changed = true;
+             }
+             if (changed) {
+@@ -291,24 +332,24 @@ public class GhostStore {
+     }
+ 
+     public static boolean hasEdits(MessageObject m) {
+-        if (m == null) {
++        if (m == null || m.scheduled) {
+             return false;
+         }
+-        return has(edited, m.currentAccount, m.getDialogId(), m.getId());
++        return find(edited, m.currentAccount, m.getDialogId(), m.getId()) != null;
+     }
+ 
+     public static ArrayList<EditVersion> getEdits(MessageObject m) {
+         ArrayList<EditVersion> result = new ArrayList<>();
+         try {
+-            Cursor c = db().rawQuery("SELECT ts, txt FROM edits WHERE acc=? AND dlg=? AND mid=? ORDER BY ts ASC, rowid ASC",
+-                    new String[]{String.valueOf(m.currentAccount), String.valueOf(m.getDialogId()), String.valueOf(m.getId())});
+-            while (c.moveToNext()) {
+-                EditVersion v = new EditVersion();
+-                v.date = c.getInt(0);
+-                v.text = c.getString(1) == null ? "" : c.getString(1);
+-                result.add(v);
+-            }
+-            c.close();
++            try (Cursor c = db().rawQuery("SELECT ts, txt FROM edits WHERE acc=? AND dlg=? AND mid=? ORDER BY ts ASC, rowid ASC",
++                    new String[]{String.valueOf(owner(m.currentAccount)), String.valueOf(m.getDialogId()), String.valueOf(m.getId())})) {
++                while (c.moveToNext()) {
++                    EditVersion v = new EditVersion();
++                    v.date = c.getInt(0);
++                    v.text = c.getString(1) == null ? "" : c.getString(1);
++                    result.add(v);
++                }
++            }
+         } catch (Throwable e) {
+             FileLog.e(e);
+         }
+@@ -429,13 +470,17 @@ public class GhostStore {
+         if (isBot(account, dialogId)) {
+             return; // the user may have been unknown when the typing started
+         }
++        final long owner = owner(account);
++        if (owner == 0) {
++            return;
++        }
+         final long start = s.start;
+         final long duration = Math.max(0, s.last - s.start);
+         io.execute(() -> {
+             try {
+                 SQLiteDatabase d = db();
+                 ContentValues v = new ContentValues();
+-                v.put("acc", account);
++                v.put("acc", owner);
+                 v.put("dlg", dialogId);
+                 v.put("ts", start);
+                 v.put("dur", duration);
+@@ -450,19 +495,19 @@ public class GhostStore {
+     public static ArrayList<TypingEntry> getTypingLog(int account, int limit) {
+         ArrayList<TypingEntry> result = new ArrayList<>();
+         try {
+-            Cursor c = db().rawQuery("SELECT dlg, ts, dur FROM typing WHERE acc=? ORDER BY ts DESC LIMIT " + limit,
+-                    new String[]{String.valueOf(account)});
+-            while (c.moveToNext()) {
+-                TypingEntry e = new TypingEntry();
+-                e.dialogId = c.getLong(0);
+-                e.time = c.getLong(1);
+-                e.duration = c.getLong(2);
+-                if (isBot(account, e.dialogId)) {
+-                    continue; // bots recorded by earlier versions are hidden, not shown as people
++            try (Cursor c = db().rawQuery("SELECT dlg, ts, dur FROM typing WHERE acc=? ORDER BY ts DESC LIMIT " + limit,
++                    new String[]{String.valueOf(owner(account))})) {
++                while (c.moveToNext()) {
++                    TypingEntry e = new TypingEntry();
++                    e.dialogId = c.getLong(0);
++                    e.time = c.getLong(1);
++                    e.duration = c.getLong(2);
++                    if (isBot(account, e.dialogId)) {
++                        continue; // bots recorded by earlier versions are hidden, not shown as people
++                    }
++                    result.add(e);
+                 }
+-                result.add(e);
+             }
+-            c.close();
+         } catch (Throwable e) {
+             FileLog.e(e);
+         }
+@@ -470,6 +515,7 @@ public class GhostStore {
+     }
+ 
+     public static void clearTypingLog(int account) {
++        final long owner = owner(account);
+         synchronized (typingSessions) {
+             java.util.Iterator<TypingSession> it = typingSessions.values().iterator();
+             while (it.hasNext()) {
+@@ -480,11 +526,79 @@ public class GhostStore {
+         }
+         io.execute(() -> {
+             try {
+-                db().execSQL("DELETE FROM typing WHERE acc=?", new Object[]{account});
++                db().execSQL("DELETE FROM typing WHERE acc=?", new Object[]{owner});
++            } catch (Throwable e) {
++                FileLog.e(e);
++            }
++        });
++    }
++
++    // ------------------------------------------------------------------ cleanup, off the UI thread
++
++    private static long rows(String table) {
++        try (Cursor c = db().rawQuery("SELECT COUNT(*) FROM " + table, null)) {
++            return c.moveToFirst() ? c.getLong(0) : 0;
++        } catch (Throwable e) {
++            FileLog.e(e);
++            return 0;
++        }
++    }
++
++    /** Deletion marks and saved previous versions of edited messages, of all accounts. */
++    public static long countMarks() {
++        return rows("deleted") + rows("edits");
++    }
++
++    public static long countTyping() {
++        return rows("typing");
++    }
++
++    public static void clearMarks() {
++        // on the writing thread, so that a batch still being written does not come back
++        io.execute(() -> {
++            try {
++                db().execSQL("DELETE FROM deleted");
++                db().execSQL("DELETE FROM edits");
++            } catch (Throwable e) {
++                FileLog.e(e);
++            }
++            synchronized (deleted) {
++                deleted.clear();
++            }
++            synchronized (edited) {
++                edited.clear();
++            }
++            version++;
++            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++                if (UserConfig.getInstance(a).isClientActivated()) {
++                    notifyChanged(a);
++                }
++            }
++        });
++        flush();
++    }
++
++    public static void clearAllTyping() {
++        synchronized (typingSessions) {
++            typingSessions.clear();
++        }
++        io.execute(() -> {
++            try {
++                db().execSQL("DELETE FROM typing");
+             } catch (Throwable e) {
+                 FileLog.e(e);
+             }
+         });
++        flush();
++    }
++
++    /** Waits for the writes queued so far. */
++    private static void flush() {
++        try {
++            io.submit(() -> {}).get();
++        } catch (Exception e) {
++            FileLog.e(e);
++        }
+     }
+ 
+     // ------------------------------------------------------------------ one-time media
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java b/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java
+index b97996e2..e24cf0b4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/menu/DeatewMenu.java
+@@ -64,7 +64,7 @@ public class DeatewMenu {
+     }
+ 
+     private static String hiddenKey(int account, long dialogId) {
+-        return "hidden_" + account + "_" + dialogId;
++        return "hidden_" + com.exteragram.messenger.tools.DeatewOwner.key(account, dialogId);
+     }
+ 
+     public static Set<String> getHidden(int account, long dialogId) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+index 2d89416f..5b53d762 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/BasePreferencesActivity.kt
+@@ -14,6 +14,8 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
++import org.telegram.ui.SettingsActivity
++import org.telegram.ui.Components.IconBackgroundColors
+ import android.animation.ValueAnimator
+ import android.content.Context
+ import android.content.Intent
+@@ -668,6 +670,17 @@ abstract class BasePreferencesActivity : BaseFragment() {
+         prioritizeTitleOverValue?.let { prioritizeTitleOverValue(it) }
+     }
+ 
++    /** A row with a coloured icon square, the look of the main settings screen. */
++    internal fun uRow(
++        id: Int,
++        text: CharSequence,
++        icon: Int,
++        colors: IconBackgroundColors,
++        value: CharSequence? = null,
++        subtext: CharSequence? = null,
++    ): UItem = SettingsActivity.SettingCell.Factory.of(id, colors.top, colors.bottom, icon, text, null, value)
++        .also { it.subtext = subtext }
++
+     private companion object {
+         /** Settings screens where sub-headers become collapsible groups. */
+         val ACCORDION_SCREENS: Set<Class<*>> = setOf(
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+index d2149500..f2df4700 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewHubActivity.kt
+@@ -22,7 +22,7 @@ class DeatewHubActivity(hubName: String = DeatewSettingsMap.Hub.CHATS.name) : Ba
+     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
+         shown = DeatewSettingsMap.sortedLeaves(hub)
+         shown.forEachIndexed { index, leaf ->
+-            items.add(uButton(index + 1, getString(leaf.title), leaf.icon, searchable = false))
++            items.add(uRow(index + 1, getString(leaf.title), leaf.icon, DeatewSettingsMap.colorsOf(leaf)))
+         }
+         items.add(UItem.asShadow(getString(R.string.DeatewFavoriteHint)))
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+index 865140b7..db8f5a6c 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewLookActivity.kt
+@@ -77,6 +77,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         NEON_WIDTH,
+         NEON_SWAP,
+         THEME_SCHEDULE,
++        CLEAR_GLASS,
+         GLASS_PRESS,
+         GLASS_MESSAGES,
+         GLASS_REACTIONS,
+@@ -205,6 +206,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
+         items.add(uButton(LookItem.NEON_BACKGROUND, getString(R.string.DeatewNeonBackground), value = backgroundNames()[neonChatBackground.coerceIn(0, 2)], linkAlias = "neonChatBackground"))
+         items.add(UItem.asShadow())
+         items.add(UItem.asHeader(getString(R.string.DeatewGlassTitle)))
++        items.add(uCheck(LookItem.CLEAR_GLASS, getString(R.string.DeatewClearGlass), clearGlass, subtext = getString(R.string.DeatewClearGlassInfo), linkAlias = "clearGlass"))
+         items.add(uCheck(LookItem.GLASS_PRESS, getString(R.string.DeatewGlassPress), glassPress, linkAlias = "glassPress"))
+         items.add(uCheck(LookItem.GLASS_MESSAGES, getString(R.string.DeatewGlassMessages), glassMessages, subtext = getString(R.string.DeatewGlassMessagesInfo), linkAlias = "glassMessages"))
+         items.add(uCheck(LookItem.GLASS_REACTIONS, getString(R.string.DeatewGlassReactions), glassReactions, linkAlias = "glassReactions"))
+@@ -294,6 +296,7 @@ class DeatewLookActivity : BasePreferencesActivity() {
+                 listView?.adapter?.update(true)
+             }
+             LookItem.LIVE_TYPING -> toggleBooleanSettingAndRefresh(item) { neonPulseOnTyping = it }
++            LookItem.CLEAR_GLASS -> toggleBooleanSettingAndRefresh(item) { clearGlass = it }
+             LookItem.GLASS_PRESS -> toggleBooleanSettingAndRefresh(item) { glassPress = it }
+             LookItem.GLASS_MESSAGES -> toggleBooleanSettingAndRefresh(item) { glassMessages = it }
+             LookItem.GLASS_REACTIONS -> toggleBooleanSettingAndRefresh(item) { glassReactions = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+index 70daa222..1c59542e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewPreferencesActivity.kt
+@@ -32,6 +32,7 @@ import com.exteragram.messenger.tools.DeatewExportScreen
+ import com.exteragram.messenger.utils.system.DeatewGuide
+ import org.telegram.messenger.AndroidUtilities
+ import org.telegram.ui.Components.LayoutHelper
++import org.telegram.ui.Components.IconBackgroundColors
+ import android.widget.EditText
+ import com.exteragram.messenger.backup.PreferencesUtils
+ import com.exteragram.messenger.dataSaverPreview
+@@ -83,6 +84,8 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+ 
+     private var header: DeatewHeaderCell? = null
+     private var tiles: DeatewTilesView? = null
++    private val bubbleNames = intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewShapeCapsule, R.string.DeatewShapeSquare, R.string.DeatewShapeSharp)
++    private val sendNames = intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewSendBounce, R.string.DeatewSendSlide, R.string.DeatewSendFlip)
+     private val frequentIdBase = 200
+     private val basedOnId = 300
+     private val quickStatsId = 50
+@@ -256,7 +259,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+                 items.add(UItem.asShadow(getString(R.string.DeatewSearchEmpty) + "\n" + getString(R.string.DeatewSearchEmptyInfo)))
+             } else {
+                 hits.forEachIndexed { index, hit ->
+-                    items.add(uButton(SEARCH_BASE + index, hit.title, hit.icon, value = hit.where, searchable = false))
++                    items.add(uRow(SEARCH_BASE + index, hit.title, hit.icon, IconBackgroundColors.GRAY, value = hit.where))
+                 }
+                 items.add(UItem.asShadow())
+             }
+@@ -268,7 +271,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             items.add(UItem.asCustomShadow(it, DeatewHeaderCell.HEIGHT_DP))
+         }
+         quickStatsSubtext()?.let {
+-            items.add(uButton(quickStatsId, getString(R.string.DeatewQuickStats), R.drawable.msg_stats, subtext = it, searchable = false))
++            items.add(uRow(quickStatsId, getString(R.string.DeatewQuickStats), R.drawable.msg_stats, IconBackgroundColors.PURPLE, subtext = it))
+             items.add(UItem.asShadow())
+         }
+         val sort = DeatewSettingsMap.sort
+@@ -277,7 +280,7 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             if (frequent.isNotEmpty()) {
+                 items.add(UItem.asHeader(getString(R.string.DeatewFrequent)))
+                 frequent.forEachIndexed { index, leaf ->
+-                    items.add(uButton(frequentIdBase + index, getString(leaf.title), leaf.icon, value = getString(leaf.hub.title), searchable = false))
++                    items.add(uRow(frequentIdBase + index, getString(leaf.title), leaf.icon, DeatewSettingsMap.colorsOf(leaf), value = getString(leaf.hub.title)))
+                 }
+                 items.add(UItem.asShadow())
+             }
+@@ -295,25 +298,29 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+         if (favorites.isNotEmpty()) {
+             items.add(UItem.asHeader(getString(R.string.DeatewFavorites)))
+             favorites.forEachIndexed { index, leaf ->
+-                items.add(uButton(favoriteIdBase + index, getString(leaf.title), leaf.icon, searchable = false))
++                items.add(uRow(favoriteIdBase + index, getString(leaf.title), leaf.icon, DeatewSettingsMap.colorsOf(leaf)))
+             }
+             items.add(UItem.asShadow(getString(R.string.DeatewFavoriteHint)))
+         }
+-        items.add(uButton(presetId, getString(R.string.DeatewPreset), R.drawable.msg_customize, searchable = false))
+-        items.add(uButton(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, searchable = false))
+-        items.add(uButton(importId, getString(R.string.DeatewImport), R.drawable.msg_download, searchable = false))
+-        items.add(UItem.asShadow(getString(R.string.DeatewExportInfo)))
+-        items.add(uButton(chatExportId, getString(R.string.DeatewChatExport), R.drawable.msg_shareout, searchable = false))
+-        items.add(UItem.asShadow(getString(R.string.DeatewChatExportSub)))
++        items.add(UItem.asHeader(getString(R.string.DeatewGroupTools)))
++        items.add(uRow(presetId, getString(R.string.DeatewPreset), R.drawable.msg_customize, IconBackgroundColors.PURPLE))
++        items.add(uRow(exportId, getString(R.string.DeatewExport), R.drawable.msg_shareout, IconBackgroundColors.BLUE))
++        items.add(uRow(importId, getString(R.string.DeatewImport), R.drawable.msg_download, IconBackgroundColors.GREEN))
++        items.add(uRow(chatExportId, getString(R.string.DeatewChatExport), R.drawable.msg_shareout, IconBackgroundColors.ORANGE))
++        items.add(UItem.asShadow(getString(R.string.DeatewExportInfo) + "\n" + getString(R.string.DeatewChatExportSub)))
++
++        items.add(UItem.asHeader(getString(R.string.DeatewGroupStyle)))
+         items.add(UItem.asCheck(holidayId, getString(R.string.DeatewHolidays)).setChecked(deatewHolidayEffects))
+-        items.add(UItem.asShadow(getString(R.string.DeatewHolidaysInfo)))
+         items.add(UItem.asCheck(capsuleId, getString(R.string.DeatewCapsule)).setChecked(deatewCapsule))
+-        items.add(uButton(bubbleId, getString(R.string.DeatewBubbleShape), R.drawable.msg_message, searchable = false))
+-        items.add(uButton(sendId, getString(R.string.DeatewSendAnimation), R.drawable.msg_send, searchable = false))
+-        items.add(uButton(guideId, getString(R.string.DeatewGuideShow), R.drawable.msg_help, searchable = false))
+-        items.add(uButton(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, searchable = false))
+-        items.add(uButton(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, value = "@DeatewGram"))
+-        items.add(uButton(basedOnId, getString(R.string.DeatewBasedOn), value = "GitHub"))
++        items.add(uRow(bubbleId, getString(R.string.DeatewBubbleShape), R.drawable.msg_message, IconBackgroundColors.CYAN, value = getString(bubbleNames.getOrElse(deatewBubbleShape) { bubbleNames[0] })))
++        items.add(uRow(sendId, getString(R.string.DeatewSendAnimation), R.drawable.msg_send, IconBackgroundColors.BLUE_DEEP, value = getString(sendNames.getOrElse(deatewSendAnimation) { sendNames[0] })))
++        items.add(UItem.asShadow(getString(R.string.DeatewHolidaysInfo)))
++
++        items.add(UItem.asHeader(getString(R.string.DeatewGroupAbout)))
++        items.add(uRow(guideId, getString(R.string.DeatewGuideShow), R.drawable.msg_help, IconBackgroundColors.ORANGE_BRIGHT))
++        items.add(uRow(supportId, getString(R.string.DeatewSupport), R.drawable.msg_fave, IconBackgroundColors.RED))
++        items.add(uRow(channelId, getString(R.string.DeatewChannel), R.drawable.msg_channel, IconBackgroundColors.BLUE, value = "@DeatewGram"))
++        items.add(uRow(basedOnId, getString(R.string.DeatewBasedOn), R.drawable.msg_link, IconBackgroundColors.GRAY, value = "GitHub"))
+         items.add(UItem.asShadow("${getString(R.string.DeatewVersion)}: ${org.telegram.messenger.BuildConfig.DEATEW_BUILD}"))
+     }
+ 
+@@ -350,11 +357,11 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+             return
+         }
+         if (item.id == bubbleId) {
+-            choose(R.string.DeatewBubbleShape, intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewShapeCapsule, R.string.DeatewShapeSquare, R.string.DeatewShapeSharp), deatewBubbleShape) { deatewBubbleShape = it }
++            choose(R.string.DeatewBubbleShape, bubbleNames, deatewBubbleShape) { deatewBubbleShape = it }
+             return
+         }
+         if (item.id == sendId) {
+-            choose(R.string.DeatewSendAnimation, intArrayOf(R.string.DeatewStyleDefault, R.string.DeatewSendBounce, R.string.DeatewSendSlide, R.string.DeatewSendFlip), deatewSendAnimation) { deatewSendAnimation = it }
++            choose(R.string.DeatewSendAnimation, sendNames, deatewSendAnimation) { deatewSendAnimation = it }
+             return
+         }
+         if (item.id == guideId) {
+@@ -430,7 +437,10 @@ class DeatewPreferencesActivity : BasePreferencesActivity() {
+     private fun choose(title: Int, names: IntArray, selected: Int, apply: (Int) -> Unit) {
+         val activity = parentActivity ?: return
+         val items = Array<CharSequence>(names.size) { (if (it == selected) "✓ " else "") + getString(names[it]) }
+-        showDialog(AlertDialog.Builder(activity).setTitle(getString(title)).setItems(items) { _, which -> apply(which) }.create())
++        showDialog(AlertDialog.Builder(activity).setTitle(getString(title)).setItems(items) { _, which ->
++            apply(which)
++            listView.adapter?.update(true)
++        }.create())
+     }
+ 
+     private fun showPresetDialog() {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+index daac6bab..300e694d 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewSettingsMap.kt
+@@ -24,19 +24,28 @@ import com.exteragram.messenger.preferences.chats.ChatsPreferencesActivity
+ import org.telegram.messenger.ApplicationLoader
+ import org.telegram.messenger.LocaleController.getString
+ import org.telegram.messenger.R
++import org.telegram.ui.Components.IconBackgroundColors
+ import org.telegram.ui.ActionBar.BaseFragment
+ import java.util.Locale
+ 
+ object DeatewSettingsMap {
+ 
+-    enum class Hub(val title: Int, val icon: Int) {
+-        CHATS(R.string.DeatewHubChats, R.drawable.msg_discussion),
+-        LOOK(R.string.DeatewHubLook, R.drawable.msg_palette),
+-        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.ic_ghost),
+-        SYSTEM(R.string.DeatewHubSystem, R.drawable.msg_settings),
+-        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins),
++    enum class Hub(val title: Int, val icon: Int, val colors: IconBackgroundColors) {
++        CHATS(R.string.DeatewHubChats, R.drawable.msg_discussion, IconBackgroundColors.BLUE),
++        LOOK(R.string.DeatewHubLook, R.drawable.msg_palette, IconBackgroundColors.PURPLE),
++        PRIVACY(R.string.DeatewHubPrivacy, R.drawable.ic_ghost, IconBackgroundColors.GREEN),
++        SYSTEM(R.string.DeatewHubSystem, R.drawable.msg_settings, IconBackgroundColors.ORANGE),
++        PLUGINS(R.string.DeatewPlugins, R.drawable.msg_plugins, IconBackgroundColors.CYAN),
+     }
+ 
++    private val rowColors = arrayOf(
++        IconBackgroundColors.BLUE, IconBackgroundColors.ORANGE, IconBackgroundColors.GREEN, IconBackgroundColors.PURPLE,
++        IconBackgroundColors.RED, IconBackgroundColors.CYAN, IconBackgroundColors.BLUE_DEEP, IconBackgroundColors.ORANGE_DEEP,
++    )
++
++    /** Icon colour of a row; follows the place in the map, so sorting does not repaint the rows. */
++    fun colorsOf(leaf: Leaf): IconBackgroundColors = rowColors[leaves.indexOf(leaf).coerceAtLeast(0) % rowColors.size]
++
+     class Leaf(
+         val key: String,
+         val hub: Hub,
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewHeaderCell.java b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewHeaderCell.java
+index 44242073..cc1ebe33 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewHeaderCell.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewHeaderCell.java
+@@ -18,11 +18,11 @@ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.R;
+ import org.telegram.ui.Components.LayoutHelper;
+ 
+-/** Static neon card on top of the DeatewGram settings: no animations, no custom drawing. */
++/** Static card on top of the DeatewGram settings: the icon, the name and the ghost status. */
+ @SuppressLint("ViewConstructor")
+ public class DeatewHeaderCell extends LinearLayout {
+ 
+-    public static final int HEIGHT_DP = 184;
++    public static final int HEIGHT_DP = 112;
+ 
+     private final TextView status;
+ 
+@@ -31,12 +31,11 @@ public class DeatewHeaderCell extends LinearLayout {
+         setPadding(dp(12), dp(8), dp(12), dp(8));
+ 
+         LinearLayout card = new LinearLayout(context);
+-        card.setOrientation(VERTICAL);
+-        card.setGravity(Gravity.CENTER);
+-        GradientDrawable background = new GradientDrawable();
+-        background.setColor(0xFF07060A);
+-        background.setCornerRadius(dp(20));
+-        background.setStroke(dp(1.33f), 0xFFB36BFF);
++        card.setGravity(Gravity.CENTER_VERTICAL);
++        card.setPadding(dp(16), 0, dp(16), 0);
++        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
++                new int[]{0xFF6D3FD9, 0xFF3B2A8C, 0xFF171233});
++        background.setCornerRadius(dp(24));
+         card.setBackground(background);
+         addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+ 
+@@ -49,23 +48,33 @@ public class DeatewHeaderCell extends LinearLayout {
+                 outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), dp(18));
+             }
+         });
+-        card.addView(icon, LayoutHelper.createLinear(80, 80, Gravity.CENTER_HORIZONTAL));
++        card.addView(icon, LayoutHelper.createLinear(64, 64));
++
++        LinearLayout labels = new LinearLayout(context);
++        labels.setOrientation(VERTICAL);
++        card.addView(labels, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 16, 0, 0, 0));
+ 
+         TextView title = new TextView(context);
+         title.setText("DeatewGram");
+         title.setTextColor(0xFFFFFFFF);
+-        title.setTextSize(20);
++        title.setTextSize(22);
+         title.setTypeface(AndroidUtilities.bold());
+-        card.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
++        labels.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+ 
+         status = new TextView(context);
+-        status.setTextSize(13);
+-        card.addView(status, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 2, 0, 0));
++        status.setTextSize(12);
++        status.setSingleLine(true);
++        status.setPadding(dp(10), dp(3), dp(10), dp(3));
++        GradientDrawable pill = new GradientDrawable();
++        pill.setColor(0x26FFFFFF);
++        pill.setCornerRadius(dp(12));
++        status.setBackground(pill);
++        labels.addView(status, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+     }
+ 
+     public void setActive(boolean ghost) {
+         status.setText(getString(ghost ? R.string.GhostModeEnabled : R.string.GhostModeDisabled));
+-        status.setTextColor(ghost ? 0xFF22E5FF : 0xFF8E8A99);
++        status.setTextColor(ghost ? 0xFF7CF3FF : 0xFFD8D2EA);
+     }
+ 
+     @Override
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+index ffa5b09e..17b130ab 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/components/DeatewTilesView.kt
+@@ -4,13 +4,12 @@ import android.annotation.SuppressLint
+ import android.content.Context
+ import android.view.MotionEvent
+ import android.view.animation.OvershootInterpolator
+-import android.graphics.Canvas
+-import android.graphics.ColorFilter
+-import android.graphics.Path
+-import android.graphics.PixelFormat
+-import android.graphics.drawable.Drawable
+-import com.exteragram.messenger.utils.ui.NeonDesign
+ import android.graphics.PorterDuff
++import android.content.res.ColorStateList
++import android.graphics.drawable.GradientDrawable
++import android.graphics.drawable.RippleDrawable
++import android.view.Gravity
++import androidx.core.graphics.ColorUtils
+ import android.graphics.PorterDuffColorFilter
+ import android.text.TextUtils
+ import android.widget.ImageView
+@@ -28,12 +27,13 @@ import org.telegram.ui.Components.LayoutHelper
+ class DeatewTilesView(context: Context) : LinearLayout(context) {
+ 
+     companion object {
+-        private const val TILE = 116
++        private const val TILE = 128
++        private const val WIDE = 68
+         private const val GAP = 8
+ 
+         fun heightDp(gridCount: Int, hasWide: Boolean): Int {
+-            val rows = (gridCount + 1) / 2 + if (hasWide) 1 else 0
+-            return rows * TILE + (rows + 1) * GAP
++            val rows = (gridCount + 1) / 2
++            return rows * (TILE + GAP) + (if (hasWide) WIDE + GAP else 0) + GAP
+         }
+     }
+ 
+@@ -49,13 +49,14 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         setPadding(dp(8f), dp(GAP / 2f), dp(8f), dp(GAP / 2f))
+         val rows = grid.chunked(2) + listOfNotNull(wide?.let { listOf(it) })
+         rows.forEach { hubs ->
++            val isWide = hubs.size == 1 && hubs[0] == wide
+             val row = LinearLayout(context)
+             hubs.forEach { hub ->
+-                row.addView(tile(hub, onOpen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
++                row.addView(tile(hub, isWide, onOpen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
+                     setMargins(dp(4f), 0, dp(4f), 0)
+                 })
+             }
+-            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp(TILE.toFloat())).apply {
++            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, dp((if (isWide) WIDE else TILE).toFloat())).apply {
+                 setMargins(0, dp(GAP / 2f), 0, dp(GAP / 2f))
+             })
+         }
+@@ -75,18 +76,24 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+         }
+     }
+ 
+-    private fun tile(hub: DeatewSettingsMap.Hub, onOpen: (DeatewSettingsMap.Hub) -> Unit): LinearLayout {
+-        val accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText)
++    private fun tile(hub: DeatewSettingsMap.Hub, wide: Boolean, onOpen: (DeatewSettingsMap.Hub) -> Unit): LinearLayout {
++        val white = Theme.getColor(Theme.key_windowBackgroundWhite)
++        val radius = dp(22f).toFloat()
+         val tile = LinearLayout(context)
+-        tile.orientation = VERTICAL
++        tile.orientation = if (wide) HORIZONTAL else VERTICAL
++        if (wide) tile.gravity = Gravity.CENTER_VERTICAL
+         tile.tag = hub.name // the guide finds its tile by this
+         tile.setPadding(dp(14f), dp(12f), dp(14f), dp(10f))
+-        tile.background = Theme.createSimpleSelectorRoundRectDrawable(
+-            dp(18f),
+-            Theme.getColor(Theme.key_windowBackgroundWhite),
+-            Theme.getColor(Theme.key_listSelector),
++        // a soft wash of the section colour from the icon corner, no outlines
++        val wash = GradientDrawable(
++            GradientDrawable.Orientation.TL_BR,
++            intArrayOf(ColorUtils.blendARGB(white, hub.colors.top, 0.2f), ColorUtils.blendARGB(white, hub.colors.bottom, 0.04f), white),
+         )
+-        tile.foreground = NeonFrame(NeonDesign.color(true))
++        wash.cornerRadius = radius
++        val mask = GradientDrawable()
++        mask.setColor(-1)
++        mask.cornerRadius = radius
++        tile.background = RippleDrawable(ColorStateList.valueOf(Theme.getColor(Theme.key_listSelector)), wash, mask)
+         tile.setOnClickListener { onOpen(hub) }
+         tile.setOnTouchListener { view, event ->
+             when (event.actionMasked) {
+@@ -96,45 +103,32 @@ class DeatewTilesView(context: Context) : LinearLayout(context) {
+             false
+         }
+ 
++        val square = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(hub.colors.top, hub.colors.bottom))
++        square.cornerRadius = dp(13f).toFloat()
+         val icon = ImageView(context)
++        icon.background = square
++        icon.scaleType = ImageView.ScaleType.CENTER
+         icon.setImageResource(hub.icon)
+-        icon.colorFilter = PorterDuffColorFilter(accent, PorterDuff.Mode.SRC_IN)
+-        tile.addView(icon, LayoutHelper.createLinear(28, 28))
++        icon.colorFilter = PorterDuffColorFilter(-1, PorterDuff.Mode.SRC_IN)
++        tile.addView(icon, LayoutHelper.createLinear(40, 40))
+ 
++        val labels = if (wide) LinearLayout(context).apply { orientation = VERTICAL } else tile
+         val title = text(15f, Theme.key_windowBackgroundWhiteBlackText, 1)
+         title.typeface = AndroidUtilities.bold()
+         title.text = getString(hub.title)
+-        tile.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 8f, 0f, 2f))
++        labels.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, if (wide) 0f else 8f, 0f, 2f))
+ 
+         // what is inside; a one-screen section has nothing to list
+         val leaves = DeatewSettingsMap.leavesOf(hub)
+         if (leaves.size > 1) {
+-            val inside = text(12f, Theme.key_windowBackgroundWhiteGrayText, 2)
++            val inside = text(12f, Theme.key_windowBackgroundWhiteGrayText, if (wide) 1 else 2)
+             inside.text = leaves.joinToString(", ") { getString(it.title) }
+-            tile.addView(inside, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
++            labels.addView(inside, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+         }
+-        return tile
+-    }
+-
+-    private class NeonFrame(private val color: Int) : Drawable() {
+-        private val path = Path()
+-
+-        override fun draw(canvas: Canvas) {
+-            val inset = dp(2f).toFloat()
+-            path.rewind()
+-            path.addRoundRect(
+-                bounds.left + inset, bounds.top + inset, bounds.right - inset, bounds.bottom - inset,
+-                dp(16f).toFloat(), dp(16f).toFloat(), Path.Direction.CW,
+-            )
+-            NeonDesign.outline(canvas, path, color, 255)
++        if (wide) {
++            tile.addView(labels, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 0, 0))
+         }
+-
+-        override fun setAlpha(alpha: Int) {}
+-
+-        override fun setColorFilter(colorFilter: ColorFilter?) {}
+-
+-        @Deprecated("Deprecated in Java")
+-        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
++        return tile
+     }
+ 
+     private fun text(size: Float, colorKey: Int, lines: Int) = TextView(context).apply {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+index ed2242e0..1cfd62a3 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/stats/DeatewStats.java
+@@ -4,6 +4,7 @@ import android.content.Context;
+ import android.content.SharedPreferences;
+ 
+ import com.exteragram.messenger.ExteraConfig;
++import com.exteragram.messenger.tools.DeatewOwner;
+ import com.exteragram.messenger.ghost.GhostStore;
+ 
+ import org.telegram.messenger.ApplicationLoader;
+@@ -65,12 +66,12 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+     }
+ 
+     public static long[] get(int account, long dialogId) {
+-        return parse(prefs().getString(account + "_" + dialogId, null));
++        return parse(prefs().getString(DeatewOwner.key(account, dialogId), null));
+     }
+ 
+     public static List<Entry> list(int account) {
+         ArrayList<Entry> result = new ArrayList<>();
+-        final String prefix = account + "_";
++        final String prefix = DeatewOwner.id(account) + "_";
+         for (Map.Entry<String, ?> e : prefs().getAll().entrySet()) {
+             if (e.getKey().startsWith(prefix) && e.getValue() instanceof String) {
+                 try {
+@@ -93,13 +94,13 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+         return ApplicationLoader.applicationContext.getSharedPreferences("deatew_stats_months", Context.MODE_PRIVATE);
+     }
+ 
+-    private static void recordMonths(int account, long[] dates, boolean[] outgoing, int count) {
++    private static void recordMonths(long owner, long[] dates, boolean[] outgoing, int count) {
+         final Calendar calendar = Calendar.getInstance();
+         final SharedPreferences.Editor editor = months().edit();
+         final java.util.HashMap<String, long[]> changed = new java.util.HashMap<>();
+         for (int m = 0; m < count; m++) {
+             calendar.setTimeInMillis(dates[m] * 1000);
+-            final String key = account + "_" + calendar.get(Calendar.YEAR) + "_" + calendar.get(Calendar.MONTH);
++            final String key = owner + "_" + calendar.get(Calendar.YEAR) + "_" + calendar.get(Calendar.MONTH);
+             long[] value = changed.get(key);
+             if (value == null) {
+                 value = new long[]{months().getLong(key + "i", 0), months().getLong(key + "o", 0)};
+@@ -117,12 +118,17 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+     public static long[] year(int account, int year) {
+         final long[] result = new long[12];
+         for (int m = 0; m < 12; m++) {
+-            final String key = account + "_" + year + "_" + m;
++            final String key = DeatewOwner.id(account) + "_" + year + "_" + m;
+             result[m] = months().getLong(key + "i", 0) + months().getLong(key + "o", 0);
+         }
+         return result;
+     }
+ 
++    /** Chats with counters, of all accounts. */
++    public static int chats() {
++        return prefs().getAll().size();
++    }
++
+     public static void reset() {
+         months().edit().clear().apply();
+         prefs().edit().clear().apply();
+@@ -167,9 +173,13 @@ public class DeatewStats implements NotificationCenter.NotificationCenterDelegat
+             return;
+         }
+         final int total = count;
++        final long owner = DeatewOwner.id(account);
++        if (owner == 0) {
++            return;
++        }
+         Utilities.globalQueue.postRunnable(() -> {
+-            record(account + "_" + dialogId, dates, outgoing, total);
+-            recordMonths(account, dates, outgoing, total);
++            record(owner + "_" + dialogId, dates, outgoing, total);
++            recordMonths(owner, dates, outgoing, total);
+         });
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatColor.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatColor.java
+index ebc35000..9600f12d 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatColor.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatColor.java
+@@ -24,7 +24,7 @@ public final class DeatewChatColor {
+     }
+ 
+     public static void enter(int account, long dialogId) {
+-        NeonDesign.chatColor = prefs().getInt(account + "_" + dialogId, 0);
++        NeonDesign.chatColor = prefs().getInt(DeatewOwner.key(account, dialogId), 0);
+     }
+ 
+     public static void leave() {
+@@ -41,7 +41,7 @@ public final class DeatewChatColor {
+         fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                 .setTitle(LocaleController.getString(R.string.DeatewChatColor))
+                 .setItems(items, (dialog, which) -> {
+-                    prefs().edit().putInt(account + "_" + dialogId, COLORS[which]).apply();
++                    prefs().edit().putInt(DeatewOwner.key(account, dialogId), COLORS[which]).apply();
+                     enter(account, dialogId);
+                     changed.run();
+                 })
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java
+index ff1ab967..43e2cbc5 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewChatPreview.java
+@@ -9,11 +9,12 @@ import android.graphics.Paint;
+ import android.graphics.Path;
+ import android.graphics.RectF;
+ import android.graphics.Shader;
++import android.graphics.drawable.BitmapDrawable;
++import android.graphics.drawable.Drawable;
+ import android.os.SystemClock;
+-import android.text.Layout;
+-import android.text.StaticLayout;
+ import android.text.TextPaint;
+-import android.view.View;
++import android.view.MotionEvent;
++import android.widget.LinearLayout;
+ 
+ import com.exteragram.messenger.ExteraConfig;
+ import com.exteragram.messenger.utils.ui.DeatewHolidayEffect;
+@@ -22,63 +23,104 @@ import com.exteragram.messenger.utils.ui.NeonDesign;
+ import org.telegram.messenger.AndroidUtilities;
+ import org.telegram.messenger.LiteMode;
+ import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.MessageObject;
+ import org.telegram.messenger.R;
+-
+-/** A small real-looking chat in the current neon look, with optional snow and garland. */
+-final class DeatewChatPreview extends View {
++import org.telegram.messenger.UserConfig;
++import org.telegram.tgnet.TLRPC;
++import org.telegram.ui.ActionBar.Theme;
++import org.telegram.ui.Cells.ChatMessageCell;
++import org.telegram.ui.Components.LayoutHelper;
++
++/**
++ * A chat with the app's own message cells on the current wallpaper, so it looks exactly as a real one,
++ * with optional snow and garland.
++ */
++final class DeatewChatPreview extends LinearLayout {
+ 
+     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private final TextPaint text = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+     private final Path path = new Path();
++    private final Path clip = new Path();
+     private final RectF rect = new RectF();
+-    private final boolean holiday;
+     private final boolean snow;
+     private final boolean lights;
+     /** name | status | in | out | in | out | reply title */
+     private final String[] lines;
+-    private StaticLayout[] layouts;
+-    private int laidOut;
+ 
+     DeatewChatPreview(Context context, boolean holiday, boolean snow, boolean lights) {
+         super(context);
+-        this.holiday = holiday;
+         this.snow = snow;
+         this.lights = lights;
+         lines = LocaleController.getString(holiday ? R.string.DeatewPreviewHoliday : R.string.DeatewPreviewChat).split("\\|");
+-    }
++        setOrientation(VERTICAL);
++        setWillNotDraw(false);
++        setPadding(0, dp(52) + dp(lights ? 24 : 8), 0, dp(58));
+ 
+-    private String line(int i) {
+-        return i < lines.length ? lines[i] : "";
++        final int account = UserConfig.selectedAccount;
++        final int start = (int) (System.currentTimeMillis() / 1000) - 10 * 60;
++        MessageObject previous = null;
++        for (int i = 0; i < 4; i++) {
++            final boolean out = i % 2 == 1;
++            final MessageObject message = message(account, i + 1, line(i + 2), out, start + i * 90,
++                    i == 1 ? holiday ? "🎉" : "🔥" : null, i == 2 ? previous : null);
++            previous = message;
++            final ChatMessageCell cell = new ChatMessageCell(context, account);
++            cell.isChat = false;
++            cell.setFullyDraw(true);
++            cell.setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {
++            });
++            cell.setMessageObject(message, null, false, false, false);
++            addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++        }
+     }
+ 
+-    private void layout(int width) {
+-        if (laidOut == width && layouts != null) {
+-            return;
++    private static MessageObject message(int account, int id, String value, boolean out, int date, String reaction, MessageObject replyTo) {
++        final long self = UserConfig.getInstance(account).getClientUserId();
++        final TLRPC.TL_message message = new TLRPC.TL_message();
++        message.message = value;
++        message.date = date;
++        message.dialog_id = 1;
++        message.id = id;
++        message.out = out;
++        message.flags = 257 + (out ? 2 : 0);
++        message.media = new TLRPC.TL_messageMediaEmpty();
++        message.from_id = new TLRPC.TL_peerUser();
++        message.peer_id = new TLRPC.TL_peerUser();
++        message.from_id.user_id = out ? self : 0;
++        message.peer_id.user_id = out ? 0 : self;
++        if (replyTo != null) {
++            message.flags |= 8;
++            message.reply_to = new TLRPC.TL_messageReplyHeader();
++            message.reply_to.flags |= 16;
++            message.reply_to.reply_to_msg_id = replyTo.getId();
+         }
+-        laidOut = width;
+-        text.setTextSize(dp(14));
+-        layouts = new StaticLayout[4];
+-        final int max = (int) (width * 0.68f);
+-        for (int i = 0; i < 4; i++) {
+-            final String value = line(i + 2);
+-            final int own = (int) Math.ceil(Math.min(max, Math.max(dp(110), text.measureText(value) + dp(2))));
+-            layouts[i] = new StaticLayout(value, text, own, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false);
++        if (reaction != null) {
++            final TLRPC.TL_reactionEmoji emoji = new TLRPC.TL_reactionEmoji();
++            emoji.emoticon = reaction;
++            final TLRPC.TL_reactionCount count = new TLRPC.TL_reactionCount();
++            count.reaction = emoji;
++            count.count = 2;
++            message.reactions = new TLRPC.TL_messageReactions();
++            message.reactions.results.add(count);
++            message.flags |= 1048576;
+         }
++        final MessageObject object = new MessageObject(account, message, true, false);
++        object.eventId = 1; // a sample: no ghost marks and no requests for it
++        if (replyTo != null) {
++            object.replyMessageObject = replyTo;
++            object.customReplyName = LocaleController.getString(R.string.FromYou);
++        }
++        object.resetLayout();
++        return object;
+     }
+ 
+-    private int bubbleHeight(int i) {
+-        return layouts[i].getHeight() + dp(30) + (i == 2 ? dp(34) : 0);
++    private String line(int i) {
++        return i < lines.length ? lines[i] : "";
+     }
+ 
+     @Override
+-    protected void onMeasure(int widthSpec, int heightSpec) {
+-        final int width = MeasureSpec.getSize(widthSpec);
+-        layout(width);
+-        int height = dp(52) + dp(lights ? 24 : 8);
+-        for (int i = 0; i < 4; i++) {
+-            height += bubbleHeight(i) + dp(8);
+-        }
+-        setMeasuredDimension(width, height + dp(56));
++    public boolean onInterceptTouchEvent(MotionEvent event) {
++        return true; // a picture, not a chat: taps scroll the screen
+     }
+ 
+     private void write(Canvas canvas, String value, float x, float y, int size, int color, boolean bold) {
+@@ -89,13 +131,26 @@ final class DeatewChatPreview extends View {
+         text.setTypeface(null);
+     }
+ 
++    private void wallpaper(Canvas canvas, int w, int h) {
++        final Drawable wallpaper = Theme.getCachedWallpaperNonBlocking();
++        if (wallpaper == null) {
++            canvas.drawColor(Theme.getColor(Theme.key_chat_wallpaper));
++            postInvalidateDelayed(100);
++            return;
++        }
++        if (wallpaper instanceof BitmapDrawable && wallpaper.getIntrinsicWidth() > 0 && wallpaper.getIntrinsicHeight() > 0) {
++            final float scale = Math.max(w / (float) wallpaper.getIntrinsicWidth(), h / (float) wallpaper.getIntrinsicHeight());
++            wallpaper.setBounds(0, 0, (int) Math.ceil(wallpaper.getIntrinsicWidth() * scale), (int) Math.ceil(wallpaper.getIntrinsicHeight() * scale));
++        } else {
++            wallpaper.setBounds(0, 0, w, h);
++        }
++        wallpaper.draw(canvas);
++    }
++
+     private void background(Canvas canvas, float w, float h, long now) {
+         final int first = NeonDesign.color(true), second = NeonDesign.color(false);
+-        paint.setStyle(Paint.Style.FILL);
+-        paint.setShader(new LinearGradient(0, 0, w, h, androidx.core.graphics.ColorUtils.blendARGB(0xff08060f, first, 0.14f),
+-                androidx.core.graphics.ColorUtils.blendARGB(0xff08060f, second, 0.10f), Shader.TileMode.CLAMP));
+-        canvas.drawRect(0, 0, w, h, paint);
+         paint.setShader(null);
++        paint.setStyle(Paint.Style.FILL);
+         final int mode = ExteraConfig.getNeonChatBackground();
+         if (mode == 1) {
+             for (int i = 0; i < 26; i++) {
+@@ -123,88 +178,24 @@ final class DeatewChatPreview extends View {
+         }
+     }
+ 
+-    private void bubble(Canvas canvas, int i, float top, boolean out) {
+-        final float width = layouts[i].getWidth() + dp(26);
+-        final float left = out ? getWidth() - dp(12) - width : dp(12);
+-        final float bottom = top + bubbleHeight(i);
+-        final int color = NeonDesign.color(!out);
+-        final float big = dp(18), small = dp(5);
+-        rect.set(left, top, left + width, bottom);
+-        path.rewind();
+-        path.addRoundRect(rect, new float[]{big, big, big, big, out ? small : big, out ? small : big, out ? big : small, out ? big : small}, Path.Direction.CW);
+-        paint.setStyle(Paint.Style.FILL);
+-        paint.setShader(new LinearGradient(left, top, left, bottom,
+-                androidx.core.graphics.ColorUtils.blendARGB(0xff171325, color, 0.22f),
+-                androidx.core.graphics.ColorUtils.blendARGB(0xff120f1e, color, 0.08f), Shader.TileMode.CLAMP));
+-        canvas.drawPath(path, paint);
+-        paint.setShader(null);
+-        NeonDesign.outline(canvas, path, color, 255);
+-
+-        float y = top + dp(8);
+-        if (i == 2) { // answer to the message above
+-            paint.setStyle(Paint.Style.FILL);
+-            paint.setColor(DeatewViews.alpha(color, 0x33));
+-            canvas.drawRoundRect(left + dp(9), y, left + width - dp(9), y + dp(30), dp(7), dp(7), paint);
+-            paint.setColor(color);
+-            canvas.drawRoundRect(left + dp(9), y, left + dp(12), y + dp(30), dp(2), dp(2), paint);
+-            canvas.save();
+-            canvas.clipRect(left + dp(9), y, left + width - dp(14), y + dp(30));
+-            write(canvas, line(6), left + dp(18), y + dp(12), 11, color, true);
+-            write(canvas, line(3), left + dp(18), y + dp(25), 11, 0xccffffff, false);
+-            canvas.restore();
+-            y += dp(34);
+-        }
+-        canvas.save();
+-        canvas.translate(left + dp(13), y);
+-        text.setTextSize(dp(14));
+-        text.setColor(0xffffffff);
+-        layouts[i].draw(canvas);
+-        canvas.restore();
+-        final String time = "20:4" + (i + 1);
+-        text.setTextSize(dp(10));
+-        final float right = left + width - dp(out ? 28 : 11);
+-        write(canvas, time, right - text.measureText(time), bottom - dp(7), 10, 0x99ffffff, false);
+-        if (out) { // two ticks
+-            paint.setStyle(Paint.Style.STROKE);
+-            paint.setStrokeWidth(dp(1.3f));
+-            paint.setColor(0xff7fe7ff);
+-            final float x = right + dp(4), ty = bottom - dp(11);
+-            for (int k = 0; k < 2; k++) {
+-                canvas.drawLine(x + k * dp(4), ty, x + dp(3) + k * dp(4), ty + dp(3), paint);
+-                canvas.drawLine(x + dp(3) + k * dp(4), ty + dp(3), x + dp(9) + k * dp(4), ty - dp(4), paint);
+-            }
+-        }
+-    }
+-
+     @Override
+-    protected void onDraw(Canvas canvas) {
++    protected void dispatchDraw(Canvas canvas) {
+         final long now = SystemClock.uptimeMillis();
+-        final float w = getWidth(), h = getHeight();
+-        layout(getWidth());
++        final int w = getWidth(), h = getHeight();
+         final int first = NeonDesign.color(true), second = NeonDesign.color(false);
+         canvas.save();
+-        path.rewind();
++        clip.rewind();
+         rect.set(0, 0, w, h);
+-        path.addRoundRect(rect, dp(24), dp(24), Path.Direction.CW);
+-        canvas.clipPath(path);
++        clip.addRoundRect(rect, dp(24), dp(24), Path.Direction.CW);
++        canvas.clipPath(clip);
++        wallpaper(canvas, w, h);
+         background(canvas, w, h, now);
+-
+-        float y = dp(52) + dp(lights ? 22 : 8);
+-        for (int i = 0; i < 4; i++) {
+-            bubble(canvas, i, y, i % 2 == 1);
+-            if (i == 1) { // reaction on our message
+-                final float x = w - dp(12) - layouts[1].getWidth() - dp(26) - dp(42);
+-                paint.setStyle(Paint.Style.FILL);
+-                paint.setColor(DeatewViews.alpha(second, 0x55));
+-                canvas.drawRoundRect(x, y + dp(10), x + dp(36), y + dp(30), dp(10), dp(10), paint);
+-                write(canvas, holiday ? "🎉 3" : "🔥 2", x + dp(6), y + dp(24.5f), 11, 0xffffffff, true);
+-            }
+-            y += bubbleHeight(i) + dp(8);
+-        }
++        super.dispatchDraw(canvas);
+ 
+         // header
++        paint.setShader(null);
+         paint.setStyle(Paint.Style.FILL);
+-        paint.setColor(0xc0141020);
++        paint.setColor(Theme.getColor(Theme.key_actionBarDefault));
+         canvas.drawRect(0, 0, w, dp(52), paint);
+         paint.setShader(new LinearGradient(dp(14), dp(9), dp(48), dp(43), first, second, Shader.TileMode.CLAMP));
+         canvas.drawCircle(dp(31), dp(26), dp(17), paint);
+@@ -216,26 +207,26 @@ final class DeatewChatPreview extends View {
+             final String initial = name.substring(0, 1);
+             write(canvas, initial, dp(31) - text.measureText(initial) / 2, dp(31.5f), 15, 0xffffffff, true);
+         }
+-        write(canvas, name, dp(58), dp(23), 15, 0xffffffff, true);
+-        write(canvas, line(1), dp(58), dp(40), 12, second, false);
++        write(canvas, name, dp(58), dp(23), 15, Theme.getColor(Theme.key_actionBarDefaultTitle), true);
++        write(canvas, line(1), dp(58), dp(40), 12, Theme.getColor(Theme.key_actionBarDefaultSubtitle), false);
+ 
+         // input field
+-        rect.set(dp(10), h - dp(46), w - dp(58), h - dp(8));
++        rect.set(dp(10), h - dp(48), w - dp(58), h - dp(10));
+         path.rewind();
+         path.addRoundRect(rect, dp(19), dp(19), Path.Direction.CW);
+         paint.setStyle(Paint.Style.FILL);
+-        paint.setColor(0xcc16121f);
++        paint.setColor(Theme.getColor(Theme.key_chat_messagePanelBackground));
+         canvas.drawPath(path, paint);
+         NeonDesign.outline(canvas, path, first, 150);
+-        write(canvas, LocaleController.getString(R.string.TypeMessage), dp(26), h - dp(22), 13, 0x77ffffff, false);
++        write(canvas, LocaleController.getString(R.string.TypeMessage), dp(26), h - dp(24), 14, Theme.getColor(Theme.key_chat_messagePanelHint), false);
+         paint.setStyle(Paint.Style.FILL);
+         paint.setColor(first);
+-        canvas.drawCircle(w - dp(29), h - dp(27), dp(19), paint);
++        canvas.drawCircle(w - dp(29), h - dp(29), dp(19), paint);
+         path.rewind();
+-        path.moveTo(w - dp(37), h - dp(35));
+-        path.lineTo(w - dp(18), h - dp(27));
+-        path.lineTo(w - dp(37), h - dp(19));
+-        path.lineTo(w - dp(33), h - dp(27));
++        path.moveTo(w - dp(37), h - dp(37));
++        path.lineTo(w - dp(18), h - dp(29));
++        path.lineTo(w - dp(37), h - dp(21));
++        path.lineTo(w - dp(33), h - dp(29));
+         path.close();
+         paint.setColor(0xffffffff);
+         canvas.drawPath(path, paint);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+index 897c7f33..dad8d702 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+@@ -1,31 +1,64 @@
+ package com.exteragram.messenger.tools;
+ 
+ import android.content.Context;
++import android.os.Environment;
+ import android.widget.Toast;
+ 
++import com.exteragram.messenger.ghost.GhostStore;
++import com.exteragram.messenger.stats.DeatewStats;
++
+ import org.telegram.messenger.AndroidUtilities;
+-import org.telegram.messenger.FileLoader;
++import org.telegram.messenger.ApplicationLoader;
+ import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.R;
+ import org.telegram.messenger.Utilities;
+ import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.CacheControlActivity;
+ 
+ import java.io.File;
+ 
+-/** One tap removal of downloaded media. Everything here can be downloaded again from the chats. */
++/**
++ * Removes what only DeatewGram (and web pages) leave behind. Media, stickers, stories, logs and the local database
++ * belong to the usual "Data and storage" screen and are not repeated here.
++ */
+ public class DeatewCleanupScreen extends DeatewScreen {
+ 
+-    private final int[] types = {FileLoader.MEDIA_DIR_VIDEO, FileLoader.MEDIA_DIR_IMAGE, FileLoader.MEDIA_DIR_AUDIO, FileLoader.MEDIA_DIR_DOCUMENT};
+-    private final int[] names = {R.string.DeatewCleanVideo, R.string.DeatewCleanPhoto, R.string.DeatewCleanVoice, R.string.DeatewCleanFiles};
+-    private final boolean[] chosen = {true, false, false, false};
+-    private final long[] sizes = new long[4];
++    private static final int COPIES_DELETED = 0;
++    private static final int COPIES_ONCE = 1;
++    private static final int WEB = 2;
++    private static final int MARKS = 3;
++    private static final int TYPING = 4;
++    private static final int DRAFTS = 5;
++    private static final int STATS = 6;
++
++    private static final int[] NAMES = {
++            R.string.DeatewCleanDeletedCopies, R.string.DeatewCleanOnce, R.string.DeatewCleanWeb,
++            R.string.DeatewCleanMarks, R.string.DeatewCleanTyping, R.string.DeatewCleanDrafts, R.string.DeatewCleanStats,
++    };
++    /** The first ones are files and show their size, the rest are records and show their number. */
++    private static final int FILES = 3;
++
++    // nothing but the web cache is chosen beforehand: the rest cannot be got back
++    private final boolean[] chosen = {false, false, true, false, false, false, false};
++    private final long[] values = new long[NAMES.length];
+     private boolean counted;
++    private boolean counting;
+ 
+     @Override
+     protected String title() {
+         return s(R.string.DeatewCleanup);
+     }
+ 
++    @Override
++    protected String emoji() {
++        return "🧹";
++    }
++
++    @Override
++    protected String subtitle() {
++        return s(R.string.DeatewSubCleanup);
++    }
++
+     private static long walk(File dir, boolean delete) {
+         final File[] files = dir == null ? null : dir.listFiles();
+         long size = 0;
+@@ -45,30 +78,45 @@ public class DeatewCleanupScreen extends DeatewScreen {
+         return size;
+     }
+ 
++    /** Both places the copies can be in, see {@link GhostStore#folder}; nothing is created here. */
++    private static long copies(String sub, boolean delete) {
++        long size = walk(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DeatewGram/" + sub), delete);
++        final File own = ApplicationLoader.applicationContext.getExternalFilesDir(null);
++        if (own != null) {
++            size += walk(new File(own, "DeatewGram/" + sub), delete);
++        }
++        return size;
++    }
++
++    /** The cache of the built-in browser and mini apps; cookies and logins stay. */
++    private static long web(boolean delete) {
++        final File cache = ApplicationLoader.applicationContext.getCacheDir();
++        return walk(new File(cache, "WebView"), delete) + walk(new File(cache, "org.chromium.android_webview"), delete);
++    }
++
+     private void count() {
++        if (counting) {
++            return;
++        }
++        counting = true;
+         Utilities.globalQueue.postRunnable(() -> {
+-            final long[] result = new long[types.length];
+-            for (int i = 0; i < types.length; i++) {
+-                result[i] = walk(FileLoader.getDirectory(types[i]), false);
+-            }
++            final long[] result = new long[NAMES.length];
++            result[COPIES_DELETED] = copies("Deleted", false);
++            result[COPIES_ONCE] = copies("ViewOnce", false);
++            result[WEB] = web(false);
++            result[MARKS] = GhostStore.countMarks();
++            result[TYPING] = GhostStore.countTyping();
++            result[DRAFTS] = DeatewDrafts.count();
++            result[STATS] = DeatewStats.chats();
+             AndroidUtilities.runOnUIThread(() -> {
+-                System.arraycopy(result, 0, sizes, 0, sizes.length);
++                System.arraycopy(result, 0, values, 0, values.length);
+                 counted = true;
++                counting = false;
+                 rebuild();
+             });
+         });
+     }
+ 
+-    @Override
+-    protected String emoji() {
+-        return "🧹";
+-    }
+-
+-    @Override
+-    protected String subtitle() {
+-        return s(R.string.DeatewSubCleanup);
+-    }
+-
+     @Override
+     protected void fill(Context context) {
+         if (!counted) {
+@@ -76,38 +124,66 @@ public class DeatewCleanupScreen extends DeatewScreen {
+             count();
+             return;
+         }
+-        long used = 0;
+-        for (long size : sizes) {
+-            used += size;
+-        }
+-        content.addView(new DeatewViews.Donut(context, sizes.clone(), AndroidUtilities.formatFileSize(used)),
+-                org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 190));
+-        final String[] dots = {"🟣", "🔵", "🟢", "🟡"};
+-        for (int i = 0; i < types.length; i++) {
++        for (int i = 0; i < NAMES.length; i++) {
+             final int index = i;
+-            toggle(dots[i] + "  " + s(names[i]) + " · " + AndroidUtilities.formatFileSize(sizes[i]), chosen[i], v -> {
++            final String value = i < FILES ? AndroidUtilities.formatFileSize(values[i]) : String.valueOf(values[i]);
++            if (i == 0) {
++                section(s(R.string.DeatewCleanSectionFiles));
++            } else if (i == FILES) {
++                section(s(R.string.DeatewCleanSectionRecords));
++            }
++            toggle(s(NAMES[i]) + " · " + value, chosen[i], v -> {
+                 chosen[index] = !chosen[index];
+                 rebuild();
+             });
+         }
+         hint(s(R.string.DeatewCleanInfo));
+-        button(s(R.string.DeatewCleanNow), () -> showDialog(new AlertDialog.Builder(getParentActivity())
++        button(s(R.string.DeatewCleanNow), this::confirm);
++        card(s(R.string.DeatewCleanStandard), false, v -> presentFragment(new CacheControlActivity()));
++    }
++
++    private void confirm() {
++        if (getParentActivity() == null) {
++            return;
++        }
++        final boolean[] selected = chosen.clone();
++        showDialog(new AlertDialog.Builder(getParentActivity())
+                 .setTitle(s(R.string.DeatewCleanup))
+                 .setMessage(s(R.string.DeatewCleanConfirm))
+-                .setPositiveButton(s(R.string.Delete), (dialog, which) -> Utilities.globalQueue.postRunnable(() -> {
+-                    long freed = 0;
+-                    for (int i = 0; i < types.length; i++) {
+-                        if (chosen[i]) {
+-                            freed += walk(FileLoader.getDirectory(types[i]), true);
+-                        }
+-                    }
+-                    final long total = freed;
+-                    AndroidUtilities.runOnUIThread(() -> {
+-                        Toast.makeText(context, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(total)), Toast.LENGTH_LONG).show();
+-                        count();
+-                    });
+-                }))
++                .setPositiveButton(s(R.string.Delete), (dialog, which) -> clean(selected))
+                 .setNegativeButton(s(R.string.Cancel), null)
+-                .create()));
++                .create());
++    }
++
++    private void clean(boolean[] selected) {
++        Utilities.globalQueue.postRunnable(() -> {
++            long freed = 0;
++            if (selected[COPIES_DELETED]) {
++                freed += copies("Deleted", true);
++            }
++            if (selected[COPIES_ONCE]) {
++                freed += copies("ViewOnce", true);
++            }
++            if (selected[WEB]) {
++                freed += web(true);
++            }
++            if (selected[MARKS]) {
++                GhostStore.clearMarks();
++            }
++            if (selected[TYPING]) {
++                GhostStore.clearAllTyping();
++            }
++            if (selected[DRAFTS]) {
++                DeatewDrafts.clearAll();
++            }
++            if (selected[STATS]) {
++                DeatewStats.reset();
++            }
++            final long total = freed;
++            AndroidUtilities.runOnUIThread(() -> {
++                Toast.makeText(ApplicationLoader.applicationContext, LocaleController.formatString(R.string.DeatewCleaned, AndroidUtilities.formatFileSize(total)), Toast.LENGTH_LONG).show();
++                count();
++            });
++        });
+     }
+ }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDrafts.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDrafts.java
+index f72d60c1..fe6a65e5 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDrafts.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDrafts.java
+@@ -26,7 +26,7 @@ public final class DeatewDrafts {
+ 
+     /** Called on every change of the input field of a regular chat. */
+     public static void track(int account, long dialogId, CharSequence value) {
+-        final String chat = account + "_" + dialogId;
++        final String chat = DeatewOwner.key(account, dialogId);
+         final String text = value == null ? "" : value.toString();
+         if (!chat.equals(key)) {
+             key = chat;
+@@ -74,6 +74,18 @@ public final class DeatewDrafts {
+         prefs().edit().putString(chat, new JSONArray(drafts).toString()).apply();
+     }
+ 
++    static int count() {
++        int count = 0;
++        for (String chat : prefs().getAll().keySet()) {
++            count += list(chat).size();
++        }
++        return count;
++    }
++
++    static void clearAll() {
++        prefs().edit().clear().apply();
++    }
++
+     static void clear(String chat) {
+         prefs().edit().remove(chat).apply();
+     }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
+index b82857ff..f7ed9f76 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewDraftsScreen.java
+@@ -15,7 +15,7 @@ public class DeatewDraftsScreen extends DeatewScreen {
+     private final Restore restore;
+ 
+     public DeatewDraftsScreen(int account, long dialogId, Restore restore) {
+-        this.chat = account + "_" + dialogId;
++        this.chat = DeatewOwner.key(account, dialogId);
+         this.restore = restore;
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewLock.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewLock.java
+index cb3cfa0c..9f2459aa 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewLock.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewLock.java
+@@ -108,11 +108,11 @@ public final class DeatewLock {
+     }
+ 
+     public static boolean isLocked(int account, long dialogId) {
+-        return hasPin() && prefs().getBoolean("chat_" + account + "_" + dialogId, false);
++        return hasPin() && prefs().getBoolean("chat_" + DeatewOwner.key(account, dialogId), false);
+     }
+ 
+     static void setLocked(int account, long dialogId, boolean locked) {
+-        final String key = account + "_" + dialogId;
++        final String key = DeatewOwner.key(account, dialogId);
+         if (locked) {
+             openChats.add(key); // the chat stays open until the app is left
+             prefs().edit().putBoolean("chat_" + key, true).apply();
+@@ -148,7 +148,7 @@ public final class DeatewLock {
+ 
+     /** Called when a chat comes to the screen. {@code back} closes it if the PIN is not given. */
+     public static void guardChat(Activity activity, int account, long dialogId, Runnable back) {
+-        final String key = account + "_" + dialogId;
++        final String key = DeatewOwner.key(account, dialogId);
+         if (activity == null || !isLocked(account, dialogId) || openChats.contains(key)) {
+             return;
+         }
+@@ -157,10 +157,10 @@ public final class DeatewLock {
+ 
+     /** Called when the app shows an account of the second space, however it got there. */
+     public static void guardSpace(Activity activity) {
+-        if (activity == null || DeatewSpaces.current() != 1 || spaceOpen || !spaceProtected()) {
++        if (activity == null || DeatewSpaces.current() == 0 || spaceOpen || !spaceProtected()) {
+             return;
+         }
+-        ask(activity, () -> spaceOpen = true, DeatewSpaces::switchSpace);
++        ask(activity, () -> spaceOpen = true, () -> DeatewSpaces.switchTo(0));
+     }
+ 
+     /** Creates a PIN (entered twice) if there is none, otherwise asks for it, then runs {@code done}. */
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwner.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwner.java
+new file mode 100644
+index 00000000..451811c9
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwner.java
+@@ -0,0 +1,90 @@
++package com.exteragram.messenger.tools;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.UserConfig;
++
++import java.util.Map;
++import java.util.Set;
++
++/**
++ * Local data belongs to a user, not to an account slot: slots are reused after a log out and can swap places.
++ */
++public final class DeatewOwner {
++
++    /** Store name and the prefix before the old slot number. */
++    private static final String[][] STORES = {
++            {"deatew_menu", "hidden_"},
++            {"deatew_lock", "chat_"},
++            {"deatew_drafts", ""},
++            {"deatew_chat_color", ""},
++            {"deatew_stats", ""},
++            {"deatew_stats_months", ""},
++            {"deatew_wallpapers", ""},
++    };
++
++    private DeatewOwner() {
++    }
++
++    public static long id(int account) {
++        return UserConfig.getInstance(account).getClientUserId();
++    }
++
++    public static String key(int account, long dialogId) {
++        return id(account) + "_" + dialogId;
++    }
++
++    /** Once, after the accounts are read: renames "slot_..." keys of earlier versions to "userId_...". */
++    public static void migrate() {
++        final SharedPreferences state = prefs("deatew_owner");
++        if (state.getBoolean("migrated", false)) {
++            return;
++        }
++        for (String[] store : STORES) {
++            final SharedPreferences prefs = prefs(store[0]);
++            final String prefix = store[1];
++            final SharedPreferences.Editor editor = prefs.edit();
++            for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
++                final String key = entry.getKey();
++                final int end = key.indexOf('_', prefix.length());
++                if (!key.startsWith(prefix) || end < 0) {
++                    continue;
++                }
++                final int slot;
++                try {
++                    slot = Integer.parseInt(key.substring(prefix.length(), end));
++                } catch (NumberFormatException ignored) {
++                    continue;
++                }
++                if (slot < 0 || slot >= UserConfig.MAX_ACCOUNT_COUNT || id(slot) == 0) {
++                    continue;
++                }
++                put(editor, prefix + id(slot) + key.substring(end), entry.getValue());
++                editor.remove(key);
++            }
++            editor.apply();
++        }
++        state.edit().putBoolean("migrated", true).apply();
++    }
++
++    private static SharedPreferences prefs(String name) {
++        return ApplicationLoader.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE);
++    }
++
++    @SuppressWarnings("unchecked")
++    private static void put(SharedPreferences.Editor editor, String key, Object value) {
++        if (value instanceof String) {
++            editor.putString(key, (String) value);
++        } else if (value instanceof Boolean) {
++            editor.putBoolean(key, (Boolean) value);
++        } else if (value instanceof Integer) {
++            editor.putInt(key, (Integer) value);
++        } else if (value instanceof Long) {
++            editor.putLong(key, (Long) value);
++        } else if (value instanceof Set) {
++            editor.putStringSet(key, (Set<String>) value);
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
+index b27a2cff..0bfc094a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewScreen.java
+@@ -109,9 +109,8 @@ public abstract class DeatewScreen extends BaseFragment {
+             drawable.setStroke(dp(1.5f), NeonDesign.color(true));
+         } else {
+             drawable.setColor(white);
+-            drawable.setStroke(dp(1), DeatewViews.alpha(NeonDesign.color(true), 0x38));
+         }
+-        drawable.setCornerRadius(dp(18));
++        drawable.setCornerRadius(dp(20));
+         return drawable;
+     }
+ 
+@@ -144,7 +143,7 @@ public abstract class DeatewScreen extends BaseFragment {
+         final LinearLayout row = new LinearLayout(context);
+         row.setGravity(Gravity.CENTER_VERTICAL);
+         row.setPadding(dp(16), dp(13), dp(16), dp(13));
+-        row.setBackground(background(value));
++        row.setBackground(background(round && value)); // a toggle shows its state by the switch
+         final TextView name = text(15, Theme.key_windowBackgroundWhiteBlackText);
+         name.setText(label);
+         row.addView(name, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+index 604a712f..ff29f1d1 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaceScreen.java
+@@ -24,8 +24,27 @@ public class DeatewSpaceScreen extends DeatewScreen {
+ 
+     @Override
+     protected void fill(Context context) {
+-        card(LocaleController.formatString(R.string.DeatewSpaceNow, DeatewSpaces.current() + 1, DeatewSpaces.count(), DeatewSpaces.SIZE), true, null);
+-        button(LocaleController.formatString(R.string.DeatewSpaceGo, 2 - DeatewSpaces.current()), DeatewSpaces::switchSpace);
++        final int count = DeatewSpaces.spaces();
++        for (int i = 0; i < count; i++) {
++            final int space = i;
++            choice(LocaleController.formatString(R.string.DeatewSpaceItem, i + 1, DeatewSpaces.count(i), DeatewSpaces.SIZE),
++                    DeatewSpaces.current() == i, v -> DeatewSpaces.switchTo(space));
++        }
++        if (count < DeatewSpaces.MAX_SPACES) {
++            button(s(R.string.DeatewSpaceAdd), () -> {
++                if (DeatewSpaces.addSpace()) {
++                    rebuild();
++                }
++            });
++        } else {
++            hint(LocaleController.formatString(R.string.DeatewSpaceMax, DeatewSpaces.MAX_SPACES));
++        }
++        if (DeatewSpaces.canRemoveSpace()) {
++            card(LocaleController.formatString(R.string.DeatewSpaceRemove, count), false, v -> {
++                DeatewSpaces.removeSpace();
++                rebuild();
++            });
++        }
+         hint(s(R.string.DeatewSpaceOther));
+         final int[] names = {R.string.DeatewSpaceOnline, R.string.DeatewSpaceEconomy, R.string.DeatewSpaceOff};
+         for (int i = 0; i < names.length; i++) {
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java
+index fec5d21b..3b5d60ca 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewSpaces.java
+@@ -16,12 +16,15 @@ import org.telegram.ui.LaunchActivity;
+ import org.telegram.ui.LoginActivity;
+ 
+ /**
+- * Two spaces of 16 account slots each: 0-15 and 16-31. The current space is the one of the selected account,
+- * so opening a notification of the other space simply moves there.
++ * Spaces of 16 account slots each: 0-15, 16-31 and so on, two by default and {@link #MAX_SPACES} at most.
++ * The current space is the one of the selected account, so opening a notification of another space moves there.
+  */
+ public final class DeatewSpaces {
+ 
+     public static final int SIZE = 16;
++    public static final int MIN_SPACES = 2;
++    /** Bounded by the per-account arrays of the app and of tgnet. */
++    public static final int MAX_SPACES = UserConfig.MAX_ACCOUNT_COUNT / SIZE;
+ 
+     /** What the accounts of the other space do. */
+     public static final int ONLINE = 0;
+@@ -65,14 +68,49 @@ public final class DeatewSpaces {
+         return UserConfig.selectedAccount / SIZE;
+     }
+ 
++    /** How many spaces there are. */
++    public static int spaces() {
++        return Math.min(MAX_SPACES, Math.max(Math.max(MIN_SPACES, current() + 1), prefs().getInt("spaces", MIN_SPACES)));
++    }
++
++    /** Account slots that may be in use; the ones above are not even read at start. */
++    public static int slots() {
++        return spaces() * SIZE;
++    }
++
++    static boolean addSpace() {
++        final int count = spaces();
++        if (count >= MAX_SPACES) {
++            return false;
++        }
++        prefs().edit().putInt("spaces", count + 1).apply();
++        return true;
++    }
++
++    /** Only the last space can go, and only while it is empty and not the current one. */
++    static boolean canRemoveSpace() {
++        final int count = spaces();
++        return count > MIN_SPACES && current() != count - 1 && count(count - 1) == 0;
++    }
++
++    static void removeSpace() {
++        if (canRemoveSpace()) {
++            prefs().edit().putInt("spaces", spaces() - 1).apply();
++        }
++    }
++
+     public static boolean visible(int account) {
+         return account / SIZE == current();
+     }
+ 
+     /** Logged in accounts of the current space. */
+     public static int count() {
++        return count(current());
++    }
++
++    public static int count(int space) {
+         int count = 0;
+-        for (int a = current() * SIZE; a < (current() + 1) * SIZE; a++) {
++        for (int a = space * SIZE; a < (space + 1) * SIZE; a++) {
+             if (UserConfig.getInstance(a).isClientActivated()) {
+                 count++;
+             }
+@@ -161,13 +199,22 @@ public final class DeatewSpaces {
+         }
+     }
+ 
+-    /** Goes to the other space, or starts a login there while it has no accounts. */
++    /** The space after the current one, going round. */
++    public static int next() {
++        return (current() + 1) % spaces();
++    }
++
+     public static void switchSpace() {
++        switchTo(next());
++    }
++
++    /** Goes to a space, or starts a login there while it has no accounts. */
++    public static void switchTo(int space) {
+         final LaunchActivity activity = LaunchActivity.instance;
+-        if (activity == null) {
++        if (activity == null || space == current() || space < 0 || space >= spaces()) {
+             return;
+         }
+-        final int first = (1 - current()) * SIZE;
++        final int first = space * SIZE;
+         for (int a = first; a < first + SIZE; a++) {
+             if (UserConfig.getInstance(a).isClientActivated()) {
+                 activity.switchToAccount(a, true);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+index 99d835fc..09fa46b8 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+@@ -156,6 +156,10 @@ public final class DeatewViews {
+         private Shader frost, rim, streak;
+         private Shader grain;
+         private int built;
++        private long shownAt;
++        /** The picture moves while the screen is new, then rests: no redraws while settings are read. */
++        private static final long MOTION_MS = 6000;
++        private static android.graphics.Bitmap noiseTile;
+ 
+         public Hero(Context context, String emoji, String subtitle) {
+             super(context);
+@@ -183,12 +187,15 @@ public final class DeatewViews {
+             frost = new LinearGradient(glass.left, glass.top, glass.right, glass.bottom, new int[]{0x38ffffff, 0x0cffffff, 0x1effffff}, null, Shader.TileMode.CLAMP);
+             rim = new LinearGradient(glass.left, glass.top, glass.right, glass.bottom, new int[]{0xe6ffffff, 0x18ffffff, 0x10ffffff, 0x88ffffff}, new float[]{0f, 0.3f, 0.7f, 1f}, Shader.TileMode.CLAMP);
+             streak = new LinearGradient(0, 0, dp(90), dp(30), new int[]{0, 0x26ffffff, 0, 0x14ffffff, 0}, new float[]{0f, 0.35f, 0.55f, 0.7f, 1f}, Shader.TileMode.CLAMP);
+-            final int[] noise = new int[64 * 64];
+-            final java.util.Random random = new java.util.Random(7);
+-            for (int i = 0; i < noise.length; i++) {
+-                noise[i] = (random.nextInt(18) << 24) | 0x00ffffff;
++            if (noiseTile == null) {
++                final int[] noise = new int[64 * 64];
++                final java.util.Random random = new java.util.Random(7);
++                for (int i = 0; i < noise.length; i++) {
++                    noise[i] = (random.nextInt(18) << 24) | 0x00ffffff;
++                }
++                noiseTile = android.graphics.Bitmap.createBitmap(noise, 64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+             }
+-            grain = new android.graphics.BitmapShader(android.graphics.Bitmap.createBitmap(noise, 64, 64, android.graphics.Bitmap.Config.ARGB_8888), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
++            grain = new android.graphics.BitmapShader(noiseTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+         }
+ 
+         private void orb(Canvas canvas, int i, Shader shader, float scale) {
+@@ -206,7 +213,14 @@ public final class DeatewViews {
+                 return;
+             }
+             build(w, h);
+-            final double time = SystemClock.uptimeMillis() / 2200.0;
++            if (shownAt == 0) {
++                shownAt = SystemClock.uptimeMillis();
++            }
++            final long elapsed = Math.min(SystemClock.uptimeMillis() - shownAt, MOTION_MS);
++            // slows down to a stop instead of freezing mid-move
++            final float part = elapsed / (float) MOTION_MS;
++            final float moved = MOTION_MS * (part - part * part / 2f);
++            final double time = moved / 1100.0;
+             for (int i = 0; i < 3; i++) {
+                 ox[i] = w * (i == 0 ? 0.1f : i == 1 ? 0.9f : 0.68f) + (float) Math.sin(time + i * 2.1) * dp(22);
+                 oy[i] = h * (i == 0 ? 0.3f : i == 1 ? 0.72f : 0.12f) + (float) Math.cos(time * 0.8 + i) * dp(12);
+@@ -235,7 +249,7 @@ public final class DeatewViews {
+             canvas.drawRect(glass, paint);
+             paint.setShader(grain);
+             canvas.drawRect(glass, paint);
+-            final float slide = (float) (SystemClock.uptimeMillis() % 6000) / 6000f * (w + dp(180)) - dp(120);
++            final float slide = (float) elapsed / MOTION_MS * (w + dp(240)) - dp(120);
+             move.setTranslate(slide, 0);
+             streak.setLocalMatrix(move);
+             paint.setShader(streak);
+@@ -266,7 +280,7 @@ public final class DeatewViews {
+             canvas.drawText(line, w / 2, h - dp(20), text);
+             canvas.restore();
+             // power saving and weak phones get a still picture
+-            if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
++            if (elapsed < MOTION_MS && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
+                 postInvalidateDelayed(32);
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+index 9b15e484..93433c8a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/AccountsUiHelper.kt
+@@ -15,6 +15,7 @@
+ package com.exteragram.messenger.utils.ui
+ 
+ import org.telegram.messenger.LocaleController
++import com.exteragram.messenger.tools.DeatewSpaceScreen
+ import com.exteragram.messenger.tools.DeatewSpaces
+ import android.annotation.SuppressLint
+ import android.content.Context
+@@ -279,10 +280,15 @@ object AccountsUiHelper {
+             if (options.itemsCount > 0) {
+                 options.addGap()
+             }
+-            val target = 2 - DeatewSpaces.current()
++            val target = DeatewSpaces.next() + 1
+             options.add(R.drawable.msg_openprofile, LocaleController.formatString(R.string.DeatewSpaceGo, target)) {
+                 DeatewSpaces.switchSpace()
+             }
++            if (DeatewSpaces.spaces() > DeatewSpaces.MIN_SPACES) {
++                options.add(R.drawable.msg_viewchats, getString(R.string.DeatewSpaceAll)) {
++                    fragment.presentFragment(DeatewSpaceScreen())
++                }
++            }
+ 
+             options.setBlur(true)
+                 .translate(0f, -dp(4f).toFloat())
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+index fd4203e7..f2c62b24 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewHolidayEffect.java
+@@ -7,6 +7,7 @@ import android.os.SystemClock;
+ import android.view.View;
+ 
+ import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.LiteMode;
+ 
+ import java.util.Calendar;
+ 
+@@ -54,7 +55,9 @@ public final class DeatewHolidayEffect {
+             return false;
+         }
+         particles(canvas, type, view.getMeasuredWidth(), view.getMeasuredHeight());
+-        view.postInvalidateDelayed(33);
++        if (LiteMode.isEnabled(LiteMode.FLAG_CHAT_BACKGROUND)) {
++            view.postInvalidateDelayed(33); // power saving keeps the picture still
++        }
+         return true;
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java
+index d8619fc0..f6167e99 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/ui/DeatewLiveWallpaperView.java
+@@ -29,7 +29,7 @@ public class DeatewLiveWallpaperView extends View {
+ 
+     public DeatewLiveWallpaperView(Context context, int account, long dialogId) {
+         super(context);
+-        key = account + "_" + dialogId;
++        key = com.exteragram.messenger.tools.DeatewOwner.key(account, dialogId);
+         kind = preferences().getInt(key, 0);
+     }
+ 
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+index 7f7ea545..3f13ad6f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -261,6 +261,9 @@ public class ApplicationLoader extends Application implements Provider {
+         SharedConfig.loadConfig();
+         SharedPrefsHelper.init(applicationContext);
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) { //TODO improve account
++            if (a > 0 && a >= com.exteragram.messenger.tools.DeatewSpaces.slots()) {
++                continue; // slot 0 is read first and tells the selected account
++            }
+             UserConfig.getInstance(a).loadConfig();
+             if (!com.exteragram.messenger.tools.DeatewSpaces.shouldStart(a)) {
+                 continue;
+@@ -294,6 +297,7 @@ public class ApplicationLoader extends Application implements Provider {
+             ContactsController.getInstance(a).checkAppAccount();
+             DownloadController.getInstance(a);
+         }
++        com.exteragram.messenger.tools.DeatewOwner.migrate();
+         com.exteragram.messenger.tools.DeatewSpaces.apply();
+         BillingController.getInstance().startConnection();
+         // HTML widgets: the isolated engine's process up front, after the app's own start, so that a widget's first
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+index 2a8e4bd5..d74a2e7b 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/FileLoader.java
+@@ -234,13 +234,33 @@ public class FileLoader extends BaseController {
+ 
+     private static final FileLoader[] Instance = new FileLoader[UserConfig.MAX_ACCOUNT_COUNT];
+ 
++    public interface DelegateFactory {
++        FileLoaderDelegate create(int account);
++    }
++
++    private static DelegateFactory delegateFactory;
++
++    /** Sets the delegate of the loaders that exist and of those created later. */
++    public static synchronized void setDelegateFactory(DelegateFactory factory) {
++        delegateFactory = factory;
++        for (int a = 0; a < Instance.length; a++) {
++            if (Instance[a] != null) {
++                Instance[a].setDelegate(factory.create(a));
++            }
++        }
++    }
++
+     public static FileLoader getInstance(int num) {
+         FileLoader localInstance = Instance[num];
+         if (localInstance == null) {
+             synchronized (FileLoader.class) {
+                 localInstance = Instance[num];
+                 if (localInstance == null) {
+-                    Instance[num] = localInstance = new FileLoader(num);
++                    localInstance = new FileLoader(num);
++                    if (delegateFactory != null) {
++                        localInstance.setDelegate(delegateFactory.create(num));
++                    }
++                    Instance[num] = localInstance;
+                 }
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java b/TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java
+index 5c68368a..2321fd21 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ImageLoader.java
+@@ -2193,9 +2193,7 @@ public class ImageLoader {
+         AndroidUtilities.createEmptyFile(new File(cachePath, ".nomedia"));
+         mediaDirs.put(FileLoader.MEDIA_DIR_CACHE, cachePath);
+ 
+-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            final int currentAccount = a;
+-            FileLoader.getInstance(a).setDelegate(new FileLoader.FileLoaderDelegate() {
++        FileLoader.setDelegateFactory(currentAccount -> new FileLoader.FileLoaderDelegate() {
+                 @Override
+                 public void fileUploadProgressChanged(FileUploadOperation operation, final String location, long uploadedSize, long totalSize, final boolean isEncrypted) {
+                     fileProgresses.put(location, new long[]{uploadedSize, totalSize});
+@@ -2324,7 +2322,6 @@ public class ImageLoader {
+                     }
+                 }
+             });
+-        }
+         FileLoader.setMediaDirs(mediaDirs);
+ 
+         BroadcastReceiver receiver = new BroadcastReceiver() {
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/ImportingService.java b/TMessagesProj/src/main/java/org/telegram/messenger/ImportingService.java
+index 343618ac..2fbb0ce3 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ImportingService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ImportingService.java
+@@ -59,7 +59,7 @@ public class ImportingService extends Service implements NotificationCenter.Noti
+ 
+     private boolean hasImportingHistory() {
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (SendMessagesHelper.getInstance(a).isImportingHistory()) {
++            if (UserConfig.getInstance(a).isClientActivated() && SendMessagesHelper.getInstance(a).isImportingHistory()) {
+                 return true;
+             }
+         }
+@@ -68,7 +68,7 @@ public class ImportingService extends Service implements NotificationCenter.Noti
+ 
+     private boolean hasImportingStickers() {
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            if (SendMessagesHelper.getInstance(a).isImportingStickers()) {
++            if (UserConfig.getInstance(a).isClientActivated() && SendMessagesHelper.getInstance(a).isImportingStickers()) {
+                 return true;
+             }
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+index 4d32a28d..39617ee5 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java
+@@ -1787,7 +1787,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
+         audioInfo = null;
+         playMusicAgain = false;
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            DownloadController.getInstance(a).cleanup();
++            if (UserConfig.getInstance(a).isClientActivated()) {
++                DownloadController.getInstance(a).cleanup();
++            }
+         }
+         videoConvertQueue.clear();
+         generatingWaveform.clear();
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+index 230039c8..b8dd3f30 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java
+@@ -212,7 +212,8 @@ public class NotificationsController extends BaseController implements Notificat
+ 
+     public NotificationsController(int instance) {
+         super(instance);
+-        notificationId = currentAccount + 1;
++        // ids above the first 32 slots must not meet the fixed ids of services (33, 41, 201...)
++        notificationId = currentAccount < 32 ? currentAccount + 1 : 20_000 + currentAccount;
+         notificationGroup = "messages" + (currentAccount == 0 ? "" : currentAccount);
+         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
+         inChatSoundEnabled = preferences.getBoolean("EnableInChatSound", true);
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+index a46070fe..9f6e4d62 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java
+@@ -30,8 +30,8 @@ import java.util.Arrays;
+ public class UserConfig extends BaseController {
+ 
+     public static int selectedAccount;
+-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 32;
+-    public final static int MAX_ACCOUNT_COUNT = 32; // two spaces of 16, see DeatewSpaces
++    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 128;
++    public final static int MAX_ACCOUNT_COUNT = 128; // up to 8 spaces of 16, see DeatewSpaces
+ 
+     private final Object sync = new Object();
+     private volatile boolean configLoaded;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java
+index 07a66c8c..22ee2086 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/voip/VoIPPreNotificationService.java
+@@ -627,7 +627,9 @@ public class VoIPPreNotificationService { // } extends Service implements AudioM
+         stopRinging();
+         if (!answered) {
+             for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; ++i) {
+-                MessagesController.getInstance(i).ignoreSetOnline = false;
++                if (UserConfig.getInstance(i).isClientActivated()) {
++                    MessagesController.getInstance(i).ignoreSetOnline = false;
++                }
+             }
+             AndroidUtilities.runOnUIThread(() -> {
+                 final LaunchActivity activity = LaunchActivity.instance;
+diff --git a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+index 9a529d82..234c6c66 100644
+--- a/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
++++ b/TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java
+@@ -814,7 +814,9 @@ public class ConnectionsManager extends BaseController {
+     public static void setLangCode(String langCode) {
+         langCode = langCode.replace('_', '-').toLowerCase();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            native_setLangCode(a, langCode);
++            if (Instance[a] != null) { // a later instance reads the value in init()
++                native_setLangCode(a, langCode);
++            }
+         }
+     }
+ 
+@@ -828,14 +830,18 @@ public class ConnectionsManager extends BaseController {
+             pushString = SharedConfig.pushStringStatus = "__" + tag + "_GENERATING_SINCE_" + getInstance(0).getCurrentTime() + "__";
+         }
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            native_setRegId(a, pushString);
++            if (Instance[a] != null) { // a later instance reads the value in init()
++                native_setRegId(a, pushString);
++            }
+         }
+     }
+ 
+     public static void setSystemLangCode(String langCode) {
+         langCode = langCode.replace('_', '-').toLowerCase();
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+-            native_setSystemLangCode(a, langCode);
++            if (Instance[a] != null) { // a later instance reads the value in init()
++                native_setSystemLangCode(a, langCode);
++            }
+         }
+     }
+ 
+@@ -1108,6 +1114,9 @@ public class ConnectionsManager extends BaseController {
+         }
+ 
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
++            if (Instance[a] == null) {
++                continue; // init() reads the proxy itself
++            }
+             if (enabled && settings != null && settings.isValid()) {
+                 native_setProxySettings(a, address, port, username, password, secret);
+             } else {
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/DoubledLimitsBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/DoubledLimitsBottomSheet.java
+index 234498c4..f236c338 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/DoubledLimitsBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/DoubledLimitsBottomSheet.java
+@@ -323,7 +323,7 @@ public class DoubledLimitsBottomSheet extends BottomSheetWithRecyclerListView im
+             limits.add(new Limit(
+                     LocaleController.getString(R.string.ConnectedAccountsLimitTitle),
+                     LocaleController.formatString(R.string.ConnectedAccountsLimitSubtitle, 4),
+-                    UserConfig.MAX_ACCOUNT_DEFAULT_COUNT, UserConfig.MAX_ACCOUNT_COUNT
++                    com.exteragram.messenger.tools.DeatewSpaces.SIZE, com.exteragram.messenger.tools.DeatewSpaces.SIZE
+             ));
+             limits.add(new Limit(
+                     LocaleController.getString(R.string.SimilarChannelsLimitTitle),
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitReachedBottomSheet.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitReachedBottomSheet.java
+index 2fc9b449..ee972ece 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitReachedBottomSheet.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/Premium/LimitReachedBottomSheet.java
+@@ -2477,8 +2477,8 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
+             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedFileSizePremium", R.string.LimitReachedFileSizePremium, "4 GB");
+             limitParams.descriptionStrLocked = LocaleController.formatString("LimitReachedFileSizeLocked", R.string.LimitReachedFileSizeLocked, "2 GB");
+         } else if (type == TYPE_ACCOUNTS) {
+-            limitParams.defaultLimit = UserConfig.MAX_ACCOUNT_DEFAULT_COUNT;
+-            limitParams.premiumLimit = UserConfig.MAX_ACCOUNT_COUNT;
++            limitParams.defaultLimit = com.exteragram.messenger.tools.DeatewSpaces.SIZE;
++            limitParams.premiumLimit = com.exteragram.messenger.tools.DeatewSpaces.SIZE;
+             limitParams.icon = R.drawable.msg_limit_accounts;
+             limitParams.descriptionStr = LocaleController.formatString("LimitReachedAccounts", R.string.LimitReachedAccounts, limitParams.defaultLimit, limitParams.premiumLimit);
+             limitParams.descriptionStrPremium = LocaleController.formatString("LimitReachedAccountsPremium", R.string.LimitReachedAccountsPremium, limitParams.premiumLimit);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java
+index 6b32179d..6f406c42 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java
+@@ -426,14 +426,18 @@ public class DownscaleScrollableNoiseSuppressor {
+ 
+         private SourcePart() {
+             if (isLiquidGlassEnabled) {
++                // clear glass is sharp: little blur, and less downsampling so it does not turn blocky
++                final boolean clear = com.exteragram.messenger.ExteraConfig.getClearGlass();
++                final int glassScale = clear ? 2 : 4;
++                final float glassBlur = dpf2(clear ? 1.5f : 6f);
+                 if (simpleMode) {
+                     renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
+-                    renderNodesForGlass.setScale(4, 4);
+-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
++                    renderNodesForGlass.setScale(glassScale, glassScale);
++                    renderNodesForGlass.setPrimaryEffectBlur(glassBlur, RenderNodeEffects.getSaturationX3RenderEffect());
+                 } else {
+                     renderNodesForGlass = new DownscaledRenderNode("glass", 1, true);
+-                    renderNodesForGlass.setScale(4, 4);
+-                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f));
++                    renderNodesForGlass.setScale(glassScale, glassScale);
++                    renderNodesForGlass.setPrimaryEffectBlur(glassBlur);
+                     renderNodesForGlass.setSecondaryEffect(0, RenderNodeEffects.getSaturationX3RenderEffect());
+                 }
+                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java
+index 43bb3390..ad6cc8de 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java
+@@ -137,7 +137,9 @@ public class LiquidGlassEffect {
+             }
+             this.foregroundColor = foregroundColor;
+ 
+-            final float a = Color.alpha(foregroundColor) / 255f;
++            // clear glass keeps less of the tint; hints with an arrow keep it, their text must stay readable
++            final float a = Color.alpha(foregroundColor) / 255f
++                    * (arrowHeight <= 0 && com.exteragram.messenger.ExteraConfig.getClearGlass() ? 0.45f : 1f);
+             final float r = Color.red(foregroundColor) / 255f * a;
+             final float g = Color.green(foregroundColor) / 255f * a;
+             final float b = Color.blue(foregroundColor) / 255f * a;
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
+index e8c7731f..870dfde8 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java
+@@ -1288,9 +1288,11 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
+ 
+             if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
+                 final RectF body = boundProps.body;
++                final boolean clear = ExteraConfig.getClearGlass();
++                // a wider bend shows the refraction better
+                 final int thickness = Math.max(Math.min(
+-                    boundProps.liquidThickness <= 0 ? dp(11) : boundProps.liquidThickness,
+-                    (int) (Math.min(body.width(), body.height()) / 5)), 1);
++                    boundProps.liquidThickness <= 0 ? dp(clear ? 16 : 11) : boundProps.liquidThickness,
++                    (int) (Math.min(body.width(), body.height()) / (clear ? 3.5f : 5f))), 1);
+ 
+                 if (boundProps.hasArrow()) {
+                     // the stripe the arrow changes, with the lens' band past its fillets, but clear of the corners
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/NotificationPermissionDialog.java b/TMessagesProj/src/main/java/org/telegram/ui/NotificationPermissionDialog.java
+index d15c8ed0..2f3d66a9 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/NotificationPermissionDialog.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/NotificationPermissionDialog.java
+@@ -133,6 +133,9 @@ public class NotificationPermissionDialog extends BottomSheet implements Notific
+     public void updateCounter() {
+         int counter = 0;
+         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; ++a) {
++            if (!UserConfig.getInstance(a).isClientActivated()) {
++                continue;
++            }
+             MessagesStorage messagesStorage = MessagesStorage.getInstance(a);
+             if (messagesStorage != null) {
+                 counter += messagesStorage.getMainUnreadCount();
+diff --git a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
+index 02dc1c31..f4e64ce2 100644
+--- a/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
++++ b/TMessagesProj/src/main/java/org/telegram/utils/glass/GlassCaptureSourceCanvas.java
+@@ -50,6 +50,7 @@ public class GlassCaptureSourceCanvas {
+     }
+ 
+     private static final int GLASS_DOWNSAMPLE = 5;
++    private static final int CLEAR_GLASS_DOWNSAMPLE = 2;
+     private static final ColorFilter IDENTITY_FILTER = new ColorMatrixColorFilter(new ColorMatrix());
+     private static final int FROSTED_GLASS_DOWNSAMPLE = 10;
+ 
+@@ -111,7 +112,7 @@ public class GlassCaptureSourceCanvas {
+             return;
+         }
+         this.allowDownsample = allowDownsample;
+-        glassDownsample = allowDownsample ? GLASS_DOWNSAMPLE : 1;
++        glassDownsample = allowDownsample ? (com.exteragram.messenger.ExteraConfig.getClearGlass() ? CLEAR_GLASS_DOWNSAMPLE : GLASS_DOWNSAMPLE) : 1;
+         frostedGlassDownsample = allowDownsample ? FROSTED_GLASS_DOWNSAMPLE : 1;
+         normalizationDownsample = Math.max(glassDownsample, frostedGlassDownsample);
+         for (int a = 0; a < positionsCount; a++) {
+@@ -430,7 +431,7 @@ public class GlassCaptureSourceCanvas {
+         ) {
+             if (this.glassDownsample != glassDownsample) {
+                 this.glassDownsample = glassDownsample;
+-                glassRadius = blurRadiusForDownsample(dpf2(7), glassDownsample);
++                glassRadius = blurRadiusForDownsample(dpf2(com.exteragram.messenger.ExteraConfig.getClearGlass() ? 1.5f : 7), glassDownsample);
+                 renderNodeBlurred.setRenderEffect(RenderEffect.createBlurEffect(
+                         glassRadius, glassRadius, Shader.TileMode.CLAMP));
+             }
+diff --git a/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl b/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
+index dbcbdf72..44cb11d6 100644
+--- a/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
++++ b/TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl
+@@ -39,9 +39,19 @@ half4 main(in float2 fragCoord) {
+   half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
+   half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
+ 
+-  uv += refract_vec.xy * refract_length * refract_intensity;
++  float2 shift = refract_vec.xy * refract_length * refract_intensity;
+   // on a small shape the edge samples past the far side: stay within the shape, whatever the grid of a downsampled node
+-  uv = clamp(uv, center - size + 0.5, center + size - 0.5);
+-
+-  return srcOver(half4(foreground_color_premultiplied), img.eval(uv));
+-}
+\ No newline at end of file
++  float2 lo = center - size + 0.5;
++  float2 hi = center + size - 0.5;
++  half4 color = img.eval(clamp(uv + shift, lo, hi));
++
++  // only on the bend: the colors part a little and the rim catches the light; the flat middle stays one sample
++  half edge = 1.0 - n_sin;
++  if (edge > 0.02) {
++    color.r = img.eval(clamp(uv + shift * 1.08, lo, hi)).r;
++    color.b = img.eval(clamp(uv + shift * 0.92, lo, hi)).b;
++  }
++  color = srcOver(half4(foreground_color_premultiplied), color);
++  half rim = edge * edge * edge * 0.16 * color.a;
++  return half4(min(color.rgb + rim, half3(color.a)), color.a);
++}
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index b6bd3470..ac59b1ee 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Добавление аккаунтов из файлов .session и строковых сессий — без кода входа, в одно касание\n• Форматы Pyrogram и Telethon, можно сразу много файлов\n• Аккаунты попадают в свободные слоты текущего пространства</string>
++    <string name="DeatewWhatsNewText">• Исправлено: обычные сообщения в другом пространстве помечались удалёнными\n• До 8 пространств\n• Новый вид настроек, прозрачное стекло с искажением на изгибах\n• Очистка убирает то, что хранит только DeatewGram; примеры — настоящие сообщения</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -1899,9 +1899,9 @@
+     <string name="DeatewCleanPhoto">Фото</string>
+     <string name="DeatewCleanVoice">Голосовые</string>
+     <string name="DeatewCleanFiles">Файлы</string>
+-    <string name="DeatewCleanInfo">Удаляются скачанные копии из Telegram. Из чатов их можно скачать снова, если отправитель их не удалил. Папка Download/DeatewGram не затрагивается.</string>
++    <string name="DeatewCleanInfo">Только то, чего не трогает обычная настройка памяти. Копии и записи не восстановить; без меток сохранённые сообщения будут выглядеть как обычные.</string>
+     <string name="DeatewCleanNow">Очистить выбранное</string>
+-    <string name="DeatewCleanConfirm">Удалить выбранные скачанные медиа?</string>
++    <string name="DeatewCleanConfirm">Удалить выбранное? Отменить будет нельзя.</string>
+     <string name="DeatewCleaned">Освобождено %1$s</string>
+     <string name="DeatewThemeEditor">Редактор неоновой темы</string>
+     <string name="DeatewThemeColor">Цвет неона</string>
+@@ -1936,14 +1936,14 @@
+     <string name="DeatewHolidayTitle">Праздничное оформление</string>
+     <string name="DeatewGarlandOn">Новогодняя гирлянда</string>
+     <string name="DeatewChime">Колокольчики при запуске</string>
+-    <string name="DeatewSpace">Второе пространство</string>
++    <string name="DeatewSpace">Пространства</string>
+     <string name="DeatewSpaceNow">Сейчас пространство %1$d: аккаунтов %2$d из %3$d</string>
+     <string name="DeatewSpaceGo">Перейти в пространство %1$d</string>
+-    <string name="DeatewSpaceOther">Что делают аккаунты другого пространства</string>
++    <string name="DeatewSpaceOther">Что делают аккаунты других пространств</string>
+     <string name="DeatewSpaceOnline">Всегда в сети (больше расход батареи и памяти)</string>
+     <string name="DeatewSpaceEconomy">Экономно: проверять примерно раз в 15 минут</string>
+     <string name="DeatewSpaceOff">Выключены, пока не перейдёте</string>
+-    <string name="DeatewSpaceInfo">В каждом пространстве до 16 своих аккаунтов. В экономном режиме сообщения и ответы из уведомлений могут задерживаться, а если Android закрыл приложение, проверки не будет. Это не защита паролем: переключить пространство может любой, у кого открыт клиент.</string>
++    <string name="DeatewSpaceInfo">В каждом пространстве до 16 своих аккаунтов. В экономном режиме сообщения и ответы из уведомлений могут задерживаться, а если Android закрыл приложение, проверки не будет. Каждый аккаунт в сети расходует память и батарею. Это не защита паролем: переключить пространство может любой, у кого открыт клиент.</string>
+     <string name="DeatewSavedStats">Записей: %1$d · файлов: %2$d · %3$s</string>
+     <string name="DeatewSavedFilters">Все|Тексты|Фото|Видео|Кружки|Голосовые|Файлы|Одноразовые</string>
+     <string name="DeatewSavedMedia">Сохранённый файл</string>
+@@ -1955,10 +1955,10 @@
+     <string name="DeatewYearHours">Активность по часам</string>
+     <string name="DeatewSubTheme">Соберите свой неон</string>
+     <string name="DeatewSubTabs">Панель под вашу руку</string>
+-    <string name="DeatewSubCleanup">Сколько места занимают медиа</string>
++    <string name="DeatewSubCleanup">То, что оставляют DeatewGram и веб-страницы</string>
+     <string name="DeatewSubYear">Ваше общение в цифрах</string>
+     <string name="DeatewSubHoliday">Немного праздника в клиенте</string>
+-    <string name="DeatewSubSpace">Ещё 16 аккаунтов по соседству</string>
++    <string name="DeatewSubSpace">По 16 аккаунтов в каждом, до 8 пространств</string>
+     <string name="DeatewSubReport">Помогите сделать клиент лучше</string>
+     <string name="DeatewSubDrafts">Нажмите, чтобы вернуть текст</string>
+     <string name="DeatewHeroAppearance">Как выглядит ваш клиент</string>
+@@ -1983,7 +1983,7 @@
+     <string name="DeatewUpdateLeft">осталось</string>
+     <string name="DeatewSecond">с</string>
+     <string name="DeatewLockTitle">PIN-замок</string>
+-    <string name="DeatewLockSub">Чаты и второе пространство под замком</string>
++    <string name="DeatewLockSub">Чаты и пространства под замком</string>
+     <string name="DeatewLockInfo">Замок чата ставится из меню ⋮ в самом чате. Он прячет чат от того, кто взял ваш разблокированный телефон, но не шифрует данные. Уведомления показывают текст как обычно: скройте его в настройках уведомлений чата. Забытый PIN восстановить нельзя, поможет только очистка данных приложения.</string>
+     <string name="DeatewPinCreate">Придумать PIN</string>
+     <string name="DeatewPinNew">Новый PIN из 4 цифр</string>
+@@ -1996,7 +1996,7 @@
+     <string name="DeatewPinChange">Сменить PIN</string>
+     <string name="DeatewPinRemove">Удалить PIN</string>
+     <string name="DeatewPinRemoveInfo">Все замки с чатов и пространства будут сняты.</string>
+-    <string name="DeatewLockSpace">PIN на второе пространство</string>
++    <string name="DeatewLockSpace">PIN на пространства, кроме первого</string>
+     <string name="DeatewLockFinger">Открывать отпечатком</string>
+     <string name="DeatewLockChat">Замок на чат (поставить или снять)</string>
+     <string name="DeatewChatLocked">Чат закрыт замком</string>
+@@ -2043,4 +2043,24 @@
+     <string name="DeatewTourBackupText">Перенесите настройки на другой телефон.|Экспорт сохраняет их в файл|Импорт возвращает из файла</string>
+     <string name="DeatewTourDone">Готово!</string>
+     <string name="DeatewTourDoneText">Этот гид всегда можно открыть снова этой кнопкой. Приятного общения!</string>
++    <string name="DeatewSpaceItem">Пространство %1$d · аккаунтов %2$d из %3$d</string>
++    <string name="DeatewSpaceAdd">Добавить пространство</string>
++    <string name="DeatewSpaceRemove">Убрать пустое пространство %1$d</string>
++    <string name="DeatewSpaceMax">Больше %1$d пространств нельзя</string>
++    <string name="DeatewSpaceAll">Все пространства</string>
++    <string name="DeatewClearGlass">Прозрачное стекло</string>
++    <string name="DeatewClearGlassInfo">Прозрачное, с преломлением на изгибах, не матовое. Применится после перезапуска.</string>
++    <string name="DeatewCleanDeletedCopies">Копии удалённых сообщений</string>
++    <string name="DeatewCleanOnce">Сохранённые одноразовые медиа</string>
++    <string name="DeatewCleanWeb">Кэш веб-страниц и мини-приложений</string>
++    <string name="DeatewCleanMarks">Метки удаления и история правок</string>
++    <string name="DeatewCleanTyping">Журнал набора текста</string>
++    <string name="DeatewCleanDrafts">Стёртые черновики</string>
++    <string name="DeatewCleanStats">Статистика чатов</string>
++    <string name="DeatewCleanSectionFiles">Файлы</string>
++    <string name="DeatewCleanSectionRecords">Записи всех аккаунтов</string>
++    <string name="DeatewCleanStandard">Медиа, стикеры, истории и база: «Данные и память» →</string>
++    <string name="DeatewGroupTools">Инструменты</string>
++    <string name="DeatewGroupStyle">Оформление</string>
++    <string name="DeatewGroupAbout">О приложении</string>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index a210d407..81c5edb6 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Add accounts from .session files and string sessions — no login code, one tap\n• Pyrogram and Telethon formats, many files at once\n• Accounts land in free slots of the current space</string>
++    <string name="DeatewWhatsNewText">• Fixed ordinary messages being marked as deleted in other spaces\n• Up to 8 spaces\n• Fresh settings design, clear glass that bends the picture at the edges\n• Cleanup now removes what only DeatewGram keeps; previews use real messages</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -1945,9 +1945,9 @@
+     <string name="DeatewCleanPhoto">Photos</string>
+     <string name="DeatewCleanVoice">Voice messages</string>
+     <string name="DeatewCleanFiles">Files</string>
+-    <string name="DeatewCleanInfo">Removes downloaded copies of Telegram media. They can be downloaded again from the chats unless the sender deleted them. Download/DeatewGram is not touched.</string>
++    <string name="DeatewCleanInfo">Only what the usual storage settings do not touch. Copies and records cannot be restored; without the marks, kept messages look like ordinary ones.</string>
+     <string name="DeatewCleanNow">Remove selected</string>
+-    <string name="DeatewCleanConfirm">Delete the selected downloaded media?</string>
++    <string name="DeatewCleanConfirm">Delete the chosen items? This cannot be undone.</string>
+     <string name="DeatewCleaned">Freed %1$s</string>
+     <string name="DeatewThemeEditor">Neon theme editor</string>
+     <string name="DeatewThemeColor">Neon color</string>
+@@ -1982,14 +1982,14 @@
+     <string name="DeatewHolidayTitle">Holiday look</string>
+     <string name="DeatewGarlandOn">New Year garland</string>
+     <string name="DeatewChime">Bells on start</string>
+-    <string name="DeatewSpace">Second space</string>
++    <string name="DeatewSpace">Spaces</string>
+     <string name="DeatewSpaceNow">Space %1$d: %2$d of %3$d accounts</string>
+     <string name="DeatewSpaceGo">Go to space %1$d</string>
+-    <string name="DeatewSpaceOther">What the accounts of the other space do</string>
++    <string name="DeatewSpaceOther">What the accounts of other spaces do</string>
+     <string name="DeatewSpaceOnline">Always online (more battery and memory)</string>
+     <string name="DeatewSpaceEconomy">Economy: check about every 15 minutes</string>
+     <string name="DeatewSpaceOff">Off until you go there</string>
+-    <string name="DeatewSpaceInfo">Each space holds up to 16 accounts of its own. In economy mode messages and replies from notifications may be late, and nothing is checked if Android closed the app. This is not password protection: anyone with the open app can switch.</string>
++    <string name="DeatewSpaceInfo">Each space holds up to 16 accounts of its own. In economy mode messages and replies from notifications may be late, and nothing is checked if Android closed the app. Every account that stays online costs memory and battery. This is not password protection: anyone with the open app can switch.</string>
+     <string name="DeatewSavedStats">Records: %1$d · files: %2$d · %3$s</string>
+     <string name="DeatewSavedFilters">All|Text|Photos|Videos|Round|Voice|Files|View once</string>
+     <string name="DeatewSavedMedia">Saved file</string>
+@@ -2001,10 +2001,10 @@
+     <string name="DeatewYearHours">Activity by hour</string>
+     <string name="DeatewSubTheme">Build your own neon</string>
+     <string name="DeatewSubTabs">A bar that fits your hand</string>
+-    <string name="DeatewSubCleanup">How much room the media takes</string>
++    <string name="DeatewSubCleanup">What DeatewGram and web pages leave behind</string>
+     <string name="DeatewSubYear">Your chats in numbers</string>
+     <string name="DeatewSubHoliday">A bit of holiday in the app</string>
+-    <string name="DeatewSubSpace">16 more accounts next door</string>
++    <string name="DeatewSubSpace">16 accounts in each, up to 8 spaces</string>
+     <string name="DeatewSubReport">Help make the client better</string>
+     <string name="DeatewSubDrafts">Tap to bring the text back</string>
+     <string name="DeatewHeroAppearance">How your client looks</string>
+@@ -2029,7 +2029,7 @@
+     <string name="DeatewUpdateLeft">left</string>
+     <string name="DeatewSecond">s</string>
+     <string name="DeatewLockTitle">PIN lock</string>
+-    <string name="DeatewLockSub">Chats and the second space under a lock</string>
++    <string name="DeatewLockSub">Chats and spaces under a lock</string>
+     <string name="DeatewLockInfo">Lock a chat from the ⋮ menu inside it. The lock hides the chat from someone holding your unlocked phone; it does not encrypt anything. Notifications show text as usual: hide it in the chat notification settings. A forgotten PIN cannot be recovered, only clearing the app data helps.</string>
+     <string name="DeatewPinCreate">Create a PIN</string>
+     <string name="DeatewPinNew">New 4 digit PIN</string>
+@@ -2042,7 +2042,7 @@
+     <string name="DeatewPinChange">Change PIN</string>
+     <string name="DeatewPinRemove">Remove PIN</string>
+     <string name="DeatewPinRemoveInfo">All locks on chats and the space will be removed.</string>
+-    <string name="DeatewLockSpace">PIN for the second space</string>
++    <string name="DeatewLockSpace">PIN for spaces other than the first</string>
+     <string name="DeatewLockFinger">Unlock with fingerprint</string>
+     <string name="DeatewLockChat">Chat lock (set or remove)</string>
+     <string name="DeatewChatLocked">Chat locked</string>
+@@ -2089,4 +2089,24 @@
+     <string name="DeatewTourBackupText">Move your settings to another phone.|Export saves them to a file|Import brings them back</string>
+     <string name="DeatewTourDone">All set!</string>
+     <string name="DeatewTourDoneText">This button opens the tour again at any time. Enjoy!</string>
++    <string name="DeatewSpaceItem">Space %1$d · %2$d of %3$d accounts</string>
++    <string name="DeatewSpaceAdd">Add a space</string>
++    <string name="DeatewSpaceRemove">Remove the empty space %1$d</string>
++    <string name="DeatewSpaceMax">%1$d spaces is the limit</string>
++    <string name="DeatewSpaceAll">All spaces</string>
++    <string name="DeatewClearGlass">Clear glass</string>
++    <string name="DeatewClearGlassInfo">Transparent with refraction at the bends, not frosted. Applies after a restart.</string>
++    <string name="DeatewCleanDeletedCopies">Copies of deleted messages</string>
++    <string name="DeatewCleanOnce">Saved one-time media</string>
++    <string name="DeatewCleanWeb">Cache of web pages and mini apps</string>
++    <string name="DeatewCleanMarks">Deletion marks and edit history</string>
++    <string name="DeatewCleanTyping">Typing log</string>
++    <string name="DeatewCleanDrafts">Erased drafts</string>
++    <string name="DeatewCleanStats">Chat statistics</string>
++    <string name="DeatewCleanSectionFiles">Files</string>
++    <string name="DeatewCleanSectionRecords">Records, all accounts</string>
++    <string name="DeatewCleanStandard">Media, stickers, stories and database: Data and storage →</string>
++    <string name="DeatewGroupTools">Tools</string>
++    <string name="DeatewGroupStyle">Appearance</string>
++    <string name="DeatewGroupAbout">About the app</string>
+ </resources>
