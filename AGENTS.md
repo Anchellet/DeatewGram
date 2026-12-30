@@ -1,6 +1,6 @@
 # DeatewGram: guide for AI assistants
 
-Read this first and open only the files your task needs. State described: patches up to **v58** (2026-12-27).
+Read this first and open only the files your task needs. State described: patches up to **v62** (2026-12-30).
 
 ## Project
 - Android Telegram client based on exteraGram (GPL-3). Repo `Anchellet/deatewgram`, work branch `beta`.
@@ -41,6 +41,11 @@ Read this first and open only the files your task needs. State described: patche
 ## Added in v58
 - `ConnectionsManager.initVersion()` mixes versionCode, DEATEW_BUILD and TLRPC.LAYER, so every new build repeats initConnection (versionCode alone never changes between betas).
 - Cached "unsupported" messages are re-requested once per app start (`MessagesController.retriedUnsupported`).
+
+## Added in v62
+- Spaces: 2 to 8 of 16 slots each (`M/tools/DeatewSpaces.java`, replaces the two of v50). `MAX_ACCOUNT_COUNT` is 128; native `ConnectionsManager` instances and `FileLoader`s are created on first use, so never create them for empty slots.
+- Local per account data is keyed by user id, not slot (`M/tools/DeatewOwner.java`, one-time migration; `GhostStore` db version 1). Slots are reused and swapped.
+- Cleanup (`DeatewCleanupScreen`) holds only DeatewGram's own data; the chat preview is real `ChatMessageCell`s.
 
 ## Every user-visible patch
 - Rewrite `DeatewWhatsNewText` (both languages) with what THIS patch changes. The window appears only when the text changes.
