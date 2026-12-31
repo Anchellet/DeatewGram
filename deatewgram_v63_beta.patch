@@ -1,0 +1,1504 @@
+diff --git a/TMessagesProj/src/main/AndroidManifest.xml b/TMessagesProj/src/main/AndroidManifest.xml
+index aeb7e6b83..dae1d3a86 100644
+--- a/TMessagesProj/src/main/AndroidManifest.xml
++++ b/TMessagesProj/src/main/AndroidManifest.xml
+@@ -389,6 +389,17 @@
+         </receiver>
+ 
+         <!-- The widget engine (HTML widgets' code): no permissions, files or network; one process for every widget. -->
++        <service
++            android:name="com.exteragram.messenger.utils.system.DeatewGhostTile"
++            android:icon="@drawable/ic_ghost"
++            android:label="@string/GhostMode"
++            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
++            android:exported="true">
++            <intent-filter>
++                <action android:name="android.service.quicksettings.action.QS_TILE" />
++            </intent-filter>
++        </service>
++
+         <service
+             android:name="org.telegram.utils.twidget.WidgetEngineService"
+             android:process=":widgets"
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+index b6afd311d..b604bc70e 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt
+@@ -265,6 +265,9 @@ var fullPlayerCover by IntegerPref(2) // square, circle, vinyl, cd, cassette, ra
+ var neonIcons by BooleanPref(true)
+ var neonSplash by BooleanPref(true)
+ var ghostMode by BooleanPref(false)
++var ghostExceptions by StringSetPref(emptySet())
++var checkLinks by BooleanPref(true)
++var cleanLinks by BooleanPref(true) // tracking tags are cut from links before sending
+ var ghostHideOnline by BooleanPref(true)
+ var ghostNoReadReceipts by BooleanPref(true)
+ var ghostNoTyping by BooleanPref(true)
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java
+index 35fc3d448..9014c901a 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/DeatewCapsuleView.java
+@@ -9,6 +9,7 @@ import android.graphics.Paint;
+ import android.graphics.RectF;
+ import android.graphics.Shader;
+ import android.os.SystemClock;
++import android.view.HapticFeedbackConstants;
+ import android.view.MotionEvent;
+ import android.view.View;
+ import android.view.ViewConfiguration;
+@@ -65,12 +66,32 @@ public class DeatewCapsuleView extends View {
+     @Override
+     protected void onDetachedFromWindow() {
+         removeCallbacks(check);
++        removeCallbacks(hold);
+         super.onDetachedFromWindow();
+     }
+ 
++    private final RectF ring = new RectF();
++    private boolean held;
++
++    private final Runnable hold = () -> {
++        final MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
++        if (playing == null) {
++            return;
++        }
++        held = true;
++        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
++        if (MediaController.getInstance().isMessagePaused()) {
++            MediaController.getInstance().playMessage(playing);
++        } else {
++            MediaController.getInstance().pauseMessage(playing);
++        }
++        invalidate();
++    };
++
+     @Override
+     protected void onDraw(Canvas canvas) {
+-        if (!shown) {
++        final MessageObject message = MediaController.getInstance().getPlayingMessageObject();
++        if (!shown || message == null) {
+             return;
+         }
+         final boolean playing = !MediaController.getInstance().isMessagePaused();
+@@ -81,12 +102,22 @@ public class DeatewCapsuleView extends View {
+         }
+         lastFrame = now;
+ 
+-        final float cx = getWidth() / 2f, cy = getHeight() / 2f, r = getWidth() / 2f - AndroidUtilities.dp(2);
++        final float cx = getWidth() / 2f, cy = getHeight() / 2f, r = getWidth() / 2f - AndroidUtilities.dp(6);
+         final int accent = DeatewPlayerStyles.seed(DeatewPlayerStyles.current());
+         paint.setShader(null);
+         paint.setStyle(Paint.Style.FILL);
+-        paint.setColor(0xF0100B18);
++        paint.setColor(0xF2100B18);
++        paint.setShadowLayer(AndroidUtilities.dp(5), 0, AndroidUtilities.dp(2), 0x80000000);
+         canvas.drawCircle(cx, cy, r, paint);
++        paint.clearShadowLayer();
++
++        // grooves of the record
++        paint.setStyle(Paint.Style.STROKE);
++        paint.setStrokeWidth(1);
++        paint.setColor(0x30FFFFFF);
++        canvas.drawCircle(cx, cy, r * 0.88f, paint);
++        canvas.drawCircle(cx, cy, r * 0.76f, paint);
++        paint.setStyle(Paint.Style.FILL);
+ 
+         final AudioInfo info = MediaController.getInstance().getAudioInfo();
+         final Bitmap art = info != null ? info.getSmallCover() : null;
+@@ -96,26 +127,44 @@ public class DeatewCapsuleView extends View {
+         }
+         canvas.save();
+         canvas.rotate(angle, cx, cy);
++        paint.setColor(0xFFFFFFFF);
+         if (shader != null) {
+-            final float scale = r * 1.7f / Math.min(cover.getWidth(), cover.getHeight());
++            final float scale = r * 1.3f / Math.min(cover.getWidth(), cover.getHeight());
+             matrix.setScale(scale, scale);
+             matrix.postTranslate(cx - cover.getWidth() * scale / 2f, cy - cover.getHeight() * scale / 2f);
+             shader.setLocalMatrix(matrix);
+             paint.setShader(shader);
+-            paint.setColor(0xFFFFFFFF);
+-            canvas.drawCircle(cx, cy, r * 0.8f, paint);
++            canvas.drawCircle(cx, cy, r * 0.65f, paint);
+             paint.setShader(null);
+         } else {
+             paint.setColor(accent);
+-            canvas.drawCircle(cx, cy, r * 0.4f, paint);
+-            paint.setColor(0xFFFFFFFF);
+-            canvas.drawCircle(cx, cy - r * 0.62f, r * 0.1f, paint);
++            canvas.drawCircle(cx, cy, r * 0.45f, paint);
+         }
++        // the hole in the middle and a mark that shows the turning
++        paint.setColor(0xFF100B18);
++        canvas.drawCircle(cx, cy, r * 0.11f, paint);
++        paint.setColor(0xCCFFFFFF);
++        canvas.drawCircle(cx, cy - r * 0.82f, r * 0.06f, paint);
+         canvas.restore();
++
++        if (!playing) {
++            paint.setColor(0x99000000);
++            canvas.drawCircle(cx, cy, r * 0.65f, paint);
++            paint.setColor(0xFFFFFFFF);
++            final float w = r * 0.12f, h = r * 0.28f;
++            canvas.drawRoundRect(cx - w * 1.6f, cy - h, cx - w * 0.6f, cy + h, w / 2, w / 2, paint);
++            canvas.drawRoundRect(cx + w * 0.6f, cy - h, cx + w * 1.6f, cy + h, w / 2, w / 2, paint);
++        }
++
++        // progress of the track around the record
++        ring.set(cx - r - AndroidUtilities.dp(3), cy - r - AndroidUtilities.dp(3), cx + r + AndroidUtilities.dp(3), cy + r + AndroidUtilities.dp(3));
+         paint.setStyle(Paint.Style.STROKE);
+-        paint.setStrokeWidth(AndroidUtilities.dp(2));
++        paint.setStrokeWidth(AndroidUtilities.dp(2.5f));
++        paint.setStrokeCap(Paint.Cap.ROUND);
++        paint.setColor(0x44888888);
++        canvas.drawOval(ring, paint);
+         paint.setColor(accent);
+-        canvas.drawCircle(cx, cy, r, paint);
++        canvas.drawArc(ring, -90, 360f * Math.max(0f, Math.min(1f, message.audioProgress)), false, paint);
+     }
+ 
+     @Override
+@@ -125,23 +174,38 @@ public class DeatewCapsuleView extends View {
+         }
+         switch (event.getActionMasked()) {
+             case MotionEvent.ACTION_DOWN:
++                animate().cancel();
+                 downX = event.getRawX();
+                 downY = event.getRawY();
+                 startX = getTranslationX();
+                 startY = getTranslationY();
+                 dragging = false;
++                held = false;
++                animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start();
++                postDelayed(hold, ViewConfiguration.getLongPressTimeout());
+                 return true;
+             case MotionEvent.ACTION_MOVE:
+                 final float dx = event.getRawX() - downX, dy = event.getRawY() - downY;
+                 dragging |= Math.hypot(dx, dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                 if (dragging && getParent() instanceof View) {
++                    removeCallbacks(hold);
+                     final View parent = (View) getParent();
+                     setTranslationX(Math.max(-getLeft(), Math.min(parent.getWidth() - getRight(), startX + dx)));
+                     setTranslationY(Math.max(-getTop(), Math.min(parent.getHeight() - getBottom(), startY + dy)));
+                 }
+                 return true;
+             case MotionEvent.ACTION_UP:
+-                if (!dragging) {
++            case MotionEvent.ACTION_CANCEL:
++                removeCallbacks(hold);
++                float targetX = getTranslationX();
++                if (dragging && getParent() instanceof View) {
++                    // sticks to the nearer side
++                    final View parent = (View) getParent();
++                    final boolean left = getLeft() + getTranslationX() + getWidth() / 2f < parent.getWidth() / 2f;
++                    targetX = left ? AndroidUtilities.dp(6) - getLeft() : 0;
++                }
++                animate().scaleX(1f).scaleY(1f).translationX(targetX).setDuration(220).start();
++                if (event.getActionMasked() == MotionEvent.ACTION_UP && !dragging && !held) {
+                     final BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+                     if (fragment != null && fragment.getParentActivity() != null) {
+                         fragment.showDialog(PlayerLauncher.create(fragment.getParentActivity(), null));
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+index 13134483b..be37bb0c0 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/MusicPlayerSheet.java
+@@ -2826,12 +2826,42 @@ public class MusicPlayerSheet extends BottomSheet implements NotificationCenter.
+                 if (canvasBackground.draw(canvas, backgroundRect, radius, coverMode, canvasProgress, pageOffset, coverView.getPageWidth(), coverView.getSideCanvas(-1), coverView.getSideCanvas(1))) {
+                     postInvalidateOnAnimation();
+                 }
++                if (design == 0) {
++                    drawCoverGlow(canvas, coverMode * (1f - canvasAlpha));
++                }
+             } else {
+                 shadowDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight() + dp(24));
+                 shadowDrawable.draw(canvas);
+             }
+         }
+ 
++        private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final android.graphics.Matrix glowMatrix = new android.graphics.Matrix();
++        private android.graphics.RadialGradient glow;
++        private int glowColor;
++
++        /** Soft light of the accent color around the big cover; gone when the cover shrinks or hides. */
++        private void drawCoverGlow(Canvas canvas, float amount) {
++            final float alpha = amount * (1f - coverView.getHideProgress()) * (1f - coverView.getCompactProgress());
++            if (alpha <= 0.01f) {
++                return;
++            }
++            if (glow == null || glowColor != colors.accent) {
++                glowColor = colors.accent;
++                glow = new android.graphics.RadialGradient(0, 0, 1,
++                        new int[]{(glowColor & 0x00ffffff) | 0x66000000, (glowColor & 0x00ffffff) | 0x2a000000, glowColor & 0x00ffffff},
++                        new float[]{0f, 0.6f, 1f}, android.graphics.Shader.TileMode.CLAMP);
++            }
++            rhythmCoverRect.set(coverView.getCoverRect());
++            final float r = rhythmCoverRect.width() * 0.85f;
++            glowMatrix.setScale(r, r);
++            glowMatrix.postTranslate(rhythmCoverRect.centerX(), rhythmCoverRect.centerY());
++            glow.setLocalMatrix(glowMatrix);
++            glowPaint.setShader(glow);
++            glowPaint.setAlpha((int) (255 * Utilities.clamp01(alpha)));
++            canvas.drawCircle(rhythmCoverRect.centerX(), rhythmCoverRect.centerY(), r, glowPaint);
++        }
++
+         @Override
+         protected void dispatchDraw(@NonNull Canvas canvas) {
+             super.dispatchDraw(canvas);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerControlsView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerControlsView.java
+index 2540889b9..030817326 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerControlsView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerControlsView.java
+@@ -319,13 +319,27 @@ public class PlayerControlsView extends View {
+         canvas.restore();
+     }
+ 
++    private android.graphics.Shader playShader;
++    private int playShaderColor;
++    private float playShaderTop;
++
+     private void drawPlay(Canvas canvas, RectF r, float radius) {
+         containerPaint.setColor(accentColor);
+         if (!playEnabled) {
+             containerPaint.setAlpha((int) (containerPaint.getAlpha() * 0.6f));
+         }
+         final float rad = Math.min(radius, Math.min(r.width(), r.height()) / 2f);
++        if (playShader == null || playShaderColor != accentColor || playShaderTop != r.top) {
++            playShaderColor = accentColor;
++            playShaderTop = r.top;
++            playShader = new android.graphics.LinearGradient(0, r.top, 0, r.bottom,
++                    androidx.core.graphics.ColorUtils.blendARGB(accentColor, 0xffffffff, 0.28f),
++                    androidx.core.graphics.ColorUtils.blendARGB(accentColor, 0xff000000, 0.12f),
++                    android.graphics.Shader.TileMode.CLAMP);
++        }
++        containerPaint.setShader(playShader);
+         canvas.drawRoundRect(r, rad, rad, containerPaint);
++        containerPaint.setShader(null);
+         if (loading) {
+             final int half = dp(LOADING_SIZE_DP) / 2;
+             loadingDrawable.setBounds((int) r.centerX() - half, (int) r.centerY() - half, (int) r.centerX() + half, (int) r.centerY() + half);
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
+index f71d7ac51..eb2589a12 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/player/ui/PlayerQueueView.java
+@@ -41,6 +41,7 @@ import androidx.annotation.NonNull;
+ import androidx.core.graphics.ColorUtils;
+ import androidx.recyclerview.widget.ItemTouchHelper;
+ import androidx.recyclerview.widget.LinearLayoutManager;
++import androidx.recyclerview.widget.LinearSmoothScroller;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
+ import com.exteragram.messenger.player.PlayerColors;
+@@ -84,7 +85,6 @@ public class PlayerQueueView extends FrameLayout {
+ 
+     private static final int HEADER_HEIGHT_DP = 40;
+     private static final int LIST_GAP_DP = 8;
+-    private static final int FADE_DP = 16;
+     private static final long REVERSE_DURATION = 420;
+ 
+     private final int currentAccount;
+@@ -200,10 +200,19 @@ public class PlayerQueueView extends FrameLayout {
+         });
+         header.addView(reverseButton, LayoutHelper.createLinear(PlayerDimens.ICON_BUTTON_DP, PlayerDimens.ICON_BUTTON_DP, Gravity.CENTER_VERTICAL, PlayerDimens.ICON_GAP_DP, 0, 0, 0));
+ 
+-        listView = new RecyclerListView(context);
++        listView = new RecyclerListView(context) {
++            @Override
++            protected void onMeasure(int widthSpec, int heightSpec) {
++                // half a list of room above and below: the first and the last track reach the middle of the drum
++                final int pad = searchWas ? 0 : Math.max(0, (MeasureSpec.getSize(heightSpec) - dp(PlayerQueueCell.HEIGHT_DP)) / 2);
++                if (getPaddingTop() != pad || getPaddingBottom() != pad) {
++                    setPadding(0, pad, 0, pad);
++                }
++                super.onMeasure(widthSpec, heightSpec);
++            }
++        };
++        listView.setClipToPadding(false);
+         listView.setVerticalScrollBarEnabled(false);
+-        listView.setVerticalFadingEdgeEnabled(true);
+-        listView.setFadingEdgeLength(dp(FADE_DP));
+         listView.setItemSelectorColorProvider(position -> selectorColor);
+         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
+         listView.setAdapter(adapter = new Adapter(context));
+@@ -516,9 +525,17 @@ public class PlayerQueueView extends FrameLayout {
+             return;
+         }
+         if (smooth) {
+-            listView.smoothScrollToPosition(position);
++            final LinearSmoothScroller scroller = new LinearSmoothScroller(getContext()) {
++                @Override
++                public int calculateDtToFit(int viewStart, int viewEnd, int boxStart, int boxEnd, int snapPreference) {
++                    return (boxStart + boxEnd) / 2 - (viewStart + viewEnd) / 2;
++                }
++            };
++            scroller.setTargetPosition(position);
++            layoutManager.startSmoothScroll(scroller);
+         } else {
+-            layoutManager.scrollToPositionWithOffset(position, dp(PlayerQueueCell.HEIGHT_DP) * 2);
++            // the offset counts from the padding, so zero is the middle
++            layoutManager.scrollToPositionWithOffset(position, 0);
+         }
+     }
+ 
+@@ -553,6 +570,7 @@ public class PlayerQueueView extends FrameLayout {
+             searchQuery = null;
+             searchResult = new ArrayList<>();
+             adapter.notifyDataSetChanged();
++            listView.requestLayout();
+             updateEmpty();
+             return;
+         }
+@@ -582,6 +600,7 @@ public class PlayerQueueView extends FrameLayout {
+                     searchQuery = query;
+                     searchResult = result;
+                     adapter.notifyDataSetChanged();
++                    listView.requestLayout();
+                     layoutManager.scrollToPosition(0);
+                     updateEmpty();
+                 });
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+index ef1508c07..fe1c8e0e7 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewAyuActivity.kt
+@@ -14,7 +14,13 @@
+ 
+ package com.exteragram.messenger.preferences
+ 
++import android.app.StatusBarManager
++import android.content.ComponentName
++import android.graphics.drawable.Icon
++import android.os.Build
+ import android.view.View
++import android.widget.Toast
++import com.exteragram.messenger.utils.system.DeatewGhostTile
+ import com.exteragram.messenger.*
+ import com.exteragram.messenger.ghost.GhostStore
+ import com.exteragram.messenger.utils.addIf
+@@ -47,7 +53,11 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         FADE_DELETED,
+         FADE_LEVEL,
+         TRASH_COLOR,
+-        TYPING_KEEP;
++        TYPING_KEEP,
++        EXCEPTIONS,
++        ADD_TILE,
++        CLEAN_LINKS,
++        CHECK_LINKS;
+ 
+         val id: Int = ordinal + 1
+     }
+@@ -91,7 +101,16 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+             items.addIf(ghostPeek, uCheck(AyuItem.PEEK_HINT, getString(R.string.GhostPeekHint), ghostPeekHint, linkAlias = "ghostPeekHint"))
+             items.add(uCheck(AyuItem.INDICATOR, getString(R.string.GhostShowIndicator), ghostShowIndicator, linkAlias = "ghostShowIndicator"))
+             items.add(UItem.asShadow())
++            items.add(uButton(AyuItem.EXCEPTIONS, getString(R.string.DeatewGhostExceptions), subtext = ghostExceptions.size.toString(), linkAlias = "ghostExceptions"))
++            items.add(UItem.asShadow(getString(R.string.DeatewGhostExceptionsInfo)))
+         }
++        if (Build.VERSION.SDK_INT >= 24) {
++            items.add(uButton(AyuItem.ADD_TILE, getString(R.string.DeatewGhostTileAdd), linkAlias = "ghostTile"))
++        }
++        items.add(uCheck(AyuItem.CLEAN_LINKS, getString(R.string.DeatewCleanLinks), cleanLinks, linkAlias = "cleanLinks"))
++        items.add(UItem.asShadow(getString(R.string.DeatewCleanLinksInfo)))
++        items.add(uCheck(AyuItem.CHECK_LINKS, getString(R.string.DeatewCheckLinks), checkLinks, linkAlias = "checkLinks"))
++        items.add(UItem.asShadow(getString(R.string.DeatewCheckLinksInfo)))
+         items.add(UItem.asHeader(getString(R.string.DeatewTypingMaskTitle)))
+         items.add(uButton(AyuItem.TYPING_MASK, getString(R.string.DeatewTypingMaskTitle), icon = R.drawable.msg_contacts_time, linkAlias = "ghostTypingMask"))
+         items.add(UItem.asShadow(getString(R.string.DeatewTypingMaskInfo)))
+@@ -108,9 +127,33 @@ class DeatewAyuActivity : BasePreferencesActivity() {
+         items.add(UItem.asShadow(getString(R.string.GhostSaveInfo) + " " + getString(R.string.GhostTypingInfo)))
+     }
+ 
++    /** Android 13 can offer to add the tile; older versions only let the user drag it in. */
++    private fun addTile() {
++        val context = parentActivity ?: return
++        if (Build.VERSION.SDK_INT >= 33) {
++            context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
++                ComponentName(context, DeatewGhostTile::class.java),
++                getString(R.string.GhostMode),
++                Icon.createWithResource(context, R.drawable.ic_ghost),
++                context.mainExecutor,
++            ) { }
++        } else {
++            Toast.makeText(context, getString(R.string.DeatewGhostTileHow), Toast.LENGTH_LONG).show()
++        }
++    }
++
++    override fun onResume() {
++        super.onResume()
++        listView?.adapter?.update(false)
++    }
++
+     override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
+         if (item.id <= 0 || item.id > AyuItem.entries.size) return
+         when (AyuItem.entries[item.id - 1]) {
++            AyuItem.EXCEPTIONS -> presentFragment(DeatewGhostExceptionsActivity())
++            AyuItem.ADD_TILE -> addTile()
++            AyuItem.CLEAN_LINKS -> toggleBooleanSettingAndRefresh(item) { cleanLinks = it }
++            AyuItem.CHECK_LINKS -> toggleBooleanSettingAndRefresh(item) { checkLinks = it }
+             AyuItem.GHOST_MODE -> toggleBooleanSettingAndRefresh(item) { ghostMode = it }
+             AyuItem.HIDE_ONLINE -> toggleBooleanSettingAndRefresh(item) { ghostHideOnline = it }
+             AyuItem.NO_READ -> toggleBooleanSettingAndRefresh(item) { ghostNoReadReceipts = it }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGhostExceptionsActivity.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGhostExceptionsActivity.kt
+new file mode 100644
+index 000000000..1bde7257d
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/preferences/DeatewGhostExceptionsActivity.kt
+@@ -0,0 +1,53 @@
++/*
++
++ Chats where Ghost Mode does not apply.
++
++*/
++
++package com.exteragram.messenger.preferences
++
++import android.view.View
++import com.exteragram.messenger.utils.GhostMode
++import java.util.ArrayList
++import org.telegram.messenger.DialogObject
++import org.telegram.messenger.LocaleController.getString
++import org.telegram.messenger.R
++import org.telegram.messenger.UserObject
++import org.telegram.ui.Components.UItem
++import org.telegram.ui.Components.UniversalAdapter
++
++class DeatewGhostExceptionsActivity : BasePreferencesActivity() {
++
++    private companion object {
++        const val MAX_ROWS = 300
++    }
++
++    private val rows = ArrayList<Long>()
++
++    override fun getTitle(): String = getString(R.string.DeatewGhostExceptions)
++
++    override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
++        rows.clear()
++        items.add(UItem.asShadow(getString(R.string.DeatewGhostExceptionsInfo)))
++        for (dialog in messagesController.allDialogs) {
++            if (rows.size >= MAX_ROWS) break
++            val id = dialog.id
++            if (id == 0L || DialogObject.isEncryptedDialog(id) || DialogObject.isFolderDialogId(id) || id == userConfig.clientUserId) continue
++            val name = if (id > 0) {
++                messagesController.getUser(id)?.let { UserObject.getUserName(it) }
++            } else {
++                messagesController.getChat(-id)?.title
++            } ?: continue
++            rows.add(id)
++            items.add(uCheck(rows.size, name, GhostMode.isException(id), searchable = false))
++        }
++        items.add(UItem.asShadow())
++    }
++
++    override fun onClick(item: UItem, view: View, position: Int, x: Float, y: Float) {
++        val id = rows.getOrNull(item.id - 1) ?: return
++        val excluded = !GhostMode.isException(id)
++        GhostMode.setException(id, excluded)
++        toggleBooleanSettingAndRefresh(item) { excluded }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+index dad8d7026..affc31b07 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewCleanupScreen.java
+@@ -1,7 +1,15 @@
+ package com.exteragram.messenger.tools;
+ 
++import static org.telegram.messenger.AndroidUtilities.dp;
++
+ import android.content.Context;
++import android.graphics.drawable.GradientDrawable;
+ import android.os.Environment;
++import android.view.Gravity;
++import android.view.View;
++import android.widget.FrameLayout;
++import android.widget.LinearLayout;
++import android.widget.TextView;
+ import android.widget.Toast;
+ 
+ import com.exteragram.messenger.ghost.GhostStore;
+@@ -13,7 +21,9 @@ import org.telegram.messenger.LocaleController;
+ import org.telegram.messenger.R;
+ import org.telegram.messenger.Utilities;
+ import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.Theme;
+ import org.telegram.ui.CacheControlActivity;
++import org.telegram.ui.Components.LayoutHelper;
+ 
+ import java.io.File;
+ 
+@@ -117,6 +127,8 @@ public class DeatewCleanupScreen extends DeatewScreen {
+         });
+     }
+ 
++    private TextView cleanButton;
++
+     @Override
+     protected void fill(Context context) {
+         if (!counted) {
+@@ -124,24 +136,109 @@ public class DeatewCleanupScreen extends DeatewScreen {
+             count();
+             return;
+         }
++        final long[] files = new long[FILES];
++        System.arraycopy(values, 0, files, 0, FILES);
++        long total = 0;
++        for (long size : files) {
++            total += size;
++        }
++        final LinearLayout summary = new LinearLayout(context);
++        summary.setOrientation(LinearLayout.VERTICAL);
++        summary.setBackground(background(false));
++        summary.setPadding(0, dp(8), 0, dp(12));
++        summary.addView(new DeatewViews.Donut(context, files, AndroidUtilities.formatFileSize(total)), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 160));
++        final TextView caption = text(13, Theme.key_windowBackgroundWhiteGrayText);
++        caption.setText(s(R.string.DeatewCleanTotal));
++        caption.setGravity(Gravity.CENTER);
++        summary.addView(caption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
++        add(summary);
++
++        LinearLayout group = null;
+         for (int i = 0; i < NAMES.length; i++) {
+-            final int index = i;
+-            final String value = i < FILES ? AndroidUtilities.formatFileSize(values[i]) : String.valueOf(values[i]);
+-            if (i == 0) {
+-                section(s(R.string.DeatewCleanSectionFiles));
+-            } else if (i == FILES) {
+-                section(s(R.string.DeatewCleanSectionRecords));
++            if (i == 0 || i == FILES) {
++                section(s(i == 0 ? R.string.DeatewCleanSectionFiles : R.string.DeatewCleanSectionRecords));
++                group = new LinearLayout(context);
++                group.setOrientation(LinearLayout.VERTICAL);
++                group.setBackground(background(false));
++                group.setPadding(0, dp(4), 0, dp(4));
++                add(group);
+             }
+-            toggle(s(NAMES[i]) + " · " + value, chosen[i], v -> {
+-                chosen[index] = !chosen[index];
+-                rebuild();
+-            });
++            group.addView(item(context, i), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+         }
+         hint(s(R.string.DeatewCleanInfo));
+-        button(s(R.string.DeatewCleanNow), this::confirm);
++        button(s(R.string.DeatewCleanNow), () -> {
++            if (anyChosen()) {
++                confirm();
++            }
++        });
++        cleanButton = (TextView) content.getChildAt(content.getChildCount() - 1);
++        updateButton(false);
+         card(s(R.string.DeatewCleanStandard), false, v -> presentFragment(new CacheControlActivity()));
+     }
+ 
++    /** A row of a group: a dot of the ring's color, the name with its size under it, and the switch. */
++    private View item(Context context, int index) {
++        final LinearLayout row = new LinearLayout(context);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        row.setPadding(dp(16), dp(10), dp(16), dp(10));
++
++        final View dot = new View(context);
++        final GradientDrawable circle = new GradientDrawable();
++        circle.setShape(GradientDrawable.OVAL);
++        circle.setColor(index < FILES ? DeatewViews.Donut.COLORS[index] : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
++        dot.setBackground(circle);
++        row.addView(dot, LayoutHelper.createLinear(10, 10, 0, 0, 14, 0));
++
++        final LinearLayout labels = new LinearLayout(context);
++        labels.setOrientation(LinearLayout.VERTICAL);
++        final TextView name = text(15, Theme.key_windowBackgroundWhiteBlackText);
++        name.setText(s(NAMES[index]));
++        labels.addView(name);
++        final TextView value = text(13, Theme.key_windowBackgroundWhiteGrayText);
++        value.setText(index < FILES ? AndroidUtilities.formatFileSize(values[index]) : String.valueOf(values[index]));
++        labels.addView(value);
++        row.addView(labels, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
++
++        final FrameLayout holder = new FrameLayout(context);
++        holder.addView(new DeatewViews.Switch(context, chosen[index], chosen[index], false), LayoutHelper.createFrame(44, 30));
++        row.addView(holder, LayoutHelper.createLinear(44, 30));
++
++        row.setOnClickListener(v -> {
++            final boolean before = chosen[index];
++            chosen[index] = !before;
++            holder.removeAllViews();
++            holder.addView(new DeatewViews.Switch(context, before, !before, false), LayoutHelper.createFrame(44, 30));
++            updateButton(true);
++        });
++        return row;
++    }
++
++    private boolean anyChosen() {
++        for (boolean one : chosen) {
++            if (one) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    private void updateButton(boolean animated) {
++        long size = 0;
++        for (int i = 0; i < FILES; i++) {
++            if (chosen[i]) {
++                size += values[i];
++            }
++        }
++        cleanButton.setText(size > 0 ? LocaleController.formatString(R.string.DeatewCleanSelected, AndroidUtilities.formatFileSize(size)) : s(R.string.DeatewCleanNow));
++        final float alpha = anyChosen() ? 1f : 0.45f;
++        cleanButton.setEnabled(anyChosen());
++        if (animated) {
++            cleanButton.animate().setStartDelay(0).alpha(alpha).setDuration(180).start();
++        } else {
++            cleanButton.setAlpha(alpha);
++        }
++    }
++
+     private void confirm() {
+         if (getParentActivity() == null) {
+             return;
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwnMessages.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwnMessages.java
+new file mode 100644
+index 000000000..173454be1
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewOwnMessages.java
+@@ -0,0 +1,188 @@
++package com.exteragram.messenger.tools;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import android.widget.Toast;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.LocaleController;
++import org.telegram.messenger.MessagesController;
++import org.telegram.messenger.R;
++import org.telegram.messenger.UserConfig;
++import org.telegram.tgnet.ConnectionsManager;
++import org.telegram.tgnet.TLRPC;
++import org.telegram.ui.ActionBar.AlertDialog;
++import org.telegram.ui.ActionBar.BaseFragment;
++
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.Map;
++
++/** Removing one's own messages for everyone: by a timer in chosen chats, or at once for a period. */
++public final class DeatewOwnMessages {
++
++    private static final long TICK = 30_000L;
++    private static final int[] TTL = {0, 60, 300, 3600, 86400, 604800};
++    private static final HashSet<String> busy = new HashSet<>();
++    private static boolean started;
++
++    private DeatewOwnMessages() {
++    }
++
++    private interface Found {
++        /** null when the server refused or the search was cancelled */
++        void done(ArrayList<Integer> ids);
++    }
++
++    private static SharedPreferences prefs() {
++        return ApplicationLoader.applicationContext.getSharedPreferences("deatew_destruct", Context.MODE_PRIVATE);
++    }
++
++    public static void start() {
++        if (!started) {
++            started = true;
++            tick.run();
++        }
++    }
++
++    private static final Runnable tick = new Runnable() {
++        @Override
++        public void run() {
++            for (Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {
++                sweep(entry.getKey(), String.valueOf(entry.getValue()));
++            }
++            AndroidUtilities.runOnUIThread(this, TICK);
++        }
++    };
++
++    /** The value is "ttl:since": everything of mine sent before "since" is already dealt with. */
++    private static void sweep(String key, String value) {
++        final String[] owner = key.split("_"), state = value.split(":");
++        if (owner.length != 2 || state.length != 2 || busy.contains(key)) {
++            return;
++        }
++        final long user = Long.parseLong(owner[0]), dialogId = Long.parseLong(owner[1]);
++        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
++            if (!UserConfig.getInstance(account).isClientActivated() || DeatewOwner.id(account) != user) {
++                continue;
++            }
++            final int current = account;
++            final int cutoff = ConnectionsManager.getInstance(account).getCurrentTime() - Integer.parseInt(state[0]);
++            busy.add(key);
++            find(account, dialogId, Integer.parseInt(state[1]), cutoff, new boolean[1], ids -> {
++                busy.remove(key);
++                // the timer may have been changed while the search ran
++                if (ids != null && value.equals(prefs().getString(key, null))) {
++                    delete(current, dialogId, ids);
++                    prefs().edit().putString(key, state[0] + ":" + Math.max(cutoff, Integer.parseInt(state[1]))).apply();
++                }
++            });
++        }
++    }
++
++    private static void find(int account, long dialogId, int since, int until, boolean[] cancelled, Found found) {
++        page(account, dialogId, since, until, 0, new ArrayList<>(), cancelled, found);
++    }
++
++    private static void page(int account, long dialogId, int since, int until, int offsetId, ArrayList<Integer> ids, boolean[] cancelled, Found found) {
++        final TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
++        req.peer = MessagesController.getInstance(account).getInputPeer(dialogId);
++        req.offset_id = offsetId;
++        req.offset_date = offsetId == 0 ? until : 0;
++        req.limit = 100;
++        ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
++            if (cancelled[0] || !(response instanceof TLRPC.messages_Messages)) {
++                found.done(null);
++                return;
++            }
++            final ArrayList<TLRPC.Message> messages = ((TLRPC.messages_Messages) response).messages;
++            int last = offsetId;
++            boolean older = messages.isEmpty();
++            for (TLRPC.Message message : messages) {
++                last = message.id;
++                if (message.date < since) {
++                    older = true;
++                } else if (message.out && message.date <= until && !(message instanceof TLRPC.TL_messageService)) {
++                    ids.add(message.id);
++                }
++            }
++            if (older || last == offsetId) {
++                found.done(ids);
++            } else {
++                final int next = last;
++                AndroidUtilities.runOnUIThread(() -> page(account, dialogId, since, until, next, ids, cancelled, found), 250);
++            }
++        }));
++    }
++
++    private static void delete(int account, long dialogId, ArrayList<Integer> ids) {
++        for (int from = 0; from < ids.size(); from += 100) {
++            final ArrayList<Integer> part = new ArrayList<>(ids.subList(from, Math.min(ids.size(), from + 100)));
++            MessagesController.getInstance(account).deleteMessages(part, null, null, dialogId, 0, true, 0);
++        }
++    }
++
++    public static void chooseTimer(BaseFragment fragment, int account, long dialogId) {
++        if (fragment.getParentActivity() == null) {
++            return;
++        }
++        final String key = DeatewOwner.key(account, dialogId);
++        final int now = Integer.parseInt(prefs().getString(key, "0:0").split(":")[0]);
++        final CharSequence[] names = fragment.getParentActivity().getResources().getTextArray(R.array.DeatewDestructTimes);
++        final CharSequence[] shown = names.clone();
++        for (int i = 0; i < TTL.length; i++) {
++            if (TTL[i] == now) {
++                shown[i] = "\u2713 " + shown[i];
++            }
++        }
++        final AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
++        builder.setTitle(LocaleController.getString(R.string.DeatewDestruct));
++        builder.setItems(shown, (dialog, which) -> {
++            if (TTL[which] == 0) {
++                prefs().edit().remove(key).apply();
++            } else {
++                // only messages sent from this moment on
++                prefs().edit().putString(key, TTL[which] + ":" + ConnectionsManager.getInstance(account).getCurrentTime()).apply();
++                Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(R.string.DeatewDestructInfo), Toast.LENGTH_LONG).show();
++            }
++        });
++        fragment.showDialog(builder.create());
++    }
++
++    public static void cleanUp(BaseFragment fragment, int account, long dialogId) {
++        if (fragment.getParentActivity() == null) {
++            return;
++        }
++        final int[] period = {3600, 86400, 604800, 0};
++        final AlertDialog.Builder builder = new AlertDialog.Builder(fragment.getParentActivity());
++        builder.setTitle(LocaleController.getString(R.string.DeatewSweep));
++        builder.setItems(fragment.getParentActivity().getResources().getTextArray(R.array.DeatewSweepPeriods), (dialog, which) -> {
++            if (fragment.getParentActivity() == null) {
++                return;
++            }
++            final int now = ConnectionsManager.getInstance(account).getCurrentTime();
++            final boolean[] cancelled = new boolean[1];
++            final AlertDialog progress = new AlertDialog(fragment.getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
++            progress.setOnCancelListener(d -> cancelled[0] = true);
++            progress.show();
++            find(account, dialogId, period[which] == 0 ? 0 : now - period[which], now, cancelled, ids -> {
++                progress.dismiss();
++                if (cancelled[0] || fragment.getParentActivity() == null) {
++                    return;
++                }
++                if (ids == null || ids.isEmpty()) {
++                    Toast.makeText(ApplicationLoader.applicationContext, LocaleController.getString(ids == null ? R.string.DeatewSweepFailed : R.string.DeatewSweepNothing), Toast.LENGTH_SHORT).show();
++                    return;
++                }
++                final AlertDialog.Builder confirm = new AlertDialog.Builder(fragment.getParentActivity());
++                confirm.setTitle(LocaleController.getString(R.string.DeatewSweep));
++                confirm.setMessage(LocaleController.formatString(R.string.DeatewSweepConfirm, ids.size()));
++                confirm.setPositiveButton(LocaleController.getString(R.string.Delete), (d, w) -> delete(account, dialogId, ids));
++                confirm.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
++                fragment.showDialog(confirm.create());
++            });
++        });
++        fragment.showDialog(builder.create());
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+index 09fa46b89..71cea91a4 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/tools/DeatewViews.java
+@@ -106,6 +106,7 @@ public final class DeatewViews {
+             paint.setColor(0x2a888888);
+             canvas.drawCircle(cx, cy, r, paint);
+             rect.set(cx - r, cy - r, cx + r, cy + r);
++            paint.setColor(0xff000000);
+             paint.setShader(arc);
+             if (state == LOADING) {
+                 canvas.drawArc(rect, -90, Math.max(4, 360 * shown), false, paint);
+@@ -213,6 +214,8 @@ public final class DeatewViews {
+                 return;
+             }
+             build(w, h);
++            // the alpha left by the icon shadow on the last frame would hide everything drawn with a shader
++            paint.setColor(0xff000000);
+             if (shownAt == 0) {
+                 shownAt = SystemClock.uptimeMillis();
+             }
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinkCheck.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinkCheck.java
+new file mode 100644
+index 000000000..e253cfbdc
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinkCheck.java
+@@ -0,0 +1,113 @@
++package com.exteragram.messenger.utils;
++
++import java.net.IDN;
++import java.net.URI;
++import java.util.Locale;
++
++/** Finds links that pretend to be something else. Works offline, nothing is sent anywhere. */
++public final class DeatewLinkCheck {
++
++    public static final int OK = 0, FOREIGN_LETTERS = 1, LOOKS_LIKE = 2, AT_SIGN = 3;
++
++    private static final String[] KNOWN = {
++            "telegram.org", "telegram.me", "telegra.ph", "fragment.com", "google.com", "youtube.com", "instagram.com",
++            "facebook.com", "whatsapp.com", "apple.com", "microsoft.com", "paypal.com", "binance.com",
++            "steamcommunity.com", "steampowered.com", "github.com", "discord.com", "tiktok.com", "twitter.com",
++            "amazon.com", "netflix.com", "wikipedia.org", "gosuslugi.ru", "sberbank.ru", "yandex.ru", "allegro.pl"};
++
++    private DeatewLinkCheck() {
++    }
++
++    public static String host(String url) {
++        final int start = url.indexOf("://");
++        if (start < 0) {
++            return null;
++        }
++        String authority = url.substring(start + 3).split("[/?#\\\\]", 2)[0];
++        authority = authority.substring(authority.lastIndexOf('@') + 1);
++        final int port = authority.indexOf(':');
++        return (port < 0 ? authority : authority.substring(0, port)).toLowerCase(Locale.ROOT);
++    }
++
++    public static int check(String url) {
++        if (url == null || !url.regionMatches(true, 0, "http", 0, 4)) {
++            return OK;
++        }
++        String host = host(url);
++        if (host == null || host.isEmpty()) {
++            return OK;
++        }
++        final String authority = url.substring(url.indexOf("://") + 3).split("[/?#\\\\]", 2)[0];
++        if (authority.indexOf('@') >= 0) {
++            return AT_SIGN;
++        }
++        try {
++            host = IDN.toUnicode(host);
++        } catch (Exception ignored) {
++        }
++        // a name that cannot be decoded hides what it really shows
++        if (host.startsWith("xn--") || host.contains(".xn--")) {
++            return FOREIGN_LETTERS;
++        }
++        if (host.startsWith("www.")) {
++            host = host.substring(4);
++        }
++        final String[] labels = host.split("\\.");
++        final boolean latinZone = labels[labels.length - 1].matches("[a-z]+");
++        for (String label : labels) {
++            boolean latin = false, other = false, onlyTwins = true;
++            for (int i = 0; i < label.length(); i++) {
++                final char c = label.charAt(i);
++                if (!Character.isLetter(c)) {
++                    continue;
++                }
++                if (c < 0x250) {
++                    latin = true;
++                } else {
++                    other = true;
++                    // Cyrillic and Greek letters that look exactly like Latin ones
++                    onlyTwins &= "\u0430\u0435\u043e\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u04cf\u0501\u051b\u051d\u03bf\u03b1".indexOf(c) >= 0;
++                }
++            }
++            if (other && (latin || latinZone && onlyTwins)) {
++                return FOREIGN_LETTERS;
++            }
++        }
++        for (String known : KNOWN) {
++            if (host.equals(known) || host.endsWith("." + known)) {
++                return OK;
++            }
++        }
++        final String domain = labels.length < 2 ? host : labels[labels.length - 2] + "." + labels[labels.length - 1];
++        for (String known : KNOWN) {
++            // "google.com.ua" is a country address, "google.com.evil.ru" is not
++            if (host.startsWith(known + ".") && host.length() > known.length() + 3 || host.contains("." + known + ".")
++                    || plain(domain).equals(plain(known))
++                    || known.length() >= 11 && oneTypo(domain, known)) {
++                return LOOKS_LIKE;
++            }
++        }
++        return OK;
++    }
++
++    private static String plain(String domain) {
++        return domain.replace("rn", "m").replace("vv", "w").replace('0', 'o').replace('1', 'l').replace('i', 'l').replace("-", "");
++    }
++
++    /** One letter replaced, added or missing in the name; another zone alone does not count. */
++    private static boolean oneTypo(String a, String b) {
++        final int dotA = a.lastIndexOf('.'), dotB = b.lastIndexOf('.');
++        if (dotA < 0 || !a.substring(dotA).equals(b.substring(dotB))) {
++            return false;
++        }
++        int from = 0, endA = a.length(), endB = b.length();
++        while (from < endA && from < endB && a.charAt(from) == b.charAt(from)) {
++            from++;
++        }
++        while (endA > from && endB > from && a.charAt(endA - 1) == b.charAt(endB - 1)) {
++            endA--;
++            endB--;
++        }
++        return endA - from <= 1 && endB - from <= 1 && !a.equals(b);
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinks.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinks.java
+new file mode 100644
+index 000000000..82988ce4b
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/DeatewLinks.java
+@@ -0,0 +1,115 @@
++package com.exteragram.messenger.utils;
++
++import org.telegram.tgnet.TLRPC;
++
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** Cuts tracking tags out of links, keeping the formatting of the message in place. */
++public final class DeatewLinks {
++
++    private static final Pattern URL = Pattern.compile("(?i)https?://[^\\s<>\"]+");
++    private static final HashSet<String> TAGS = new HashSet<>(Arrays.asList(
++            "fbclid", "gclid", "dclid", "yclid", "ysclid", "msclkid", "twclid", "wbraid", "gbraid",
++            "igshid", "igsh", "mc_cid", "mc_eid", "_openstat", "vero_id", "wickedid"));
++
++    private DeatewLinks() {
++    }
++
++    public static boolean tracked(String url) {
++        return url != null && !url.equals(cleanUrl(url));
++    }
++
++    static String cleanUrl(String url) {
++        final int query = url.indexOf('?');
++        final int hash = url.indexOf('#');
++        if (query < 0 || hash >= 0 && hash < query) {
++            return url;
++        }
++        final String base = url.substring(0, query);
++        final String host = base.replaceFirst("(?i)^https?://(www\\.|m\\.)?", "").split("/", 2)[0].toLowerCase(Locale.ROOT);
++        final String params = url.substring(query + 1, hash < 0 ? url.length() : hash);
++        final StringBuilder kept = new StringBuilder();
++        boolean removed = false;
++        for (String param : params.split("&")) {
++            final String name = param.split("=", 2)[0].toLowerCase(Locale.ROOT);
++            // short names mean tracking only on these sites
++            final boolean share = name.equals("si") && (host.equals("youtu.be") || host.equals("youtube.com") || host.equals("open.spotify.com"))
++                    || (name.equals("s") || name.equals("t")) && (host.equals("x.com") || host.equals("twitter.com"));
++            if (name.startsWith("utm_") || TAGS.contains(name) || share) {
++                removed = true;
++            } else {
++                kept.append(kept.length() == 0 ? '?' : '&').append(param);
++            }
++        }
++        return removed ? base + kept + (hash < 0 ? "" : url.substring(hash)) : url;
++    }
++
++    /** Returns the same text when there is nothing to cut; offsets of the entities are moved in place. */
++    public static String clean(String text, List<TLRPC.MessageEntity> entities) {
++        if (text == null || text.isEmpty()) {
++            return text;
++        }
++        if (entities != null) {
++            for (TLRPC.MessageEntity entity : entities) {
++                if (entity.url != null && entity.url.regionMatches(true, 0, "http", 0, 4)) {
++                    entity.url = cleanUrl(entity.url);
++                }
++            }
++        }
++        final ArrayList<int[]> found = new ArrayList<>();
++        final Matcher matcher = URL.matcher(text);
++        while (matcher.find()) {
++            int end = matcher.end();
++            while (".,!?;:)]".indexOf(text.charAt(end - 1)) >= 0) {
++                end--;
++            }
++            found.add(new int[]{matcher.start(), end});
++        }
++        final StringBuilder result = new StringBuilder(text);
++        // from the end, so earlier positions stay valid
++        for (int i = found.size() - 1; i >= 0; i--) {
++            final int start = found.get(i)[0], end = found.get(i)[1];
++            if (inCode(entities, start)) {
++                continue;
++            }
++            final String url = text.substring(start, end);
++            final String clean = cleanUrl(url);
++            if (clean.equals(url)) {
++                continue;
++            }
++            result.replace(start, end, clean);
++            if (entities != null) {
++                final int newEnd = start + clean.length(), delta = end - start - clean.length();
++                for (TLRPC.MessageEntity entity : entities) {
++                    final int from = move(entity.offset, newEnd, end, delta);
++                    final int to = move(entity.offset + entity.length, newEnd, end, delta);
++                    entity.offset = from;
++                    entity.length = to - from;
++                }
++            }
++        }
++        return result.toString();
++    }
++
++    private static int move(int position, int newEnd, int oldEnd, int delta) {
++        return position >= oldEnd ? position - delta : Math.min(position, newEnd);
++    }
++
++    private static boolean inCode(List<TLRPC.MessageEntity> entities, int position) {
++        if (entities != null) {
++            for (TLRPC.MessageEntity entity : entities) {
++                if ((entity instanceof TLRPC.TL_messageEntityCode || entity instanceof TLRPC.TL_messageEntityPre)
++                        && position >= entity.offset && position < entity.offset + entity.length) {
++                    return true;
++                }
++            }
++        }
++        return false;
++    }
++}
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+index 3fbd5d163..b975e3dac 100644
+--- a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/GhostMode.kt
+@@ -10,6 +10,7 @@
+ package com.exteragram.messenger.utils
+ 
+ import com.exteragram.messenger.ghostAlwaysOffline
++import com.exteragram.messenger.ghostExceptions
+ import com.exteragram.messenger.ghostHideOnline
+ import com.exteragram.messenger.ghostMode
+ import com.exteragram.messenger.ghostNoContentRead
+@@ -87,7 +88,28 @@ object GhostMode {
+      * a dialog can be added to the "never show me typing" list regardless of Ghost Mode.
+      */
+     @JvmStatic
+-    fun noTyping(dialogId: Long): Boolean = noTyping() || ghostTypingMaskList.contains(dialogId.toString())
++    fun noTyping(dialogId: Long): Boolean = (noTyping() && !isException(dialogId)) || ghostTypingMaskList.contains(dialogId.toString())
++
++    /** Chats where the mode does not apply to reading, typing and sending. "Online" cannot be per chat. */
++    @JvmStatic
++    fun isException(dialogId: Long): Boolean = ghostExceptions.contains(dialogId.toString())
++
++    fun setException(dialogId: Long, excluded: Boolean) {
++        val key = dialogId.toString()
++        ghostExceptions = if (excluded) ghostExceptions + key else ghostExceptions - key
++    }
++
++    @JvmStatic
++    fun noReadReceipts(dialogId: Long): Boolean = noReadReceipts() && !isException(dialogId)
++
++    @JvmStatic
++    fun peek(dialogId: Long): Boolean = peek() && !isException(dialogId)
++
++    @JvmStatic
++    fun sendQuietly(dialogId: Long): Boolean = sendQuietly() && !isException(dialogId)
++
++    @JvmStatic
++    fun noContentRead(dialogId: Long): Boolean = noContentRead() && !isException(dialogId)
+ 
+     @JvmStatic
+     fun isTypingMasked(dialogId: Long): Boolean = ghostTypingMaskList.contains(dialogId.toString())
+diff --git a/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGhostTile.java b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGhostTile.java
+new file mode 100644
+index 000000000..62ec5c7a0
+--- /dev/null
++++ b/TMessagesProj/src/main/java/com/exteragram/messenger/utils/system/DeatewGhostTile.java
+@@ -0,0 +1,54 @@
++package com.exteragram.messenger.utils.system;
++
++import android.os.Build;
++import android.service.quicksettings.Tile;
++import android.service.quicksettings.TileService;
++
++import androidx.annotation.RequiresApi;
++
++import com.exteragram.messenger.ExteraConfig;
++
++import org.telegram.messenger.AndroidUtilities;
++import org.telegram.messenger.ApplicationLoader;
++import org.telegram.messenger.NotificationCenter;
++import org.telegram.messenger.UserConfig;
++
++/** Ghost Mode switch in the Android quick settings shade. */
++@RequiresApi(api = Build.VERSION_CODES.N)
++public class DeatewGhostTile extends TileService {
++
++    @Override
++    public void onStartListening() {
++        super.onStartListening();
++        // the process may have been started just for the tile
++        ApplicationLoader.postInitApplication();
++        update();
++    }
++
++    @Override
++    public void onClick() {
++        super.onClick();
++        // switching the mode off reveals the user, so not from a locked phone
++        if (isLocked() && isSecure()) {
++            unlockAndRun(this::toggle);
++        } else {
++            toggle();
++        }
++    }
++
++    private void toggle() {
++        ApplicationLoader.postInitApplication();
++        ExteraConfig.setGhostMode(!ExteraConfig.getGhostMode());
++        update();
++        AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(UserConfig.selectedAccount)
++                .postNotificationName(NotificationCenter.dialogsNeedReload));
++    }
++
++    private void update() {
++        final Tile tile = getQsTile();
++        if (tile != null) {
++            tile.setState(ExteraConfig.getGhostMode() ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
++            tile.updateTile();
++        }
++    }
++}
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+index ed60fe86e..b0c58255c 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -14647,7 +14647,7 @@ public class MessagesController extends BaseController implements NotificationCe
+         if (messageObject.getId() < 0) {
+             markMessageAsRead(messageObject.getDialogId(), messageObject.messageOwner.random_id, Integer.MIN_VALUE);
+         } else {
+-            if (GhostMode.noContentRead()
++            if (GhostMode.noContentRead(messageObject.getDialogId())
+                     && (messageObject.messageOwner.media == null || messageObject.messageOwner.media.ttl_seconds == 0)) {
+                 // ghost mode: shown as played locally only, the server is not told
+                 return;
+@@ -14803,7 +14803,7 @@ public class MessagesController extends BaseController implements NotificationCe
+     }
+ 
+     private void completeReadTask(ReadTask task) {
+-        if (GhostMode.noReadReceipts() && !task.force && !DialogObject.isEncryptedDialog(task.dialogId)) {
++        if (GhostMode.noReadReceipts(task.dialogId) && !task.force && !DialogObject.isEncryptedDialog(task.dialogId)) {
+             return;
+         }
+         if (task.replyId != 0 && task.monoForumPeerId == 0) {
+@@ -14936,7 +14936,7 @@ public class MessagesController extends BaseController implements NotificationCe
+ 
+     public void markDialogAsRead(long dialogId, int maxPositiveId, int maxNegativeId, int maxDate, boolean popup, long threadId, int countDiff, boolean readNow, int scheduledCount) {
+         final boolean forceRead = GhostMode.isForceRead();
+-        if (GhostMode.peek() && !forceRead && !DialogObject.isEncryptedDialog(dialogId)) {
++        if (GhostMode.peek(dialogId) && !forceRead && !DialogObject.isEncryptedDialog(dialogId)) {
+             return; // peek: leave the chat unread, locally and on the server
+         }
+         boolean createReadTask;
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+index 72c8cf1db..dcbc4b93f 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java
+@@ -3597,6 +3597,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
+     }
+ 
+     public int editMessage(MessageObject messageObject, String message, boolean searchLinks, final BaseFragment fragment, ArrayList<TLRPC.MessageEntity> entities, int scheduleDate, int scheduleRepeatPeriod) {
++        if (com.exteragram.messenger.ExteraConfig.getCleanLinks()) {
++            message = com.exteragram.messenger.utils.DeatewLinks.clean(message, entities);
++        }
+         if (fragment == null || fragment.getParentActivity() == null) {
+             return 0;
+         }
+@@ -4462,7 +4465,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
+             return;
+         }
+ 
+-        if (GhostMode.sendQuietly()
++        if (com.exteragram.messenger.ExteraConfig.getCleanLinks() && sendMessageParams.retryMessageObject == null) {
++            sendMessageParams.message = com.exteragram.messenger.utils.DeatewLinks.clean(sendMessageParams.message, sendMessageParams.entities);
++            sendMessageParams.caption = com.exteragram.messenger.utils.DeatewLinks.clean(sendMessageParams.caption, sendMessageParams.entities);
++            if (sendMessageParams.webPage != null && com.exteragram.messenger.utils.DeatewLinks.tracked(sendMessageParams.webPage.url)) {
++                sendMessageParams.webPage = null; // the server makes the preview of the clean link
++            }
++        }
++
++        if (GhostMode.sendQuietly(sendMessageParams.peer)
+                 && sendMessageParams.scheduleDate == 0
+                 && sendMessageParams.retryMessageObject == null
+                 && !DialogObject.isEncryptedDialog(sendMessageParams.peer)
+diff --git a/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java b/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
+index 44e302481..5834b81ba 100644
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/browser/Browser.java
+@@ -365,7 +365,38 @@ public class Browser {
+         openUrl(context, uri, _allowCustom, tryTelegraph, forceNotInternalForApps, inCaseLoading, browser, allowIntent, allowInAppBrowser, forceRequest, false);
+     }
+ 
++    private static final java.util.HashSet<String> deatewTrusted = new java.util.HashSet<>();
++
+     public static void openUrl(final Context context, Uri uri, boolean _allowCustom, boolean tryTelegraph, boolean forceNotInternalForApps, Progress inCaseLoading, String browser, boolean allowIntent, boolean allowInAppBrowser, boolean forceRequest, boolean keepWebAuthTokens) {
++        if (uri != null && com.exteragram.messenger.ExteraConfig.getCheckLinks()) {
++            final int risk = com.exteragram.messenger.utils.DeatewLinkCheck.check(uri.toString());
++            final android.app.Activity activity = AndroidUtilities.findActivity(context);
++            if (risk != com.exteragram.messenger.utils.DeatewLinkCheck.OK && activity != null && !activity.isFinishing()
++                    && !deatewTrusted.contains(uri.toString())) {
++                final int reason = risk == com.exteragram.messenger.utils.DeatewLinkCheck.AT_SIGN ? R.string.DeatewLinkAtSign
++                        : risk == com.exteragram.messenger.utils.DeatewLinkCheck.LOOKS_LIKE ? R.string.DeatewLinkLooksLike
++                        : R.string.DeatewLinkForeign;
++                final org.telegram.ui.ActionBar.AlertDialog.Builder warning = new org.telegram.ui.ActionBar.AlertDialog.Builder(activity);
++                warning.setTitle(LocaleController.getString(R.string.DeatewLinkWarning));
++                warning.setMessage(LocaleController.getString(reason) + "\n\n" + com.exteragram.messenger.utils.DeatewLinkCheck.host(uri.toString()));
++                // the parameters are reassigned further down, the dialog keeps its own copies
++                final Uri target = uri;
++                final Progress progress = inCaseLoading;
++                final String chosenBrowser = browser;
++                final boolean custom = _allowCustom, telegraph = tryTelegraph, forceExternal = forceNotInternalForApps,
++                        intents = allowIntent, inApp = allowInAppBrowser, force = forceRequest, tokens = keepWebAuthTokens;
++                warning.setPositiveButton(LocaleController.getString(R.string.Open), (d, w) -> {
++                    deatewTrusted.add(target.toString());
++                    openUrl(context, target, custom, telegraph, forceExternal, progress, chosenBrowser, intents, inApp, force, tokens);
++                });
++                warning.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
++                if (inCaseLoading != null) {
++                    inCaseLoading.end();
++                }
++                warning.show();
++                return;
++            }
++        }
+         if (context == null || uri == null) {
+             return;
+         }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+index d47313976..d90b5eb82 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -1913,6 +1913,8 @@ public class ChatActivity extends BaseFragment implements
+     private final static int export_image = 97;
+     private final static int deatew_translate = 9006; // 98 is export_history
+     private final static int deatew_drafts = 9003;
++    private final static int deatew_destruct = 9108;
++    private final static int deatew_sweep = 9109;
+     private final static int deatew_color = 9004;
+     private final static int deatew_lock = 9005;
+     private final static int delete = 12;
+@@ -4444,6 +4446,10 @@ public class ChatActivity extends BaseFragment implements
+                     });
+                 } else if (id == deatew_lock) {
+                     com.exteragram.messenger.tools.DeatewLock.toggleChat(getParentActivity(), currentAccount, dialog_id);
++                } else if (id == deatew_destruct) {
++                    com.exteragram.messenger.tools.DeatewOwnMessages.chooseTimer(ChatActivity.this, currentAccount, dialog_id);
++                } else if (id == deatew_sweep) {
++                    com.exteragram.messenger.tools.DeatewOwnMessages.cleanUp(ChatActivity.this, currentAccount, dialog_id);
+                 } else if (id == deatew_drafts) {
+                     presentFragment(new com.exteragram.messenger.tools.DeatewDraftsScreen(currentAccount, dialog_id, erased -> {
+                         if (chatActivityEnterView != null) {
+@@ -4921,6 +4927,10 @@ public class ChatActivity extends BaseFragment implements
+                 headerItem.lazilyAddSubItem(deatew_drafts, R.drawable.msg_edit, LocaleController.getString(R.string.DeatewDrafts));
+                 headerItem.lazilyAddSubItem(deatew_color, R.drawable.msg_palette, LocaleController.getString(R.string.DeatewChatColor));
+                 headerItem.lazilyAddSubItem(deatew_lock, R.drawable.msg_secret, LocaleController.getString(R.string.DeatewLockChat));
++                if (dialog_id != getUserConfig().getClientUserId() && !(ChatObject.isChannel(currentChat) && !currentChat.megagroup)) {
++                    headerItem.lazilyAddSubItem(deatew_destruct, R.drawable.msg_autodelete, LocaleController.getString(R.string.DeatewDestruct));
++                    headerItem.lazilyAddSubItem(deatew_sweep, R.drawable.msg_delete, LocaleController.getString(R.string.DeatewSweep));
++                }
+             }
+             if (searchItem != null) {
+                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+@@ -29051,7 +29061,7 @@ public class ChatActivity extends BaseFragment implements
+         if (ghostPeekHintShown || currentUser == null || chatMode != MODE_DEFAULT) {
+             return;
+         }
+-        if (!com.exteragram.messenger.utils.GhostMode.isEnabled() || !com.exteragram.messenger.utils.GhostMode.peek()
++        if (!com.exteragram.messenger.utils.GhostMode.isEnabled() || !com.exteragram.messenger.utils.GhostMode.peek(dialog_id)
+                 || !com.exteragram.messenger.ExteraConfig.getGhostPeekHint()) {
+             return;
+         }
+@@ -49859,7 +49869,7 @@ public class ChatActivity extends BaseFragment implements
+                 }
+             }
+ 
+-            if (selectedObject != null && GhostMode.isEnabled() && (GhostMode.noReadReceipts() || GhostMode.peek())
++            if (selectedObject != null && GhostMode.isEnabled() && (GhostMode.noReadReceipts(dialog_id) || GhostMode.peek(dialog_id))
+                     && chatMode == MODE_DEFAULT && !isThreadChat() && currentEncryptedChat == null
+                     && selectedObject.getId() > 0 && !selectedObject.isOut()) {
+                 items.add(LocaleController.getString(R.string.GhostReadMessage));
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+index 70bc43e9c..1aa47ea93 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java
+@@ -11006,6 +11006,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
+     @Override
+     public void didReceivedNotification(int id, int account, Object... args) {
+         if (id == NotificationCenter.dialogsNeedReload) {
++            updateGhostIndicator(); // the quick settings tile can switch the mode
+             if (viewPages == null || dialogsListFrozen) {
+                 return;
+             }
+diff --git a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+index 3231e650a..f82cd3918 100644
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -572,7 +572,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
+         drawerLayoutContainer.setClipToPadding(false);
+ 
+         frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+-        frameLayout.addView(new com.exteragram.messenger.player.DeatewCapsuleView(this), LayoutHelper.createFrame(58, 58, android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL, 0, 0, 10, 0));
++        com.exteragram.messenger.tools.DeatewOwnMessages.start();
++        frameLayout.addView(new com.exteragram.messenger.player.DeatewCapsuleView(this), LayoutHelper.createFrame(70, 70, android.view.Gravity.RIGHT | android.view.Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
+ 
+         themeSwitchSunView = new ImageView(this) {
+             @Override
+diff --git a/TMessagesProj/src/main/res/values-ru/extera.xml b/TMessagesProj/src/main/res/values-ru/extera.xml
+index ac59b1eec..3c74b7858 100644
+--- a/TMessagesProj/src/main/res/values-ru/extera.xml
++++ b/TMessagesProj/src/main/res/values-ru/extera.xml
+@@ -1736,7 +1736,7 @@
+     <string name="DeatewGroupOther">Прочие</string>
+     <string name="DeatewPlayer">Полноэкранный плеер</string>
+     <string name="DeatewWhatsNew">Что нового</string>
+-    <string name="DeatewWhatsNewText">• Исправлено: обычные сообщения в другом пространстве помечались удалёнными\n• До 8 пространств\n• Новый вид настроек, прозрачное стекло с искажением на изгибах\n• Очистка убирает то, что хранит только DeatewGram; примеры — настоящие сообщения</string>
++    <string name="DeatewWhatsNewText">• Первая и последняя песня в очереди теперь доходят до середины\n• Новая плавающая пластинка: кольцо прогресса, удержание — пауза, прилипает к краю\n• Свечение вокруг обложки и новая кнопка воспроизведения\n• Новый вид очистки\n• Исправлено: фон баннера пропадал после возврата в приложение\n• Исключения режима призрака для выбранных чатов\n• Плитка режима призрака в шторке Android\n• Из отправляемых ссылок убираются метки слежения\n• Удаление своих сообщений по таймеру и за период\n• Проверка подозрительных ссылок</string>
+     <string name="DeatewAbout">О сборке и обновления</string>
+     <string name="DeatewUpdateCheck">Проверить обновления</string>
+     <string name="DeatewUpdateAuto">Проверять при запуске</string>
+@@ -2063,4 +2063,38 @@
+     <string name="DeatewGroupTools">Инструменты</string>
+     <string name="DeatewGroupStyle">Оформление</string>
+     <string name="DeatewGroupAbout">О приложении</string>
++    <string name="DeatewCleanTotal">занимают сохранённые файлы</string>
++    <string name="DeatewCleanSelected">Очистить · %1$s</string>
++    <string name="DeatewGhostExceptions">Исключения режима призрака</string>
++    <string name="DeatewGhostExceptionsInfo">В этих чатах прочтение, набор текста и отправка работают как обычно. Статус «в сети» остаётся скрытым: его нельзя задать для отдельного чата.</string>
++    <string name="DeatewGhostTileAdd">Добавить плитку в шторку</string>
++    <string name="DeatewGhostTileHow">Откройте шторку, нажмите на карандаш и перетащите наверх плитку режима призрака.</string>
++    <string name="DeatewCleanLinks">Чистые ссылки</string>
++    <string name="DeatewCleanLinksInfo">Убирает метки слежения (utm, fbclid и другие) из ссылок, которые вы отправляете или редактируете.</string>
++    <string name="DeatewDestruct">Удалять мои по таймеру</string>
++    <string name="DeatewDestructInfo">Ваши новые сообщения будут удаляться у всех. Это происходит, пока приложение работает; остальные удалятся при следующем запуске.</string>
++    <string name="DeatewSweep">Удалить мои сообщения</string>
++    <string name="DeatewSweepConfirm">Найдено сообщений: %1$d. Удалить их у всех? Отменить это нельзя.</string>
++    <string name="DeatewSweepNothing">Ваших сообщений за этот период нет</string>
++    <string name="DeatewSweepFailed">Не удалось загрузить историю, попробуйте ещё раз</string>
++    <string name="DeatewCheckLinks">Проверка ссылок</string>
++    <string name="DeatewCheckLinksInfo">Предупреждает перед открытием ссылки, которая маскируется под известный сайт. Проверка идёт на телефоне и ловит не все обманы.</string>
++    <string name="DeatewLinkWarning">Подозрительная ссылка</string>
++    <string name="DeatewLinkForeign">В адресе есть буквы, похожие на латинские.</string>
++    <string name="DeatewLinkLooksLike">Адрес подражает известному сайту.</string>
++    <string name="DeatewLinkAtSign">Настоящий адрес стоит после знака @, а не до него.</string>
++    <string-array name="DeatewDestructTimes">
++        <item>Выключено</item>
++        <item>Через 1 минуту</item>
++        <item>Через 5 минут</item>
++        <item>Через 1 час</item>
++        <item>Через 1 день</item>
++        <item>Через 1 неделю</item>
++    </string-array>
++    <string-array name="DeatewSweepPeriods">
++        <item>За последний час</item>
++        <item>За сутки</item>
++        <item>За неделю</item>
++        <item>За всё время</item>
++    </string-array>
+ </resources>
+diff --git a/TMessagesProj/src/main/res/values/extera.xml b/TMessagesProj/src/main/res/values/extera.xml
+index 81c5edb6f..e5e193825 100644
+--- a/TMessagesProj/src/main/res/values/extera.xml
++++ b/TMessagesProj/src/main/res/values/extera.xml
+@@ -1782,7 +1782,7 @@
+     <string name="DeatewGroupOther">Other</string>
+     <string name="DeatewPlayer">Full screen player</string>
+     <string name="DeatewWhatsNew">What\'s new</string>
+-    <string name="DeatewWhatsNewText">• Fixed ordinary messages being marked as deleted in other spaces\n• Up to 8 spaces\n• Fresh settings design, clear glass that bends the picture at the edges\n• Cleanup now removes what only DeatewGram keeps; previews use real messages</string>
++    <string name="DeatewWhatsNewText">• The first and last track in the queue now reach the middle\n• New floating record: progress ring, hold to pause, sticks to the side\n• Light around the cover and a new play button\n• New look of Cleanup\n• Fixed: the banner background disappeared after returning to the app\n• Ghost Mode exceptions for chosen chats\n• Ghost Mode tile in the quick settings\n• Tracking tags are cut from sent links\n• Delete your messages by timer or for a period\n• Warnings about suspicious links</string>
+     <string name="DeatewAbout">About and updates</string>
+     <string name="DeatewUpdateCheck">Check for updates</string>
+     <string name="DeatewUpdateAuto">Check on launch</string>
+@@ -2109,4 +2109,38 @@
+     <string name="DeatewGroupTools">Tools</string>
+     <string name="DeatewGroupStyle">Appearance</string>
+     <string name="DeatewGroupAbout">About the app</string>
++    <string name="DeatewCleanTotal">taken by saved files</string>
++    <string name="DeatewCleanSelected">Clean · %1$s</string>
++    <string name="DeatewGhostExceptions">Ghost Mode exceptions</string>
++    <string name="DeatewGhostExceptionsInfo">In these chats messages are read, typing is shown and sending works as usual. Your “online” status stays hidden: it cannot be set per chat.</string>
++    <string name="DeatewGhostTileAdd">Add a tile to the quick settings</string>
++    <string name="DeatewGhostTileHow">Open the quick settings, tap the pencil and drag the Ghost Mode tile up.</string>
++    <string name="DeatewCleanLinks">Clean links</string>
++    <string name="DeatewCleanLinksInfo">Cuts tracking tags (utm, fbclid and others) from links you send or edit.</string>
++    <string name="DeatewDestruct">Delete my messages by timer</string>
++    <string name="DeatewDestructInfo">New messages of yours are removed for everyone. This works while the app is running; the rest are removed at the next start.</string>
++    <string name="DeatewSweep">Remove my messages</string>
++    <string name="DeatewSweepConfirm">Messages found: %1$d. Delete them for everyone? This cannot be undone.</string>
++    <string name="DeatewSweepNothing">No messages of yours for this period</string>
++    <string name="DeatewSweepFailed">Could not load the history, try again</string>
++    <string name="DeatewCheckLinks">Check links</string>
++    <string name="DeatewCheckLinksInfo">Warns before opening a link that imitates a known site. The check runs on the phone and does not catch every scam.</string>
++    <string name="DeatewLinkWarning">Suspicious link</string>
++    <string name="DeatewLinkForeign">The address mixes in letters that look like Latin ones.</string>
++    <string name="DeatewLinkLooksLike">The address imitates a known site.</string>
++    <string name="DeatewLinkAtSign">The real address is after the @ sign, not before it.</string>
++    <string-array name="DeatewDestructTimes">
++        <item>Off</item>
++        <item>After 1 minute</item>
++        <item>After 5 minutes</item>
++        <item>After 1 hour</item>
++        <item>After 1 day</item>
++        <item>After 1 week</item>
++    </string-array>
++    <string-array name="DeatewSweepPeriods">
++        <item>Last hour</item>
++        <item>Last 24 hours</item>
++        <item>Last week</item>
++        <item>All time</item>
++    </string-array>
+ </resources>
